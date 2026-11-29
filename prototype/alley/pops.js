@@ -84,11 +84,12 @@ export function createTaskPops() {
     next = (next + 1) % order.length;
     layer.append(chip);
     // Keep it on screen even when the pluck happened near an edge.
-    const half = chip.offsetWidth / 2;
+    // Room for the overshoot, and it drifts toward the middle, never off the side.
+    const half = chip.offsetWidth * 0.6;
     const left = Math.min(window.innerWidth - EDGE - half, Math.max(EDGE + half, x));
     chip.style.left = `${left}px`;
     chip.style.top = `${Math.max(EDGE + 40, y)}px`;
-    chip.style.setProperty('--drift', `${(Math.random() - 0.5) * 30}px`);
+    chip.style.setProperty('--drift', `${Math.sign(window.innerWidth / 2 - left) * Math.random() * 18}px`);
     setTimeout(() => chip.remove(), LIFE_MS);
   }
 
@@ -106,19 +107,20 @@ export function createTaskPops() {
       chip.style.top = `${y}px`;
       layer.append(chip);
       const angle = Math.random() * Math.PI * 2;
-      const reach = 70 + Math.random() * Math.min(window.innerWidth, 420) * 0.55;
+      const reach = 60 + Math.random() * Math.min(window.innerWidth, 420) * 0.75;
       const outX = Math.cos(angle) * reach;
-      const outY = Math.sin(angle) * reach * 0.8 - 60;
+      // Biased upward, so they're seen flying out of the box before they fall.
+      const outY = Math.sin(angle) * reach * 0.7 - 110 - Math.random() * 80;
       const fallX = outX + (Math.random() - 0.5) * 120;
       const spin = (Math.random() - 0.5) * 50;
       const frames = reduced
         ? [{ opacity: 0, transform: 'translate(-50%, -50%)' }, { opacity: 1, offset: 0.2 }, { opacity: 0, transform: 'translate(-50%, -50%)' }]
         : [
-          { opacity: 0, transform: 'translate(-50%, -50%) scale(0.3)', easing: 'cubic-bezier(0.1, 0.7, 0.3, 1)' },
-          { opacity: 1, transform: `translate(calc(-50% + ${outX}px), calc(-50% + ${outY}px)) scale(1) rotate(${spin * 0.3}deg)`, offset: 0.28, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
+          { opacity: 0, transform: 'translate(-50%, -50%) scale(0.5)', easing: 'cubic-bezier(0.05, 0.8, 0.3, 1)' },
+          { opacity: 1, transform: `translate(calc(-50% + ${outX}px), calc(-50% + ${outY}px)) scale(1) rotate(${spin * 0.3}deg)`, offset: 0.32, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
           { opacity: 1, transform: `translate(calc(-50% + ${fallX}px), calc(-50% + ${window.innerHeight - y + 80}px)) scale(0.95) rotate(${spin}deg)` },
         ];
-      const animation = chip.animate(frames, { duration: 2200 + Math.random() * 900, delay: i * 14 + Math.random() * 60, fill: 'both' });
+      const animation = chip.animate(frames, { duration: 2400 + Math.random() * 1000, delay: i * 9 + Math.random() * 40, fill: 'both' });
       animation.onfinish = () => chip.remove();
     });
   }

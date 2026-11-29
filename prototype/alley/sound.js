@@ -3,9 +3,16 @@
 // iOS only starts audio inside a user gesture, so the AudioContext is made on the first touch.
 // Web Audio follows the iPhone silent switch, so phones on silent stay silent.
 const MASTER = 0.55;
-// Which stretch sound plays while the skin is pulled; try them with ?stretch=squelch etc.
-const STRETCH_KINDS = ['hiss', 'squelch', 'squeak', 'creak'];
-const STRETCH = STRETCH_KINDS.find((kind) => new URLSearchParams(location.search).get('stretch') === kind) ?? 'hiss';
+// Which stretch sound plays while the skin is pulled; try others with ?stretch=balloon etc.
+// The squeak family share one voice, tuned per kind; the rest are their own thing.
+const SQUEAKS = {
+  squeak: { wave: 'sine', base: 500, rise: 900, flutterHz: 31, flutterDepth: 30, gain: 0.045, nasal: false },
+  balloon: { wave: 'triangle', base: 220, rise: 380, flutterHz: 14, flutterDepth: 40, gain: 0.06, nasal: false },
+  duck: { wave: 'sawtooth', base: 650, rise: 650, flutterHz: 22, flutterDepth: 15, gain: 0.038, nasal: true },
+};
+const STRETCH_KINDS = [...Object.keys(SQUEAKS), 'chirp', 'hiss', 'squelch', 'creak'];
+const STRETCH = STRETCH_KINDS.find((kind) => new URLSearchParams(location.search).get('stretch') === kind) ?? 'duck';
+const SQUEAK = SQUEAKS[STRETCH] ?? SQUEAKS.duck;
 
 export function createSound(button) {
   let context = null;
@@ -87,6 +94,32 @@ export function createSound(button) {
     osc.stop(at + 0.12);
   }
 
+  // A sharp, bright click: a few milliseconds of noise above the low end.
+  function crack(gain, at = context.currentTime) {
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const amp = context.createGain();
+    source.buffer = noise;
+    filter.type = 'highpass';
+    filter.frequency.value = 1800;
+    envelope(amp, gain, 0.001, 0.025, at);
+    source.connect(filter).connect(amp).connect(out);
+    source.start(at, Math.random());
+    source.stop(at + 0.05);
+  }
+
+  function chirp(gain, hz, at = context.currentTime) {
+    const osc = context.createOscillator();
+    const amp = context.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(hz, at);
+    osc.frequency.exponentialRampToValueAtTime(hz * 1.7, at + 0.06);
+    envelope(amp, gain, 0.005, 0.07, at);
+    osc.connect(amp).connect(out);
+    osc.start(at);
+    osc.stop(at + 0.1);
+  }
+
   // A low, thick blorp: falling sine plus muffled noise.
   function blorp(gain, hz, length, at = context.currentTime) {
     const osc = context.createOscillator();
@@ -156,16 +189,21 @@ export function createSound(button) {
     const flutter = context.createOscillator();
     const flutterDepth = context.createGain();
     const squeakAmp = context.createGain();
-    squeak.type = 'sine';
-    squeak.frequency.value = 600;
-    flutter.frequency.value = 31;
-    flutterDepth.gain.value = 30;
+    const squeakTone = context.createBiquadFilter();
+    squeak.type = SQUEAK.wave;
+    squeak.frequency.value = SQUEAK.base;
+    flutter.frequency.value = SQUEAK.flutterHz;
+    flutterDepth.gain.value = SQUEAK.flutterDepth;
     flutter.connect(flutterDepth).connect(squeak.frequency);
+    // The duck's honk is a buzzy wave squeezed through a narrow band; the others just get softened.
+    squeakTone.type = SQUEAK.nasal ? 'bandpass' : 'lowpass';
+    squeakTone.Q.value = SQUEAK.nasal ? 7 : 0.7;
+    squeakTone.frequency.value = SQUEAK.nasal ? 1400 : 4000;
     squeakAmp.gain.value = 0;
-    squeak.connect(squeakAmp).connect(out);
+    squeak.connect(squeakTone).connect(squeakAmp).connect(out);
     squeak.start();
     flutter.start();
-    return { filter, amp, squeak, squeakAmp, level: 0, tickedAt: 0, nextGrainAt: 0 };
+    return { filter, amp, squeak, squeakTone, squeakAmp, level: 0, tickedAt: 0, nextGrainAt: 0 };
   }
 
   return {
@@ -176,14 +214,27 @@ export function createSound(button) {
     },
     // Every frame: how far the skin is stretched, 0 to 1.
     drag(amount) {
-      if (!context) return;
+      // While it's being held to bursting, pressure() owns the voices.
+      if (!context || (creak.pressure ?? 0) > 0) return;
       const level = enabled ? amount : 0;
       const change = level - creak.level;
       const now = context.currentTime;
-      if (STRETCH === 'squeak') {
+      if (SQUEAKS[STRETCH]) {
+        // Only heard while the pull is moving, like rubbing a balloon.
         const moving = level > 0.05 ? Math.min(1, Math.abs(change) * 25) : 0;
-        creak.squeakAmp.gain.setTargetAtTime(0.06 * moving, now, 0.04);
-        creak.squeak.frequency.setTargetAtTime(500 + 900 * level, now, 0.05);
+        const hz = SQUEAK.base + SQUEAK.rise * level;
+        creak.squeakAmp.gain.setTargetAtTime(SQUEAK.gain * moving, now, 0.04);
+        creak.squeak.frequency.setTargetAtTime(hz, now, 0.05);
+        if (SQUEAK.nasal) creak.squeakTone.frequency.setTargetAtTime(hz * 2, now, 0.05);
+        creak.level = level;
+        return;
+      }
+      if (STRETCH === 'chirp') {
+        // Little upward chirps on quick tugs, nothing while it's held still.
+        if (level > 0.05 && Math.abs(change) > 0.012 && now >= creak.nextGrainAt) {
+          chirp(0.04 + 0.03 * level, 800 + 700 * level);
+          creak.nextGrainAt = now + 0.1 + Math.random() * 0.05;
+        }
         creak.level = level;
         return;
       }
@@ -226,7 +277,8 @@ export function createSound(button) {
     snap(strength) {
       if (!ready()) return;
       const at = context.currentTime;
-      // A rubber band letting go: a quick thwup, then the body slapping back.
+      // A rubber band letting go: a crisp crack, a quick thwup, then the body slapping back.
+      crack(0.22 * strength, at);
       blorp(0.2 * strength, 420, 0.08, at);
       blorp(0.16 * strength, 130, 0.18, at + 0.05);
       plip(0.07 * strength, 700 + Math.random() * 200, at + 0.12);
@@ -239,13 +291,17 @@ export function createSound(button) {
       plip(0.06, 1320, at + 0.09);
     },
     // Held too long: a rising, straining hiss, 0 to 1. Shares the stretch hiss voice.
+    // Also a squeak climbing in pitch, like a balloon about to go.
     pressure(amount) {
       if (!context || Math.abs(amount - (creak.pressure ?? 0)) < 0.01) return;
       creak.pressure = amount;
       const now = context.currentTime;
       const level = enabled ? amount : 0;
-      creak.amp.gain.setTargetAtTime(0.09 * level * level, now, 0.06);
+      creak.amp.gain.setTargetAtTime(0.07 * level * level, now, 0.06);
       creak.filter.frequency.setTargetAtTime(220 + 1600 * level * level, now, 0.08);
+      creak.squeakAmp.gain.setTargetAtTime(level > 0 ? 0.02 + 0.03 * level : 0, now, 0.05);
+      creak.squeak.frequency.setTargetAtTime(260 + 1300 * level * level, now, 0.06);
+      if (SQUEAK.nasal) creak.squeakTone.frequency.setTargetAtTime((260 + 1300 * level * level) * 2, now, 0.06);
     },
     // It bursts: a deep pop, then drops scattering everywhere.
     burst() {
@@ -256,6 +312,11 @@ export function createSound(button) {
       muffled(0.18, 2400, 300, 0.35, at);
       for (let i = 0; i < 14; i++) plip(0.03 + Math.random() * 0.03, 450 + Math.random() * 1100, at + 0.1 + Math.random() * 1.1);
       this.done();
+    },
+    // Reshaping for the next business: one soft, low gloop.
+    morph() {
+      if (!ready()) return;
+      blorp(0.07, 120 + Math.random() * 40, 0.25);
     },
     // Shaking itself off: a few drops flicked away.
     shake() {

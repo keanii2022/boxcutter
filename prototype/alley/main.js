@@ -57,6 +57,7 @@ const SPRINGS = {
   grabReach: [2.2, 0.95],
   grabRelease: [0.42, 0.42],
   grabSettle: [0.6, 0.38],
+  burstSize: [0.45, 0.28],
 };
 // How fast a moved centre, radius, axis or root catches up while the goo is still deformed there
 // (per second). Jumping them mid-deformation is what made the surface twitch.
@@ -88,7 +89,32 @@ const hint = document.getElementById('hint');
 const sound = createSound(document.getElementById('sound'));
 const { pop: popTask, spill: spillTasks } = createTaskPops();
 const canVibrate = typeof navigator.vibrate === 'function';
-const haptic = (ms) => { if (canVibrate) navigator.vibrate(ms); };
+// iPhones have no navigator.vibrate. Since iOS 18, toggling a hidden switch checkbox plays the
+// system's tap haptic, and only inside a touch event, so callers outside one queue it instead.
+const hapticSwitch = (() => {
+  if (canVibrate) return null;
+  const label = document.createElement('label');
+  label.setAttribute('aria-hidden', 'true');
+  label.style.cssText = 'position:fixed;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('switch', '');
+  input.tabIndex = -1;
+  label.append(input);
+  document.body.append(label);
+  return label;
+})();
+const haptic = (ms) => {
+  if (canVibrate) navigator.vibrate(ms);
+  else hapticSwitch.click();
+};
+let hapticQueued = false;
+const queueHaptic = () => { hapticQueued = true; };
+function flushHaptic() {
+  if (!hapticQueued) return;
+  hapticQueued = false;
+  haptic(20);
+}
 
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: false, powerPreference: 'high-performance' });
 renderer.autoClear = false;
@@ -356,15 +382,15 @@ const shiver = { spring: spring('shiver'), target: 0, nextAt: randomBetween(14, 
 // Each time the line under the box changes, it tries on a different shape for a moment, then
 // settles back: it can become anything. Offsets ride on top of the idle drift targets.
 const TRY_ON_SHAPES = [
-  { squash: -0.17 },
-  { squash: 0.16 },
-  { shearX: 0.24, shearZ: -0.06 },
-  { shearX: -0.08, shearZ: 0.22 },
-  { twist: 0.42 },
-  { bulge: 0.26, squash: 0.05 },
-  { squash: -0.1, twist: -0.3 },
+  { squash: -0.3 },
+  { squash: 0.28 },
+  { shearX: 0.4, shearZ: -0.1 },
+  { shearX: -0.14, shearZ: 0.38 },
+  { twist: 0.7 },
+  { bulge: 0.45, squash: 0.08 },
+  { squash: -0.18, twist: -0.5 },
 ];
-const TRY_ON_HOLD_SECONDS = 0.9;
+const TRY_ON_HOLD_SECONDS = 1.4;
 const tryOn = { shape: null, until: 0, last: -1 };
 
 function tryOnShape() {
@@ -375,6 +401,9 @@ function tryOnShape() {
   const shape = TRY_ON_SHAPES[index];
   tryOn.shape = shape.bulge ? { ...shape, bulgeFace: Math.floor(Math.random() * BULGE_FACES.length) } : shape;
   tryOn.until = goo.uTime.value + TRY_ON_HOLD_SECONDS;
+  // A gulp first, so the change reads as it reshaping itself rather than drifting.
+  jelly.squash.v += 0.9;
+  sound.morph();
 }
 const idleLean = { target: new THREE.Vector3(), nextAt: randomBetween(4, 8), releaseAt: 0 };
 const slump = { spring: spring('slumpDown'), target: 0, nextAt: randomBetween(18, 30), releaseAt: 0 };
@@ -550,6 +579,7 @@ function stepPhysics(dt) {
   for (let i = 0; i < BULGE_FACES.length; i++) stepSpring(jelly.bulge[i], jelly.bulgeTargets[i], dt);
   stepSpring(slump.spring, slump.target, dt);
   stepSpring(shiver.spring, shiver.target, dt);
+  stepSpring(burstSize, burst.sizeTarget, dt);
   stepSpring(tight, Math.min(1, mood.excitement * 1.4), dt);
   stepSpring(leanSprings[0], leanTarget.x, dt);
   stepSpring(leanSprings[1], leanTarget.y, dt);
@@ -720,6 +750,7 @@ function endPrimaryGesture(now) {
 }
 
 canvas.addEventListener('pointerdown', (event) => {
+  flushHaptic();
   sound.unlock();
   if (!interacted) window.bcTrack('box_touched');
   markInteracted();
@@ -769,6 +800,7 @@ canvas.addEventListener('pointerdown', (event) => {
 }, { passive: true });
 
 canvas.addEventListener('pointermove', (event) => {
+  flushHaptic();
   if (jackAlive && (event.pointerType === 'mouse' || event.buttons)) {
     setPointerNdc(event.clientX, event.clientY);
     jack.lookAtScreen(pointerNdc.x, pointerNdc.y);
@@ -816,6 +848,7 @@ canvas.addEventListener('pointermove', (event) => {
 }, { passive: true });
 
 function releasePointer(event) {
+  flushHaptic();
   const slot = touches[0].id === event.pointerId ? 0 : touches[1].id === event.pointerId ? 1 : -1;
   if (slot === -1) return;
   const now = goo.uTime.value;
@@ -869,8 +902,32 @@ for (const type of ['gesturestart', 'gesturechange', 'contextmenu']) document.ad
 const BURST_WAIT_SECONDS = 0.6;
 const BURST_BUILD_SECONDS = 2.2;
 const BURST_COOLDOWN_SECONDS = 4;
-const burst = { wrapStartedAt: 0, pressure: 0, readyAt: 0 };
+const burst = { wrapStartedAt: 0, pressure: 0, readyAt: 0, sizeTarget: 1 };
+// The box's size while it's held: it shrinks in on itself, then blows out past full size.
+const burstSize = spring('burstSize');
+burstSize.x = 1;
+// Past this pressure it takes a last breath in before it goes.
+const BURST_INHALE_AT = 0.9;
 const boxOnScreen = new THREE.Vector3();
+
+// The pluck breaking: a ring and a few sparks where the strand let go, and a tiny jolt of the scene.
+function snapFlash(x, y) {
+  if (reducedMotion) return;
+  const ring = document.createElement('div');
+  ring.className = 'snap-ring';
+  ring.style.left = `${x}px`;
+  ring.style.top = `${y}px`;
+  for (let i = 0; i < 6; i++) {
+    const spark = document.createElement('i');
+    spark.style.setProperty('--angle', `${i * 60 + randomBetween(-15, 15)}deg`);
+    ring.append(spark);
+  }
+  document.body.append(ring);
+  setTimeout(() => ring.remove(), 500);
+  canvas.animate([
+    { transform: 'translate(0, 0)' }, { transform: 'translate(3px, -2px)' }, { transform: 'translate(-2px, 2px)' }, { transform: 'translate(0, 0)' },
+  ], { duration: 160, easing: 'ease-out' });
+}
 
 function burstBox(now) {
   pointer.gesture = GESTURE_NONE;
@@ -878,10 +935,18 @@ function burstBox(now) {
   setGrabMode(GRAB_RELEASE, 'grabSettle');
   burst.pressure = 0;
   burst.readyAt = now + BURST_COOLDOWN_SECONDS;
+  burst.sizeTarget = 1;
+  burstSize.v += 9;
   jelly.squash.v += 3.2;
   jelly.twist.v += randomBetween(-2, 2);
   kickBody(grabNormal, 1.6);
   ripple(touchPoint, 0.05, now);
+  if (!reducedMotion) {
+    canvas.animate([
+      { transform: 'translate(0, 0)' }, { transform: 'translate(-7px, 5px)' }, { transform: 'translate(6px, -6px)' },
+      { transform: 'translate(-4px, -3px)' }, { transform: 'translate(3px, 2px)' }, { transform: 'translate(0, 0)' },
+    ], { duration: 420, easing: 'ease-out' });
+  }
   shiver.target = 0;
   sound.pressure(0);
   sound.burst();
@@ -894,17 +959,24 @@ function updateBurstPressure(now) {
   const holding = pointer.gesture === GESTURE_WRAP && now >= burst.readyAt;
   burst.pressure = holding ? Math.max(0, (now - burst.wrapStartedAt - BURST_WAIT_SECONDS) / BURST_BUILD_SECONDS) : 0;
   sound.pressure(Math.min(1, burst.pressure));
-  if (burst.pressure <= 0) return;
+  if (burst.pressure <= 0) {
+    burst.sizeTarget = 1;
+    return;
+  }
   if (burst.pressure >= 1) {
     burstBox(now);
     return;
   }
   // Swelling and trembling harder the longer it's held.
+  // Caving in on itself and shaking harder the longer it's held, then one last breath in.
   const swell = burst.pressure * burst.pressure;
-  for (let i = 0; i < BULGE_FACES.length; i++) jelly.bulgeTargets[i] += 0.14 * swell;
-  jelly.squashTarget -= 0.06 * swell;
-  shiver.target = Math.max(shiver.target, 0.3 + 1.2 * swell);
-  if (Math.random() < 0.04 + 0.2 * swell) haptic(4);
+  burst.sizeTarget = burst.pressure > BURST_INHALE_AT ? 0.66 : 1 - 0.2 * swell;
+  for (let i = 0; i < BULGE_FACES.length; i++) jelly.bulgeTargets[i] -= 0.1 * swell;
+  shiver.target = Math.max(shiver.target, 0.4 + 2 * swell);
+  const rattle = boxSize * 4 * swell * (reducedMotion ? 0 : 1);
+  leanSprings[0].v += randomBetween(-1, 1) * rattle;
+  leanSprings[1].v += randomBetween(-1, 1) * rattle;
+  if (Math.random() < 0.05 + 0.3 * swell) haptic(5);
 }
 
 function updateTouchLife(now) {
@@ -976,11 +1048,14 @@ function updateFingerResponse(now) {
       pointer.gesture = GESTURE_NONE;
       leanSprings[0].v += scratch.x * boxSize * 0.6;
       leanSprings[1].v += scratch.y * boxSize * 0.6;
-      snapBack(1.3, now);
+      snapBack(1.6, now);
       sound.snap(1);
       sound.done();
+      snapFlash(touches[0].x, touches[0].y);
       popTask(touches[0].x, touches[0].y);
-      haptic(15);
+      // The snap is found in the frame loop, so the haptic waits for the next touch event (a few ms).
+      if (canVibrate) haptic(25);
+      else queueHaptic();
     }
     return;
   }
@@ -1173,6 +1248,17 @@ let landed = false;
 const jackSpot = new THREE.Vector3();
 const intro = document.getElementById('intro');
 const yours = document.getElementById('yours');
+const yoursLine = document.getElementById('yours-line');
+const boxTop = new THREE.Vector3();
+let yoursLineY = null;
+window.addEventListener('resize', () => { yoursLineY = null; });
+// Follow the box's top edge, smoothed so its idle sway doesn't make the words jiggle.
+function placeYoursLine() {
+  boxTop.copy(goo.uCenter.value).addScaledVector(cameraUp, boxSize).project(camera);
+  const y = ((1 - boxTop.y) / 2) * window.innerHeight;
+  yoursLineY = yoursLineY === null ? y : yoursLineY + (y - yoursLineY) * 0.04;
+  yoursLine.style.top = `${yoursLineY.toFixed(1)}px`;
+}
 // Under "This could be yours.": quick glimpses of what it does for different people, so anyone can
 // see themselves in it. With reduced motion the first one stays.
 const GLIMPSE_MS = 3400;
@@ -1368,6 +1454,8 @@ function updatePour(now, dt) {
   const introShown = (1 - between(pourP, [0.02, 0.14])).toFixed(3);
   intro.style.opacity = introShown;
   yours.style.opacity = introShown;
+  yoursLine.style.opacity = introShown;
+  if (introShown !== '0.000') placeYoursLine();
   document.body.classList.toggle('poured', pourP > 0.02);
   document.body.classList.toggle('meet', pourP >= POUR.card);
   meet.inert = pourP < POUR.card;
@@ -1468,6 +1556,7 @@ function frame(now) {
 
   placeBoxBody(t);
   writeUniforms(t);
+  goo.uScale.value = boxSize * burstSize.x;
   applyPourToBox();
   body.matrix.makeRotationFromEuler(body.euler);
   goo.uRot.value.setFromMatrix4(body.matrix);
