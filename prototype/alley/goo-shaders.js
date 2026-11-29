@@ -164,8 +164,11 @@ float boxShape(vec3 p) {
     float along = 1.0 - uSqueeze.w;
     float across = inversesqrt(along);
     float a = dot(p, uSqueeze.xyz);
-    p = uSqueeze.xyz * (a / along) + (p - uSqueeze.xyz * a) / across;
-    warpFix *= min(along, across);
+    // Pulled apart, the middle thins into a neck like taffy; squeezed, it balloons out between the fingers.
+    float middle = exp(-a * a / (along * along) * 3.0);
+    float neck = 1.0 - 0.38 * clamp(-uSqueeze.w, 0.0, 1.0) * middle + 0.3 * clamp(uSqueeze.w, 0.0, 1.0) * middle;
+    p = uSqueeze.xyz * (a / along) + (p - uSqueeze.xyz * a) / (across * neck);
+    warpFix *= min(along, across * neck);
   }
 
   float tight = uTight;

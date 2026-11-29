@@ -391,10 +391,12 @@ const TRY_ON_SHAPES = [
   { squash: -0.18, twist: -0.5 },
 ];
 const TRY_ON_HOLD_SECONDS = 1.4;
+const fingerOnBox = () => touches[0].id !== -1 && pointer.gesture !== GESTURE_OFF_BOX;
 const tryOn = { shape: null, until: 0, last: -1 };
 
 function tryOnShape() {
-  if (reducedMotion || mood.excitement > 0.35) return;
+  // Not while someone's finger is on it: it's theirs to shape then.
+  if (reducedMotion || mood.excitement > 0.35 || fingerOnBox()) return;
   let index = Math.floor(Math.random() * TRY_ON_SHAPES.length);
   if (index === tryOn.last) index = (index + 1) % TRY_ON_SHAPES.length;
   tryOn.last = index;
@@ -650,9 +652,9 @@ const GESTURE_DRAG = 2;
 const GESTURE_WRAP = 3;
 const GESTURE_PINCH = 4;
 const GESTURE_OFF_BOX = 5;
-const makeTouch = () => ({ id: -1, x: 0, y: 0, startX: 0, startY: 0, startTime: 0, lastStamp: 0, speed: 0 });
+const makeTouch = () => ({ id: -1, x: 0, y: 0, startX: 0, startY: 0, startTime: 0, lastStamp: 0, speed: 0, vx: 0, vy: 0 });
 const touches = [makeTouch(), makeTouch()];
-const pointer = { gesture: GESTURE_NONE, present: false, snapped: false, pinchStartDistance: 1 };
+const pointer = { gesture: GESTURE_NONE, present: false, snapped: false, pinchStartDistance: 1, pinchStartAngle: 0, squirted: false, boxWidthPx: 170 };
 let interacted = false;
 
 function setPointerNdc(x, y) {
@@ -713,6 +715,59 @@ function pinchDistance() {
   return Math.hypot(touches[0].x - touches[1].x, touches[0].y - touches[1].y) || 1;
 }
 
+function boxWidthOnScreen() {
+  scratch.copy(goo.uCenter.value).project(camera);
+  const centerX = scratch.x;
+  scratch.copy(goo.uCenter.value).addScaledVector(cameraRight, boxSize).project(camera);
+  // NDC spans 2 across the screen, so this is the box's visible width in pixels.
+  return Math.max(60, (Math.abs(scratch.x - centerX) * window.innerWidth) / 2);
+}
+
+function pinchAngle() {
+  return Math.atan2(touches[1].y - touches[0].y, touches[1].x - touches[0].x);
+}
+
+// Two fingers: pinch in squeezes (all the way squirts a task out), spread stretches, turn twists.
+const SQUEEZE_MAX = 0.62;
+const SPREAD_MAX = 1.6;
+const SQUIRT_AT = 0.58;
+// Spread this far and it snaps back like taffy breaking, with a task.
+const SPREAD_SNAP_AT = 1.55;
+const PINCH_TWIST_PER_RADIAN = 1.3;
+const PINCH_TWIST_MAX = 1.3;
+let pinchTwist = 0;
+
+function squirtTask(now) {
+  pointer.squirted = true;
+  jelly.squash.v -= 1.6;
+  ripple(PINCH_RIPPLE_POINT, 0.03, now);
+  sound.squish(1.3);
+  sound.done();
+  haptic(20);
+  const x = (touches[0].x + touches[1].x) / 2;
+  const y = (touches[0].y + touches[1].y) / 2;
+  snapFlash(x, y);
+  popTask(x, y);
+}
+
+function spreadSnap(now) {
+  pointer.squirted = true;
+  // Measure from here on, so the fingers staying apart doesn't stretch it straight back out.
+  pointer.pinchStartDistance = pinchDistance();
+  squeeze.target = 0;
+  retune(squeeze.spring, 'squeezeRelease');
+  jelly.squash.v += 1.4;
+  jelly.twist.v += randomBetween(-1.2, 1.2);
+  ripple(PINCH_RIPPLE_POINT, 0.03, now);
+  sound.snap(1);
+  sound.done();
+  haptic(25);
+  const x = (touches[0].x + touches[1].x) / 2;
+  const y = (touches[0].y + touches[1].y) / 2;
+  snapFlash(x, y);
+  popTask(x, y);
+}
+
 function updateSqueezeAxis() {
   const dx = touches[1].x - touches[0].x;
   const dy = touches[1].y - touches[0].y;
@@ -765,6 +820,8 @@ canvas.addEventListener('pointerdown', (event) => {
   touch.startTime = now;
   touch.lastStamp = event.timeStamp / 1000;
   touch.speed = 0;
+  touch.vx = 0;
+  touch.vy = 0;
   canvas.setPointerCapture(event.pointerId);
 
   if (slot === 1) {
@@ -775,6 +832,9 @@ canvas.addEventListener('pointerdown', (event) => {
     endPrimaryGesture(now);
     pointer.gesture = GESTURE_PINCH;
     pointer.pinchStartDistance = pinchDistance();
+    pointer.pinchStartAngle = pinchAngle();
+    pointer.boxWidthPx = boxWidthOnScreen();
+    pointer.squirted = false;
     retune(squeeze.spring, 'squeeze');
     updateSqueezeAxis();
     return;
@@ -790,6 +850,7 @@ canvas.addEventListener('pointerdown', (event) => {
   }
   noteTouch(now);
   pointer.gesture = GESTURE_PRESS;
+  tryOn.until = 0;
   if (grab.mode === GRAB_REACH) releaseGrab('grabReach');
   touchPoint.copy(hitPoint);
   boxSurfaceNormal(hitPoint, grabNormal);
@@ -823,13 +884,27 @@ canvas.addEventListener('pointermove', (event) => {
   const moved = Math.hypot(event.clientX - touch.x, event.clientY - touch.y);
   const stamp = event.timeStamp / 1000;
   const elapsedSince = Math.max(stamp - touch.lastStamp, 1 / 250);
-  touch.speed += (moved / elapsedSince - touch.speed) * (1 - Math.exp(-elapsedSince / 0.05));
+  const smoothing = 1 - Math.exp(-elapsedSince / 0.05);
+  touch.speed += (moved / elapsedSince - touch.speed) * smoothing;
+  touch.vx += ((event.clientX - touch.x) / elapsedSince - touch.vx) * smoothing;
+  touch.vy += ((event.clientY - touch.y) / elapsedSince - touch.vy) * smoothing;
   touch.x = event.clientX;
   touch.y = event.clientY;
   touch.lastStamp = stamp;
 
   if (pointer.gesture === GESTURE_PINCH) {
-    squeeze.target = THREE.MathUtils.clamp(1 - pinchDistance() / pointer.pinchStartDistance, -0.3, 0.42);
+    // Squeezing goes by how far the fingers closed relative to where they started; spreading goes by
+    // how many box-widths they opened, so fingers that start wide apart can still stretch it all the way.
+    const distance = pinchDistance();
+    const pinched = distance < pointer.pinchStartDistance
+      ? 1 - distance / pointer.pinchStartDistance
+      : -(distance - pointer.pinchStartDistance) / pointer.boxWidthPx;
+    squeeze.target = THREE.MathUtils.clamp(pinched, -SPREAD_MAX, SQUEEZE_MAX);
+    if (squeeze.target >= SQUIRT_AT && !pointer.squirted) squirtTask(now);
+    else if (squeeze.target <= -SPREAD_SNAP_AT && !pointer.squirted) spreadSnap(now);
+    // Wrapped so turning past straight up doesn't jump a full circle.
+    const turned = Math.atan2(Math.sin(pinchAngle() - pointer.pinchStartAngle), Math.cos(pinchAngle() - pointer.pinchStartAngle));
+    pinchTwist = THREE.MathUtils.clamp(-turned * PINCH_TWIST_PER_RADIAN, -PINCH_TWIST_MAX, PINCH_TWIST_MAX);
     updateSqueezeAxis();
     return;
   }
@@ -855,11 +930,14 @@ function releasePointer(event) {
   const touch = touches[slot];
 
   if (pointer.gesture === GESTURE_PINCH) {
+    const tossed = tossFromPinch(event.timeStamp / 1000);
     squeeze.target = 0;
+    pinchTwist = 0;
     retune(squeeze.spring, 'squeezeRelease');
     jelly.squash.v -= squeeze.spring.x * 1.5;
     ripple(PINCH_RIPPLE_POINT, 0.018, now);
-    sound.squish(0.6 + Math.abs(squeeze.spring.x));
+    // A toss gets its whoosh and spin sound instead of the squish.
+    if (!tossed) sound.squish(0.6 + Math.abs(squeeze.spring.x));
     pointer.gesture = GESTURE_NONE;
   } else if (slot === 0 && pointer.gesture === GESTURE_PRESS) {
     // Tap: the dent springs back past flat and the whole body rings. Longer, faster presses ring harder.
@@ -899,7 +977,7 @@ for (const type of ['touchstart', 'touchmove']) canvas.addEventListener(type, (e
 for (const type of ['gesturestart', 'gesturechange', 'contextmenu']) document.addEventListener(type, (event) => event.preventDefault());
 
 // Keep holding the box and pressure builds until it bursts and every task spills out.
-const BURST_WAIT_SECONDS = 0.6;
+const BURST_WAIT_SECONDS = 0.3;
 const BURST_BUILD_SECONDS = 2.2;
 const BURST_COOLDOWN_SECONDS = 4;
 const burst = { wrapStartedAt: 0, pressure: 0, readyAt: 0, sizeTarget: 1 };
@@ -1011,6 +1089,10 @@ function updateFingerResponse(now) {
 
   if (pointer.gesture === GESTURE_PINCH) {
     if (grab.mode === GRAB_REACH) releaseGrab('grabReach');
+    jelly.twistTarget += pinchTwist;
+    // Squeezed hard, it strains and trembles.
+    const strain = Math.max(0, squeeze.spring.x - 0.35) / (SQUEEZE_MAX - 0.35);
+    if (strain > 0) shiver.target = Math.max(shiver.target, 1.4 * strain);
     return;
   }
   if (pointer.present) {
@@ -1116,7 +1198,7 @@ function writeUniforms(t) {
   goo.uTight.value = THREE.MathUtils.clamp(tight.x, 0, 1);
   goo.uPull.value.set(pull.center.x, pull.center.y, pull.center.z, softLimit(pull.spring.x, -0.12, 0.12));
   goo.uPullRadius.value = pull.radius;
-  goo.uSqueeze.value.set(squeeze.axis.x, squeeze.axis.y, squeeze.axis.z, softLimit(squeeze.spring.x, -0.35, 0.5));
+  goo.uSqueeze.value.set(squeeze.axis.x, squeeze.axis.y, squeeze.axis.z, softLimit(squeeze.spring.x, -1.65, 0.66));
   fleckUniforms.uGather.value.w = THREE.MathUtils.clamp(gather.spring.x, 0, 1);
 
   if (grab.mode === GRAB_RELEASE && grab.offset.length() < 0.004 && grab.velocity.length() < 0.05) {
@@ -1134,7 +1216,10 @@ function writeUniforms(t) {
   goo.uGrabA.value.set(root.x, root.y, root.z, Math.max(0.28, 1.25 * grabLength));
   goo.uGrabB.value.set(grabDrawn.x, grabDrawn.y, grabDrawn.z, grab.width);
   const grabExtent = grabLength > 0 ? root.length() + grabLength + grab.width : 0;
-  goo.uBoundRadius.value = Math.max(BASE_BOUND_RADIUS, grabExtent);
+  // A long two-finger stretch, or a hard squeeze ballooning the sides, reaches past the resting bounds too.
+  const squeezed = Math.max(0, Math.min(0.66, squeeze.spring.x));
+  const spreadExtent = BASE_BOUND_RADIUS * Math.max(1, 1 - Math.min(0, squeeze.spring.x) * 0.9, (1 + 0.3 * squeezed) / Math.sqrt(1 - squeezed));
+  goo.uBoundRadius.value = Math.max(spreadExtent, grabExtent);
 }
 
 // Fits the raymarch quad to the bounding sphere on screen, so pixels outside it cost nothing.
@@ -1548,17 +1633,21 @@ function frame(now) {
   updateIdleLife(t, dt);
   updateTouchLife(t);
   updateFingerResponse(t);
-  sound.drag(grab.mode === GRAB_DRAG ? Math.min(1, grab.offset.length() / GRAB_MAX_LENGTH) : 0);
+  const pinchStretch = pointer.gesture === GESTURE_PINCH ? Math.max(0, -squeeze.spring.x / SPREAD_SNAP_AT, 0.8 * squeeze.spring.x / SQUIRT_AT, Math.abs(pinchTwist) / PINCH_TWIST_MAX) : 0;
+  sound.drag(grab.mode === GRAB_DRAG ? Math.min(1, grab.offset.length() / GRAB_MAX_LENGTH) : Math.min(1, pinchStretch));
 
   if (boxShown()) adaptResolution(realDt);
   const steps = Math.ceil(dt / PHYSICS_STEP);
   for (let i = 0; i < steps; i++) stepPhysics(dt / steps);
 
+  updateToss(dt);
+  sound.spin(tossSpin.length(), dt);
   placeBoxBody(t);
   writeUniforms(t);
   goo.uScale.value = boxSize * burstSize.x;
   applyPourToBox();
   body.matrix.makeRotationFromEuler(body.euler);
+  body.matrix.premultiply(tossMatrix.makeRotationFromQuaternion(tossQuat));
   goo.uRot.value.setFromMatrix4(body.matrix);
   toLocalRotation.copy(goo.uRot.value).transpose();
   goo.uCenter.value.copy(body.position);
@@ -1589,6 +1678,54 @@ function applyOpeningLift() {
   if (camera.position.y === y) return;
   camera.position.y = y;
   syncCamera();
+}
+
+// Let go of a two-finger stretch mid-flick and the box is tossed: it spins with the flick (harder
+// the more it was stretched, like a slingshot) until friction runs it down, and stays wherever it
+// stops. The spin is a quaternion on top of the posed body, so two-way spins don't wobble the way
+// stacked euler angles do, and the pour's straightening (which scales the euler) never unwinds it.
+const TOSS_SPIN_PER_PX = 0.014;
+const TOSS_STRETCH_BONUS = 9;
+const TOSS_MIN_SPEED = 250;
+const TOSS_FRICTION = 0.9;
+const TOSS_STOP_BELOW = 0.06;
+const TOSS_MAX_SPIN = 40;
+const tossQuat = new THREE.Quaternion();
+const tossStep = new THREE.Quaternion();
+const tossMatrix = new THREE.Matrix4();
+// World-space angular velocity, radians per second.
+const tossSpin = new THREE.Vector3();
+const tossAxis = new THREE.Vector3();
+
+function tossFromPinch(stamp) {
+  // A finger that stopped before lifting isn't flicking.
+  const velocity = (touch) => (stamp - touch.lastStamp > 0.08 ? [0, 0] : [touch.vx, touch.vy]);
+  const [ax, ay] = velocity(touches[0]);
+  const [bx, by] = velocity(touches[1]);
+  const vx = (ax + bx) / 2;
+  const vy = (ay + by) / 2;
+  if (Math.hypot(vx, vy) < TOSS_MIN_SPEED || reducedMotion) return false;
+  const stretch = Math.max(0, -squeeze.spring.x);
+  const spinFor = (v) => THREE.MathUtils.clamp(v * TOSS_SPIN_PER_PX + Math.sign(v) * stretch * TOSS_STRETCH_BONUS * Math.min(1, Math.abs(v) / 900), -TOSS_MAX_SPIN, TOSS_MAX_SPIN);
+  const wasSpinning = tossSpin.length();
+  tossSpin.y += spinFor(vx);
+  tossSpin.x += spinFor(vy);
+  // Tossing again mid-spin adds speed, but never past the cap, so it can't be wound up forever.
+  if (tossSpin.length() > TOSS_MAX_SPIN) tossSpin.setLength(TOSS_MAX_SPIN);
+  // Already spinning hard: a re-toss is quieter instead of stacking another full whoosh.
+  sound.whoosh(Math.min(1, Math.hypot(vx, vy) / 2000 + stretch * 0.3) * (1 - 0.7 * Math.min(1, wasSpinning / TOSS_MAX_SPIN)));
+  haptic(12);
+  return true;
+}
+
+function updateToss(dt) {
+  const speed = tossSpin.length();
+  if (speed === 0) return;
+  tossAxis.copy(tossSpin).divideScalar(speed);
+  tossStep.setFromAxisAngle(tossAxis, speed * dt);
+  tossQuat.premultiply(tossStep).normalize();
+  tossSpin.multiplyScalar(Math.exp(-TOSS_FRICTION * dt));
+  if (tossSpin.length() < TOSS_STOP_BELOW) tossSpin.set(0, 0, 0);
 }
 
 function placeBoxBody(t) {

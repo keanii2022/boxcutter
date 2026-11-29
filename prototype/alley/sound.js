@@ -13,12 +13,18 @@ const SQUEAKS = {
 const STRETCH_KINDS = [...Object.keys(SQUEAKS), 'chirp', 'hiss', 'squelch', 'creak'];
 const STRETCH = STRETCH_KINDS.find((kind) => new URLSearchParams(location.search).get('stretch') === kind) ?? 'duck';
 const SQUEAK = SQUEAKS[STRETCH] ?? SQUEAKS.duck;
+// What a tossed, spinning box sounds like; try others with ?spin=wheel, ?spin=swish etc.
+const SPIN_KINDS = ['whirr', 'wheel', 'duck', 'swish', 'top', 'rattle', 'pling'];
+const SPIN = SPIN_KINDS.find((kind) => new URLSearchParams(location.search).get('spin') === kind) ?? 'top';
+// Spin speed (radians per second) that counts as full volume.
+const SPIN_FULL = 20;
 
 export function createSound(button) {
   let context = null;
   let out = null;
   let noise = null;
   let creak = null;
+  let spinVoice = null;
   let enabled = sessionStorage.getItem('goo-sound') !== 'off';
 
   function setup() {
@@ -35,6 +41,7 @@ export function createSound(button) {
     const samples = noise.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
     creak = startCreak();
+    spinVoice = startSpinVoice();
   }
 
   function render() {
@@ -57,7 +64,10 @@ export function createSound(button) {
   // iOS only lets audio start on a tap's end (touchend / click), not on pointerdown, so listen
   // for those anywhere until the context is actually running.
   const UNLOCK_EVENTS = ['touchend', 'click', 'pointerup', 'keydown'];
-  function unlockFromGesture() {
+  function unlockFromGesture(event) {
+    // The haptic trick fires a fake click; iOS doesn't count it as a tap, and if it ended this
+    // listening early the real tap would never get to start the audio.
+    if (!event.isTrusted) return;
     setup();
     if (context.state !== 'running') context.resume();
     // A silent one-sample sound inside the gesture is what finally wakes older iOS audio.
@@ -92,6 +102,31 @@ export function createSound(button) {
     osc.connect(amp).connect(out);
     osc.start(at);
     osc.stop(at + 0.12);
+  }
+
+  // Per-turn sounds never come faster than this, so a fast spin hums along instead of machine-gunning.
+  const MIN_TICK_GAP = 0.09;
+  function tickAllowed() {
+    if (context.currentTime < (spinVoice.nextTickAt ?? 0)) return false;
+    spinVoice.nextTickAt = context.currentTime + MIN_TICK_GAP;
+    return true;
+  }
+
+  // A short swell of air, the sound of something swung past your ear.
+  function muffledSwish(gain, peakHz, at = context.currentTime) {
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const amp = context.createGain();
+    source.buffer = noise;
+    filter.type = 'bandpass';
+    filter.Q.value = 1.8;
+    filter.frequency.setValueAtTime(peakHz * 0.4, at);
+    filter.frequency.exponentialRampToValueAtTime(peakHz, at + 0.06);
+    filter.frequency.exponentialRampToValueAtTime(peakHz * 0.5, at + 0.16);
+    envelope(amp, gain, 0.05, 0.12, at);
+    source.connect(filter).connect(amp).connect(out);
+    source.start(at, Math.random());
+    source.stop(at + 0.22);
   }
 
   // A sharp, bright click: a few milliseconds of noise above the low end.
@@ -206,6 +241,45 @@ export function createSound(button) {
     return { filter, amp, squeak, squeakTone, squeakAmp, level: 0, tickedAt: 0, nextGrainAt: 0 };
   }
 
+  // The spin's own voice, silent until spin() opens it: airy noise for the whirr, a honk for the duck.
+  function startSpinVoice() {
+    const amp = context.createGain();
+    const band = context.createBiquadFilter();
+    amp.gain.value = 0;
+    band.type = 'bandpass';
+    let source;
+    let partner = null;
+    if (SPIN === 'duck') {
+      source = context.createOscillator();
+      source.type = 'sawtooth';
+      source.frequency.value = 300;
+      band.Q.value = 6;
+    } else if (SPIN === 'top') {
+      // Two sines a few hertz apart beat against each other, the wavering hum of a spinning top.
+      source = context.createOscillator();
+      partner = context.createOscillator();
+      source.frequency.value = 180;
+      partner.frequency.value = 185;
+      band.type = 'lowpass';
+      band.Q.value = 0.7;
+      partner.connect(band);
+      partner.start();
+    } else {
+      source = context.createBufferSource();
+      source.buffer = noise;
+      source.loop = true;
+      band.Q.value = 1.6;
+    }
+    band.frequency.value = SPIN === 'top' ? 2000 : 400;
+    if (SPIN === 'rattle') {
+      band.type = 'lowpass';
+      band.Q.value = 2;
+    }
+    source.connect(band).connect(amp).connect(out);
+    source.start();
+    return { source, partner, band, amp, level: 0, turned: 0, nextRattleAt: 0 };
+  }
+
   return {
     // The first touch anywhere is the gesture iOS needs to start audio.
     unlock() {
@@ -312,6 +386,76 @@ export function createSound(button) {
       muffled(0.18, 2400, 300, 0.35, at);
       for (let i = 0; i < 14; i++) plip(0.03 + Math.random() * 0.03, 450 + Math.random() * 1100, at + 0.1 + Math.random() * 1.1);
       this.done();
+    },
+    // Every frame while tossed: how fast it's spinning (radians per second).
+    spin(speed, dt) {
+      if (!context) return;
+      const level = enabled ? Math.min(1, speed / SPIN_FULL) : 0;
+      if (SPIN === 'wheel') {
+        // A tick every quarter turn, slowing down like a prize wheel.
+        spinVoice.turned += speed * dt;
+        if (spinVoice.turned >= Math.PI / 2) {
+          spinVoice.turned %= Math.PI / 2;
+          if (ready() && tickAllowed()) crack(0.05 + 0.1 * level);
+        }
+        if (speed === 0) spinVoice.turned = 0;
+        return;
+      }
+      if (SPIN === 'swish' || SPIN === 'pling') {
+        // One per half turn: a stick-swing swish, or a droplet note that drops in pitch as it slows.
+        spinVoice.turned += speed * dt;
+        if (spinVoice.turned >= Math.PI) {
+          spinVoice.turned %= Math.PI;
+          if (ready() && tickAllowed() && SPIN === 'swish') muffledSwish(0.04 + 0.12 * level, 500 + 1500 * level);
+          else if (ready() && tickAllowed()) plip(0.03 + 0.06 * level, 400 + 900 * level);
+        }
+        if (speed === 0) spinVoice.turned = 0;
+        return;
+      }
+      const now = context.currentTime;
+      if (SPIN === 'rattle' && level > 0.02 && now >= spinVoice.nextRattleAt && ready()) {
+        // Little knocks, closer together the faster it goes, over a low rumble.
+        crack(0.02 + 0.05 * level);
+        spinVoice.nextRattleAt = now + 0.05 + (1 - level) * 0.18 + Math.random() * 0.04;
+      }
+      if (Math.abs(level - spinVoice.level) < 0.005) return;
+      spinVoice.level = level;
+      if (SPIN === 'duck') {
+        // Falls in pitch as it slows: weeeeooo.
+        spinVoice.amp.gain.setTargetAtTime(0.035 * Math.sqrt(level), now, 0.05);
+        spinVoice.source.frequency.setTargetAtTime(220 + 700 * level, now, 0.05);
+        spinVoice.band.frequency.setTargetAtTime((220 + 700 * level) * 2, now, 0.05);
+      } else if (SPIN === 'top') {
+        spinVoice.amp.gain.setTargetAtTime(0.04 * Math.sqrt(level), now, 0.06);
+        spinVoice.source.frequency.setTargetAtTime(120 + 260 * level, now, 0.06);
+        spinVoice.partner.frequency.setTargetAtTime(124 + 268 * level, now, 0.06);
+      } else if (SPIN === 'rattle') {
+        spinVoice.amp.gain.setTargetAtTime(0.06 * level, now, 0.06);
+        spinVoice.band.frequency.setTargetAtTime(120 + 300 * level, now, 0.06);
+      } else {
+        spinVoice.amp.gain.setTargetAtTime(0.09 * level, now, 0.06);
+        spinVoice.band.frequency.setTargetAtTime(250 + 1100 * level, now, 0.06);
+      }
+    },
+    // Tossed: a quick airy swoosh.
+    whoosh(strength) {
+      // At most one every 0.4 s, however fast someone re-tosses.
+      if (!ready() || context.currentTime < (spinVoice.whooshReadyAt ?? 0)) return;
+      spinVoice.whooshReadyAt = context.currentTime + 0.4;
+      const source = context.createBufferSource();
+      const filter = context.createBiquadFilter();
+      const amp = context.createGain();
+      const at = context.currentTime;
+      source.buffer = noise;
+      filter.type = 'bandpass';
+      filter.Q.value = 1.4;
+      filter.frequency.setValueAtTime(400, at);
+      filter.frequency.exponentialRampToValueAtTime(1800, at + 0.12);
+      filter.frequency.exponentialRampToValueAtTime(500, at + 0.4);
+      envelope(amp, 0.06 + 0.1 * strength, 0.05, 0.38, at);
+      source.connect(filter).connect(amp).connect(out);
+      source.start(at, Math.random());
+      source.stop(at + 0.5);
     },
     // Reshaping for the next business: one soft, low gloop.
     morph() {
