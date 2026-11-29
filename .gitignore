@@ -49,3 +49,8 @@ next-env.d.ts
 
 # scroll-craft's verification harness output (screenshots, contact sheets)
 /lab/
+assets-raw/
+prototype/alley/media/
+
+# client paperwork templates — business docs, not site code
+/business/

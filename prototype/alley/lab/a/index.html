@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05060a">
+  <title>BoxCutter</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Analytics stub: swap the body for Plausible or Vercel Analytics later.
+    window.bcTrack = (name, detail) => console.info('[bcTrack]', name, detail ?? '');
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <img id="poster" src="media/box-poster.jpg" alt="" loading="lazy" hidden>
+  <canvas id="goo"></canvas>
+  <div id="flash" aria-hidden="true"></div>
+  <header id="intro">
+    <p class="brand">BoxCutter</p>
+    <h1>A helper that handles the busywork.</h1>
+  </header>
+  <a id="skip" href="#point">Skip to the point</a>
+  <button id="talk" type="button">Talk to us</button>
+  <div id="hint" aria-hidden="true">tap or drag the box</div>
+  <p id="line">The future is weird. We'll walk you in.</p>
+
+  <div id="outfits" role="group" aria-label="Dress Jack up" hidden>
+    <button type="button" data-prop="hardhat" aria-pressed="false">Hard hat</button>
+    <button type="button" data-prop="scrubscap" aria-pressed="false">Scrubs</button>
+    <button type="button" data-prop="headset" aria-pressed="false">Headset</button>
+    <button type="button" data-prop="whiteboard" aria-pressed="false">Whiteboard</button>
+  </div>
+
+  <form id="board-form" hidden autocomplete="off">
+    <label class="question" for="slow-1">What's slowing your business down?</label>
+    <input id="slow-1" maxlength="22" enterkeyhint="next" placeholder="Answering the phone">
+    <input maxlength="22" enterkeyhint="next" placeholder="Chasing invoices" aria-label="Second thing">
+    <input maxlength="22" enterkeyhint="done" placeholder="Booking jobs" aria-label="Third thing">
+    <div class="actions">
+      <button type="button" class="quiet" data-cancel>Not now</button>
+      <button type="submit">Write it</button>
+    </div>
+  </form>
+
+  <section id="chat" role="dialog" aria-modal="true" aria-labelledby="chat-title" hidden>
+    <header class="chat-head">
+      <svg class="avatar" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M9 15 L11 5 L17 11 Q20 10 23 11 L29 5 L31 15 Q34 20 33 25 Q31 35 20 35 Q9 35 7 25 Q6 20 9 15 Z" fill="#0b0b0d" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+        <path d="M12 21 Q15 18.5 17.5 21 Q15 23 12 21 Z M22.5 21 Q25 18.5 28 21 Q25 23 22.5 21 Z" fill="#f0a640"/>
+        <ellipse cx="15" cy="13.5" rx="3" ry="1.2" fill="rgba(255,255,255,0.22)"/>
+      </svg>
+      <div>
+        <p id="chat-title" class="who">Jack</p>
+        <p class="sub">BoxCutter</p>
+      </div>
+      <button type="button" class="close" data-close aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <div class="log" aria-live="polite"></div>
+    <div class="quick" hidden></div>
+    <form class="reply" hidden autocomplete="on">
+      <input name="answer" maxlength="120" enterkeyhint="send" aria-label="Your answer">
+      <input name="contact" maxlength="80" enterkeyhint="send" aria-label="Email or phone" autocomplete="email" hidden>
+      <button type="submit" aria-label="Send">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </form>
+  </section>
+
+  <section id="point" aria-labelledby="point-title">
+    <button type="button" class="back" data-back>Back to the box</button>
+    <div class="story">
+      <p class="brand">BoxCutter</p>
+      <h2 id="point-title">Small paycheck. <span class="keep">Pro-level work.</span></h2>
+      <p class="lede">Hire Jack. He works nights.</p>
+      <p>A helper that handles the busywork. Built for one business. Yours.</p>
+
+      <h3>What's slowing your business down?</h3>
+      <dl class="jobs">
+        <div><dt>Missed calls</dt><dd>Jack picks up every call, even at 9pm, and gets you the details.</dd></div>
+        <div><dt>Scheduling</dt><dd>Books the appointment and sends the reminder. No phone tag.</dd></div>
+        <div><dt>Quotes</dt><dd>Asks the right questions up front, so you can price the job fast.</dd></div>
+        <div><dt>Follow-ups</dt><dd>Checks back on open quotes and no-shows, so nothing slips.</dd></div>
+        <div><dt>Paperwork</dt><dd>Fills in intake forms and handles the basic admin.</dd></div>
+      </dl>
+      <p class="aside">Jack doesn't replace your people. He takes the busywork off their plate so they can do the real work.</p>
+
+      <h3>Three steps. No tech talk.</h3>
+      <ol class="steps">
+        <li><strong>Talk to us.</strong> Tell us what eats your day. We listen first, then tell you straight if a helper makes sense.</li>
+        <li><strong>We build it around you.</strong> Your hours, your services, your way of talking to customers. No new system to learn.</li>
+        <li><strong>It runs. You stay in charge.</strong> It works day and night. Want it off? Switch it off anytime.</li>
+      </ol>
+
+      <h3>What it costs</h3>
+      <p class="price"><span>Setup from $2,500</span><span>Then from $300 a month</span></p>
+      <p class="aside">A part-time hire runs about $1,900 to $2,300 a month in SF. Answering services cost about the same as Jack at the low end, but they just pick up. Jack books, takes quote info, and follows up. Busier shops get a plan sized to their call volume.</p>
+
+      <h3>Built for</h3>
+      <p>Plumbers, dental offices, property managers, contractors, salons, and any small shop with too much on the phone.</p>
+
+      <blockquote class="founder">
+        <p>I grew up here. Tech moved in fast. You don't have to figure it out alone.</p>
+        <footer>Keani · Founder, BoxCutter</footer>
+      </blockquote>
+
+      <div class="contact">
+        <a class="cta" href="https://calendly.com/keani-boxcuttersf/30min" target="_blank" rel="noopener">Talk to us</a>
+        <a class="phone" href="tel:+15109137049">Call or text (510) 913-7049</a>
+      </div>
+
+      <p class="corner-link"><a href="corner.html">Need a website, a business setup, or something custom? <span class="keep">The small-business corner &rarr;</span></a></p>
+      <p class="signoff">The future is weird. We'll walk you in.</p>
+    </div>
+  </section>
+  <button id="sound" type="button" aria-pressed="false" aria-label="Sound off">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
+      <path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path class="mute" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+  </button>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

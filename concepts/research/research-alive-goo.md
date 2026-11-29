@@ -1,0 +1,47 @@
+# Making the goo box feel alive (phone-first)
+
+Labels: [F] = fact with source, [I] = reasonable inference, [S] = speculation/taste.
+
+## Bottom line
+The goo already has the core reactions. It's missing three things: **a reason to touch it**, **memory** (it remembers you), and **feedback you can feel**, meaning sound plus whatever haptics iOS still allows. Rendering polish comes after that. The perf budget comes first, because a dropped frame kills "alive" faster than any missing feature.
+
+## Top 10, ranked by alive-ness per effort
+
+1. **Lock the frame rate before adding features (S).** Cap DPR at about 1.25–1.5 for the raymarch pass. Use an early-out bounding sphere/box. Cap steps around 48–64 and use a 4-tap tetrahedral normal. Drop DPR automatically when frame time climbs. Why: a goo that hitches reads as broken, not alive. Caveat: Safari renders at 60fps by default even on ProMotion phones. 120Hz is behind a user feature flag, so design for 16.6ms. [F: [WebKit 294338](https://bugs.webkit.org/show_bug.cgi?id=294338)] [F: DPR blows up buffer size, [three.js HiDPI thread](https://discourse.threejs.org/t/hidpi-fractional-scaling-performance-pitfalls-and-best-practices/87114)] [F: FPS-driven DPR is used but visibly blurs, so step in small increments, [thread](https://discourse.threejs.org/t/changing-pixelratio-based-on-fps-good-or-bad-idea/34563)]. Step and DPR numbers are [I] and need tuning on a real device.
+
+2. **Idle variety, not idle loops (S).** Layer two or three noise-driven "moods" on top of the undulation: a slow breath (about 4–6s), an occasional shiver, a lazy lean toward one side. Pick them at random with jittered gaps. Why: the eye catches a repeating loop fast and the illusion dies. [F: [DEV, natural idle animation](https://dev.to/arkfuldodger/programming-natural-idle-character-animations-4l0g)] [F: rare idle beats belong in variants, not the base loop, [GamesRadar](https://gamesradar.com/deceptively-complex-art-doing-nothing-standing-around)]
+
+3. **Anticipation before every reaction (S).** On touchstart, pull the surface toward the finger for about 60–100ms before the dent and spike bloom. On release, give a tiny inward suck before the snap-back. Why: anticipation is what makes a thing look like it *decided* to move. Caveat: show some response on touchstart within one frame. Never wait for touchend. [I, classic animation principle]
+
+4. **Velocity-scaled reactions + underdamped springs (S).** Scale dent depth, spike count and rope thickness by finger speed and press duration. Use springs defined by damping ratio and response, the way Apple's fluid-interfaces work does. Start around damping 0.35–0.5 (wobbly goo) with response 0.4–0.6s for the body, and near-critical (0.9–1.0) for the tilt and bob so it doesn't feel seasick. [F: damping-ratio/response model, [Nathan Gitter, Building Fluid Interfaces](https://medium.com/@nathangitter/building-fluid-interfaces-ios-swift-9732bb934bf5)] Exact values are [I].
+
+5. **Memory and personality: curiosity vs shyness (M).** Track an "excitement" value. Gentle touches make it lean in and reach tendrils toward where you last touched. Rapid jabbing makes it recoil, go tight and glossy, and pull tendrils in, then slowly calm down. After about 8–10s of no touch, it drifts toward the last touch point as if looking for you. Why: reacting *differently* based on history is what separates a creature from a toy. [I] Real-world reference: the [TruTru companion blob](https://mymodernmet.com/trutru-interactive-companion-jue-design) builds its whole "personality" from touch-dependent state. [F]
+
+6. **Ripples from the touch point (M).** Keep a small ring buffer of 4–8 recent touches (position + time) as uniforms. In the SDF, add a decaying radial sine displacement that travels outward from each one. Why: a wave that travels outward proves the surface is continuous liquid, not a deforming mesh. Caveat: each ripple adds math to *every* march step. Apply it only inside the bound and fade amplitude to zero so you can skip dead ripples. [I] The pattern of interactive raymarched metaballs on the web: [Codrops, June 2025](https://tympanus.net/codrops/2025/06/09/how-to-create-interactive-droplet-like-metaballs-with-three-js-and-glsl/) [F]
+
+7. **Sound, off by default, unlocked on first tap (M).** Use short, synthesized or sampled squish/stretch/snap sounds through Web Audio. Pitch and gain follow stretch amount and velocity. Show a small sound toggle and remember the choice for the session. Why: sound sells weight and wetness more cheaply than shaders do. [I] Caveats: create or resume the AudioContext *inside* the gesture and actually play a buffer then [F: [unmute-ios-audio](https://www.github.com/feross/unmute-ios-audio), [MDN best practices](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices)]. Web Audio obeys the iPhone silent switch, so most phone visitors won't hear it unless you use the HTML-audio workaround (that package). The experience must be complete with sound off [F: [note on sound without autoplay](https://ashortjourney-project.pages.dev/notes/sound-without-autoplay/)] [F: WCAG discourages autoplay, [W3C](https://w3c.github.io/wcag21/understanding/audio-control)]. Library: raw Web Audio is enough for 3–5 one-shots. Howler is fine if you want a wrapper. I didn't verify Howler's current iOS unlock behavior.
+
+8. **Wet-read shading upgrades (M).** Use a tighter, brighter fresnel rim and a two-lobe specular (one sharp, one broad) so black still reads as glossy. Add a faint thin-film hue shift only at grazing angles, and a soft contact shadow plus a small meniscus bulge where the goo meets the floor. Why: on a black object, highlights *are* the form, and a contact meniscus makes it sit in the world. [I/S] Reference for raymarched liquid lighting: [Codrops liquid raymarching](https://tympanus.net/codrops/2024/07/15/how-to-create-a-liquid-raymarching-scene-using-three-js-shading-language/) [F]. Caveat: thin-film is about one extra pow/cos per pixel and cheap. Avoid real refraction or multi-bounce.
+
+9. **Long-press and two-finger squeeze (M).** Long-press (about 400ms) makes it slowly engulf the finger and gather droplets under it. Pinch squeezes the box, and the volume bulges out the sides (squash and stretch while keeping volume). Why: discoverable "secret" gestures are what make people keep touching. Caveat: you need `touch-action: none` on the canvas and must call `preventDefault`, or Safari's text-select/magnifier and pinch-zoom steal the gesture. [I, standard iOS web behavior]
+
+10. **Haptics: treat as a bonus, not a pillar (S, but fragile).** The hidden `<input type="checkbox" switch>` click trick gave a system tick on iOS 17.4–26.4. The library author says Apple closed it in **iOS 26.5** (May 2026), and a Flarum forum report agrees. [F: [ios-haptics README](https://unpkg.com/ios-haptics@3.1.1/README.md), [Flarum report](https://discuss.flarum.org/d/39406/17)] Sources disagree: one blog claims it works on 26.5+, but I couldn't confirm that [[azukiazusa](https://azukiazusa.dev/blog/ios-safari-web-haptics.md)]. Apple's 26.5 notes don't mention it [[release notes](https://developer.apple.com/documentation/safari-release-notes/safari-26_5-release-notes.md)]. WebKit argued script-triggered switch haptics should require user activation [[WebKit 285120](https://bugs.webkit.org/show_bug.cgi?id=285120)]. Verdict: wire `navigator.vibrate` for Android plus the switch trick for older iOS, and expect most current iPhones to get nothing.
+
+**Device tilt: skip it, or make it opt-in only.** iOS requires `DeviceOrientationEvent.requestPermission()` inside a user gesture, which shows a system prompt [F: [MDN](https://developer.mozilla.org/en-US/docs/Web/API/DeviceOrientationEvent/requestPermission_static)]. A permission popup on a landing screen kills the vibe. Touch-driven tilt gets 90% of the effect. [I]
+
+## Don't do this
+- Render at native DPR (3x on iPhones). That's 9x the pixels of 1x, for detail nobody can see on a moving blob. [I]
+- Let the gesture finish before reacting (waiting on click/touchend), or put any async step between touch and the first visual frame.
+- Use perfectly periodic idle motion, or the same reaction on every tap.
+- Use springs with no damping, or heavy damping everywhere: endless jiggle reads as jelly toy, critically damped reads as plastic.
+- Pop up a motion-permission prompt or play sound on load.
+- Use real refraction, soft-shadow raymarching, or AO with many taps on mobile. Each one multiplies the march cost.
+- Leave `touch-action` unset. Safari zoom and scroll will hijack drags.
+- Promise haptics on iPhone.
+
+## Examples worth a look
+- [14islands Blobmixer](https://www.14islands.com/work/blobmixer): Awwwards SOTD + Developer Award, FWA SOTD. Distorted-blob playground. What works: instant, satisfying parameter feedback. [F awards per studio page]
+- [Cobo case study (Awwwards)](https://www.awwwards.com/case-study-cobo.html): the interactive 3D organic blob is the hero. [F]
+- [Jam3: playful WebGL for 100 FWA wins](https://medium.com/@Jam3/how-we-built-a-playful-webgl-experience-for-100-fwa-wins-12262265548d): a write-up on playfulness and perf. [F, not reread in detail]
+- [80.lv tactile WebGL UI](https://80.lv/articles/explore-this-tactile-ui-powered-by-real-time-webgl-shader). [F]
+Gap: I couldn't find a 2025–26 award winner that is specifically a touch-first soft-body goo hero with a public breakdown. The niche is open.

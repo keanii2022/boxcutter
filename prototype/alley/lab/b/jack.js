@@ -1,0 +1,627 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { createSpring, stepSpring } from './springs.js';
+
+const DRACO_PATH = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/';
+// Model-space point between the eyes; surface motion fades out around it so the face stays calm.
+const FACE_CENTER = '-0.033, 0.255, 0.05';
+const LOOPING_CLIPS = new Set(['idle', 'typing', 'phone']);
+const IDLE_SHOTS = ['earTwitch', 'lookLeft', 'lookRight', 'tailFlick'];
+const TAIL_BONES = ['tail_02', 'tail_03', 'tail_04', 'tail_05'];
+const PROP_NAMES = ['hardhat', 'scrubscap', 'headset', 'whiteboard'];
+const HEADSET_SHELL = 0x4a4e57;
+const PROP_BONES = { hardhat: 'head', scrubscap: 'head', headset: 'head', whiteboard: 'spine_03' };
+// Look-at, in model units and radians. The finger is aimed at as if it were LOOK_DISTANCE in
+// front of his face, which keeps the turn modest even for a tap at the screen edge.
+const LOOK_DISTANCE = 0.35;
+const LOOK_MAX_YAW = THREE.MathUtils.degToRad(40);
+const LOOK_MAX_PITCH_DOWN = THREE.MathUtils.degToRad(25);
+const LOOK_MAX_PITCH_UP = THREE.MathUtils.degToRad(15);
+const EYE_MAX = THREE.MathUtils.degToRad(10);
+const HEAD_DELAY = 0.15;
+const HOP_REACH = 0.25;
+const UP_AXIS = new THREE.Vector3(0, 1, 0);
+// Fast springs blow up with one big explicit step at 30fps, so they're stepped in slices.
+const SPRING_SLICE = 1 / 120;
+
+const gooLifeVertexHead = /* glsl */ `
+uniform float uTime;
+uniform float uSurfaceMotion;
+varying vec3 vModelPos;
+float faceCalm(vec3 p) { return smoothstep(0.05, 0.11, distance(p, vec3(${FACE_CENTER}))); }
+float gooRoll(vec3 p) {
+  return sin(p.y * 26.0 - uTime * 1.1 + p.x * 14.0) * sin(p.z * 22.0 + uTime * 0.8) * 0.6
+       + sin(p.x * 41.0 + uTime * 1.6) * sin(p.y * 37.0 - uTime * 1.3) * 0.4;
+}
+`;
+
+const gooLifeFragmentHead = /* glsl */ `
+uniform float uTime;
+uniform float uNormalMotion;
+varying vec3 vModelPos;
+`;
+
+// Same idea as the box's rolling skin, but calm: slow normal ripples so highlights drift like liquid.
+const gooLifeNormal = /* glsl */ `
+#include <normal_fragment_maps>
+float calm = smoothstep(0.05, 0.11, distance(vModelPos, vec3(${FACE_CENTER})));
+vec3 ripple = vec3(sin(vModelPos.y * 34.0 + uTime * 1.2 + vModelPos.z * 9.0),
+                   sin(vModelPos.x * 29.0 - uTime * 0.9),
+                   sin(vModelPos.z * 31.0 + uTime * 1.05 + vModelPos.y * 7.0));
+normal = normalize(normal + ripple * uNormalMotion * calm);
+`;
+
+// Jack, the goo cat, plus the sheath of goo he rises inside. The caller adds `root` to its scene;
+// `environment` is the studio reflection map his gloss is tuned for.
+const lerpAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+
+export function createJack(renderer, envTexture) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  envTexture.mapping = THREE.EquirectangularReflectionMapping;
+  const environment = pmrem.fromEquirectangular(envTexture).texture;
+  pmrem.dispose();
+
+  let camera = null;
+  const root = new THREE.Group();
+  const turn = new THREE.Group();
+  root.add(turn);
+
+  const time = { value: 0 };
+  const sheathUniforms = {
+    uTime: time,
+    uLevel: { value: 0 },
+    uInflate: { value: 0.012 },
+    uDripLength: { value: 0 },
+    uNormalMotion: { value: 0.22 },
+  };
+
+  const sheathMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x020203, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.2,
+  });
+  sheathMaterial.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, sheathUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+uniform float uTime;
+uniform float uLevel;
+uniform float uInflate;
+uniform float uDripLength;
+varying vec3 vModelPos;
+float dripBand(float angle, float at, float width) {
+  float d = abs(mod(angle - at + 3.14159, 6.28318) - 3.14159);
+  return exp(-(d * d) / (width * width));
+}`)
+      // Inflate the cat's own shape, then fold everything above the goo level into a rolling domed
+      // meniscus, so the sheath is always closed and never shows a cut. Drips hang below the level
+      // and bead at their tips.
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+float angle = atan(position.z, position.x);
+float drips = dripBand(angle, 0.6, 0.16) + dripBand(angle, -1.9, 0.13) + dripBand(angle, 2.5, 0.2) + dripBand(angle, -0.4, 0.11);
+float wave = (0.012 * sin(angle * 3.0 + uTime * 1.7) + 0.007 * sin(angle * 5.0 - uTime * 2.3)) * smoothstep(0.0, 0.03, uLevel);
+// Near the floor the drips and wave fade out, so nothing folds below the pool.
+float level = max(uLevel + wave - drips * uDripLength * smoothstep(0.0, 0.08, uLevel), 0.003);
+float toTip = position.y - level;
+float bead = drips * exp(-(toTip * toTip) / 0.00015) * uDripLength * 0.25;
+float wobble = sin(position.y * 38.0 - uTime * 2.6 + position.x * 20.0) * sin(position.z * 31.0 + uTime * 1.9);
+vec3 sheathPos = position + objectNormal * (uInflate * (1.0 + 0.35 * wobble) + drips * uDripLength * 0.1 + bead);
+const float lidSoftness = 0.02;
+float over = sheathPos.y - level;
+float lid = clamp(0.5 + 0.5 * over / lidSoftness, 0.0, 1.0);
+float mound = smoothstep(0.0, 0.09, over);
+float dome = 0.026 * (1.0 + 0.35 * sin(uTime * 3.1 + angle * 2.0)) * smoothstep(0.0, 0.04, uLevel);
+sheathPos.y = mix(sheathPos.y, level + dome * mound, lid) - lidSoftness * lid * (1.0 - lid);
+// Folded parts that were wider than the body at the level (the head over the neck) are drawn in
+// toward the middle, so the meniscus stays inside the body instead of a flat disc sticking out.
+vec2 fromAxis = sheathPos.xz - vec2(-0.015, 0.0);
+sheathPos.xz = vec2(-0.015, 0.0) + fromAxis * mix(1.0, 0.45, lid * mound);
+vec3 radial = normalize(vec3(position.x, 0.0, position.z) + 1e-5);
+objectNormal = normalize(mix(objectNormal, normalize(vec3(0.0, 1.0, 0.0) + radial * (1.0 - mound) * 0.9), lid));
+vModelPos = position;`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = sheathPos;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${gooLifeFragmentHead}`)
+      .replace('#include <normal_fragment_maps>', gooLifeNormal);
+  };
+
+  const bodyUniforms = { uTime: time, uSurfaceMotion: { value: 0.0025 }, uNormalMotion: { value: 0.07 } };
+  function addBodyLife(material) {
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, bodyUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n${gooLifeVertexHead}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+vModelPos = position;
+transformed += objectNormal * gooRoll(position) * uSurfaceMotion * faceCalm(position);`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${gooLifeFragmentHead}`)
+        .replace('#include <normal_fragment_maps>', gooLifeNormal);
+    };
+  }
+
+  // The pool he rises from: a flattened dome of the same goo, scaled per beat by setPuddle.
+  const puddleMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x020203, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.2,
+  });
+  puddleMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = time;
+    shader.uniforms.uNormalMotion = { value: 0.3 };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec3 vModelPos;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+float rim = atan(position.z, position.x);
+transformed.xz *= 1.0 + 0.035 * sin(rim * 3.0 + uTime * 1.3) + 0.02 * sin(rim * 5.0 - uTime * 1.9);
+vModelPos = transformed * vec3(0.2, 0.02, 0.2);`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${gooLifeFragmentHead}`)
+      .replace('#include <normal_fragment_maps>', gooLifeNormal);
+  };
+  const puddle = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 10, 0, Math.PI * 2, 0, Math.PI / 2), puddleMaterial);
+  puddle.position.set(-0.015, 0, -0.005);
+  puddle.visible = false;
+  // Separate from root so the puddle stays put when he hops away.
+  const pool = new THREE.Group();
+  pool.add(puddle);
+
+  const jackParts = new THREE.Group();
+  let sheath = null;
+  let skinned = null;
+  let model = null;
+  let mixer = null;
+  const meshes = [];
+  const bones = {};
+  const restPose = [];
+  const rootRest = new THREE.Vector3();
+  const actions = {};
+  const props = {};
+  let boardSurface = null;
+  const draco = new DRACOLoader().setDecoderPath(DRACO_PATH);
+  const loader = new GLTFLoader().setDRACOLoader(draco);
+  let readyPromise = null;
+  let propsPromise = null;
+
+  function prepare(gltf) {
+    model = gltf.scene;
+    model.traverse((node) => {
+      if (node.isBone) {
+        bones[node.name] = node;
+        restPose.push({ bone: node, position: node.position.clone(), quaternion: node.quaternion.clone(), scale: node.scale.clone() });
+      }
+      if (!node.isMesh) return;
+      meshes.push(node);
+      const material = node.material;
+      if (node.name.startsWith('jack_cornea')) {
+        // A thin glossy shell instead of real transmission, which would cost an extra scene pass.
+        node.material = new THREE.MeshPhysicalMaterial({
+          color: 0xffffff, roughness: 0, clearcoat: 1, transparent: true, opacity: 0.1, depthWrite: false,
+        });
+      } else if (node.name.startsWith('jack_eye')) {
+        // A little warmth from within so the amber reads in the dark, without glowing.
+        material.emissive.set(0xffffff);
+        material.emissiveMap = material.map;
+        material.emissiveIntensity = 0.28;
+      } else if (node.isSkinnedMesh) {
+        skinned = node;
+        // Bounds come from the rest pose; clips stay close to it, but culling would clip the hop.
+        node.frustumCulled = false;
+        material.roughness = 0.12;
+        material.clearcoat = 1;
+        material.clearcoatRoughness = 0.02;
+        material.envMapIntensity = 1.15;
+        addBodyLife(material);
+        // An unskinned copy of the body is the sheath: it always shows the rest pose, and the
+        // mixer only starts once the sheath has drained away.
+        sheath = new THREE.Mesh(node.geometry, sheathMaterial);
+        sheath.visible = false;
+      }
+    });
+    rootRest.copy(bones.root.position);
+    mixer = new THREE.AnimationMixer(model);
+    for (const clip of gltf.animations) {
+      const action = mixer.clipAction(clip);
+      if (!LOOPING_CLIPS.has(clip.name)) {
+        action.setLoop(THREE.LoopOnce, 1);
+        action.clampWhenFinished = true;
+      }
+      actions[clip.name] = action;
+    }
+    mixer.addEventListener('finished', onClipFinished);
+    jackParts.add(model);
+    turn.add(jackParts);
+    if (sheath) turn.add(sheath);
+  }
+
+  // Props are modelled in Jack's space. The bone's inverse bind matrix maps that space into the
+  // bone's own, so the prop sits right whatever pose the mixer is in when it arrives.
+  function attachProp(name, propScene) {
+    const bone = bones[PROP_BONES[name]];
+    const inverseBind = skinned.skeleton.boneInverses[skinned.skeleton.bones.indexOf(bone)];
+    inverseBind.decompose(propScene.position, propScene.quaternion, propScene.scale);
+    propScene.visible = false;
+    propScene.traverse((node) => {
+      if (!node.isMesh) return;
+      if (node.name === 'whiteboard_surface') boardSurface = node;
+      // The authored near-black plastic vanishes against a black cat; graphite keeps it readable.
+      if (node.material.name === 'jack_headset_plastic') node.material.color.set(HEADSET_SHELL);
+      // glTF sheen arrives white and frosts the cap like plastic; cloth wants a matte, same-hue sheen.
+      if (node.material.name === 'jack_scrubs_teal') {
+        Object.assign(node.material, { roughness: 1, envMapIntensity: 0.35, specularIntensity: 0.15, sheen: 0.5, sheenRoughness: 0.8 });
+        node.material.sheenColor?.set(0x2f8080);
+      }
+    });
+    bone.add(propScene);
+    props[name] = propScene;
+  }
+
+  // --- Life layer: baked clips with crossfades, then procedural bones on top after mixer.update.
+  const life = {
+    on: false,
+    base: 'idle',
+    current: null,
+    queued: null,
+    nextIdleShotAt: Infinity,
+    lastIdleShot: '',
+    tailStart: -1,
+    hop: null,
+    settledWaiters: [],
+  };
+  const blink = { start: -1, nextAt: 3, duration: 0.18, double: false };
+  const gaze = {
+    yaw: 0, pitch: 0,
+    headYaw: 0, headPitch: 0, headChangeAt: -1,
+    attentionUntil: -1, nextWanderAt: 0, dartYaw: 0, dartPitch: 0, nextDartAt: 0,
+    pendingNdc: new THREE.Vector2(), pending: false,
+  };
+  const eyeYawSpring = createSpring(0.12, 1);
+  const eyePitchSpring = createSpring(0.12, 1);
+  const headYawSpring = createSpring(0.55, 0.85);
+  const headPitchSpring = createSpring(0.55, 0.85);
+  const lookWeight = createSpring(0.8, 1);
+  const turnSpring = createSpring(1.1, 0.9);
+  const shake = { start: -1 };
+  const lookQuat = new THREE.Quaternion();
+  const lookEuler = new THREE.Euler();
+  const headWorld = new THREE.Vector3();
+  const fingerWorld = new THREE.Vector3();
+  let clock = 0;
+
+  function fadeTo(name, seconds) {
+    const next = actions[name];
+    if (!next) return;
+    next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+    if (life.current && life.current !== next) life.current.crossFadeTo(next, seconds, false);
+    else if (!life.current) next.fadeIn(seconds);
+    life.current = next;
+  }
+
+  function onClipFinished(event) {
+    if (event.action !== life.current) return;
+    if (event.action === actions.hop) finishHop();
+    const next = life.queued;
+    life.queued = null;
+    if (next) {
+      fadeTo(next, 0.2);
+      return;
+    }
+    fadeTo(life.base, 0.35);
+    for (const resolve of life.settledWaiters.splice(0)) resolve();
+  }
+
+  // The hop clip carries him HOP_REACH forward on the root bone. That forward motion is taken off
+  // the bone and spent moving the whole group along the real path instead, so the timing of the
+  // jump stays the animator's while the destination is the marker's.
+  function steerHop() {
+    const hop = life.hop;
+    const reach = THREE.MathUtils.clamp(bones.root.position.z / HOP_REACH, 0, 1);
+    hop.progress = Math.max(hop.progress, reach);
+    root.position.lerpVectors(hop.from, hop.to, hop.progress);
+    const clipShare = actions.hop.time / actions.hop.getClip().duration;
+    const yaw = clipShare < 0.5
+      ? lerpAngle(hop.fromYaw, hop.travelYaw, THREE.MathUtils.smoothstep(clipShare, 0, 0.3))
+      : lerpAngle(hop.travelYaw, hop.toYaw, THREE.MathUtils.smoothstep(clipShare, 0.65, 1));
+    root.rotation.set(0, yaw, 0);
+  }
+
+  function finishHop() {
+    const hop = life.hop;
+    if (!hop) return;
+    life.hop = null;
+    root.position.copy(hop.to);
+    root.rotation.set(0, hop.toYaw, 0);
+    hop.resolve();
+  }
+
+  function playingOneShot() {
+    return life.current !== null && !LOOPING_CLIPS.has(life.current.getClip().name);
+  }
+
+  function scheduleIdleShot(now) {
+    life.nextIdleShotAt = now + 6 + Math.random() * 6;
+  }
+
+  function idleShot(now) {
+    const choices = IDLE_SHOTS.filter((name) => name !== life.lastIdleShot);
+    const name = choices[Math.floor(Math.random() * choices.length)];
+    life.lastIdleShot = name;
+    if (name === 'tailFlick') life.tailStart = now;
+    else fadeTo(name, 0.3);
+  }
+
+  // Where the finger is, as yaw/pitch from Jack's head, clamped so he never cranks his neck.
+  function aimAtFinger(now) {
+    gaze.pending = false;
+    if (!camera) return;
+    bones.head.getWorldPosition(headWorld);
+    fingerWorld.copy(headWorld).project(camera);
+    fingerWorld.set(gaze.pendingNdc.x, gaze.pendingNdc.y, fingerWorld.z).unproject(camera).sub(headWorld);
+    // Into his own facing, so the clamp holds wherever he's turned.
+    fingerWorld.applyAxisAngle(UP_AXIS, -root.rotation.y);
+    gaze.yaw = THREE.MathUtils.clamp(Math.atan2(fingerWorld.x, LOOK_DISTANCE), -LOOK_MAX_YAW, LOOK_MAX_YAW);
+    gaze.pitch = THREE.MathUtils.clamp(-Math.atan2(fingerWorld.y, LOOK_DISTANCE), -LOOK_MAX_PITCH_UP, LOOK_MAX_PITCH_DOWN);
+    gaze.attentionUntil = now + 1 + Math.random();
+    gaze.nextWanderAt = gaze.attentionUntil;
+  }
+
+  // Off-camera drift: after a look he glances away, then wanders softly, so he never stares.
+  function wander(now, justLookedAway) {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    if (justLookedAway) {
+      gaze.yaw = side * (0.18 + Math.random() * 0.14);
+      gaze.pitch = 0.06 + Math.random() * 0.08;
+    } else {
+      gaze.yaw = side * (0.04 + Math.random() * 0.12);
+      gaze.pitch = (Math.random() - 0.3) * 0.1;
+    }
+    gaze.nextWanderAt = now + 1.8 + Math.random() * 2.5;
+  }
+
+  function stepSpringSliced(spring, goal, dt) {
+    const slices = Math.ceil(dt / SPRING_SLICE);
+    for (let i = 0; i < slices; i++) stepSpring(spring, goal, dt / slices);
+  }
+
+  function updateGaze(now, dt, attending) {
+    if (gaze.pending && attending) aimAtFinger(now);
+    const focused = now < gaze.attentionUntil;
+    if (!focused && now >= gaze.nextWanderAt) wander(now, gaze.attentionUntil > 0 && now - gaze.attentionUntil < 0.5);
+    if (now >= gaze.nextDartAt) {
+      gaze.dartYaw = (Math.random() - 0.5) * 0.06;
+      gaze.dartPitch = (Math.random() - 0.5) * 0.04;
+      gaze.nextDartAt = now + 0.35 + Math.random() * 0.9;
+    }
+    // The head only follows once the eyes have been on a new target for a beat.
+    const headShare = focused ? 1 : 0.45;
+    const headGoalYaw = gaze.yaw * headShare;
+    const headGoalPitch = gaze.pitch * headShare;
+    if (Math.abs(headGoalYaw - gaze.headYaw) + Math.abs(headGoalPitch - gaze.headPitch) > 0.06) {
+      if (gaze.headChangeAt < 0) gaze.headChangeAt = now + HEAD_DELAY;
+      if (now >= gaze.headChangeAt) {
+        gaze.headYaw = headGoalYaw;
+        gaze.headPitch = headGoalPitch;
+        gaze.headChangeAt = -1;
+      }
+    } else {
+      gaze.headChangeAt = -1;
+    }
+    stepSpringSliced(headYawSpring, gaze.headYaw, dt);
+    stepSpringSliced(headPitchSpring, gaze.headPitch, dt);
+    const eyeGoalYaw = THREE.MathUtils.clamp(gaze.yaw - headYawSpring.x + gaze.dartYaw, -EYE_MAX, EYE_MAX);
+    const eyeGoalPitch = THREE.MathUtils.clamp(gaze.pitch - headPitchSpring.x + gaze.dartPitch, -EYE_MAX * 0.6, EYE_MAX * 0.6);
+    stepSpringSliced(eyeYawSpring, eyeGoalYaw, dt);
+    stepSpringSliced(eyePitchSpring, eyeGoalPitch, dt);
+  }
+
+  function applyLook(weight) {
+    const yaw = headYawSpring.x * weight;
+    const pitch = headPitchSpring.x * weight;
+    bones.neck.quaternion.multiply(lookQuat.setFromEuler(lookEuler.set(pitch * 0.35, yaw * 0.35, 0)));
+    bones.head.quaternion.multiply(lookQuat.setFromEuler(lookEuler.set(pitch * 0.65, yaw * 0.65, 0)));
+    // Eye bones point their Y out of the face and Z up, so yaw turns about Z and pitch about -X.
+    lookQuat.setFromEuler(lookEuler.set(-eyePitchSpring.x * weight, 0, eyeYawSpring.x * weight));
+    bones.eye_L.quaternion.multiply(lookQuat);
+    bones.eye_R.quaternion.multiply(lookQuat);
+  }
+
+  function updateBlink(now, idle) {
+    if (idle && blink.start < 0 && now >= blink.nextAt) {
+      blink.start = now;
+      blink.duration = 0.18;
+    }
+    let lid = 1;
+    if (blink.start >= 0) {
+      const age = now - blink.start;
+      if (age < blink.duration) {
+        lid = 1 - Math.sin((Math.max(age, 0) / blink.duration) * Math.PI) * 0.9;
+      } else if (blink.double) {
+        blink.double = false;
+        blink.start = now + 0.08;
+      } else {
+        blink.start = -1;
+        blink.double = Math.random() < 0.2;
+        blink.nextAt = now + 2 + Math.random() * 4;
+      }
+    }
+    // The blink clip closes the lids by scaling the eye bones along Z (up).
+    bones.eye_L.scale.z *= lid;
+    bones.eye_R.scale.z *= lid;
+  }
+
+  function updateTail(now) {
+    if (life.tailStart < 0) return;
+    const age = now - life.tailStart;
+    if (age > 1.4) {
+      life.tailStart = -1;
+      return;
+    }
+    const swing = Math.sin(age * 11) * Math.exp(-age * 3.2) * Math.min(1, age * 8);
+    TAIL_BONES.forEach((name, i) => {
+      bones[name].quaternion.multiply(lookQuat.setFromEuler(lookEuler.set(0, 0, swing * (0.18 + i * 0.1))));
+    });
+  }
+
+  return {
+    root,
+    pool,
+    environment,
+    meshes,
+    props,
+    setCamera(nextCamera) { camera = nextCamera; },
+
+    // Fetched by the idle preload in main.js once the box is up, not on page load: the box shader alone is enough to start.
+    load() {
+      if (!readyPromise) readyPromise = loader.loadAsync('media/jack-rigged.glb').then(prepare);
+      return readyPromise;
+    },
+    loadProps() {
+      if (!propsPromise) {
+        propsPromise = this.load()
+          .then(() => Promise.all(PROP_NAMES.map((name) => loader.loadAsync(`media/${name}.glb`).then((gltf) => attachProp(name, gltf.scene)))))
+          .then(() => draco.dispose());
+      }
+      return propsPromise;
+    },
+
+    // At a marker: position plus facing, at true size (the office is modelled at Jack's scale).
+    placeAt(position, yaw) {
+      life.hop = null;
+      root.position.copy(position);
+      root.rotation.set(0, yaw, 0);
+      root.scale.setScalar(1);
+    },
+    get yaw() { return root.rotation.y; },
+    hopTo(position, yaw, then = null) {
+      if (!life.on) return Promise.resolve();
+      return new Promise((resolve) => {
+        const from = root.position.clone();
+        life.hop = {
+          from, to: position.clone(), progress: 0, resolve,
+          fromYaw: root.rotation.y, toYaw: yaw,
+          travelYaw: Math.atan2(position.x - from.x, position.z - from.z),
+        };
+        life.queued = then;
+        fadeTo('hop', 0.15);
+        scheduleIdleShot(clock);
+      });
+    },
+    // Resolves once he's back on his resting loop.
+    whenSettled() {
+      if (!life.on || !playingOneShot()) return Promise.resolve();
+      return new Promise((resolve) => life.settledWaiters.push(resolve));
+    },
+
+    // level/inflate/drip are in model units (Jack is 0.35 tall). level <= 0 hides the sheath.
+    setSheath(level, inflate, dripLength) {
+      sheathUniforms.uLevel.value = level;
+      sheathUniforms.uInflate.value = inflate;
+      sheathUniforms.uDripLength.value = dripLength;
+      if (sheath) sheath.visible = level > 0;
+    },
+    setBodyVisible(visible) { jackParts.visible = visible; },
+    // Model units; radius <= 0 hides it.
+    setPuddle(radius, height) {
+      puddle.visible = radius > 0;
+      puddle.scale.set(radius, height, radius);
+    },
+    shake(now) { shake.start = now; },
+    blink(now, duration = 0.22) {
+      blink.start = now;
+      blink.duration = duration;
+    },
+
+    // Starts the mixer once the sheath is gone; settle plays the sit-down first.
+    startLife(base, settle) {
+      if (!mixer) return;
+      life.on = true;
+      life.base = base;
+      life.queued = null;
+      if (settle) {
+        fadeTo('sitSettle', 0.3);
+      } else {
+        fadeTo(base, 0.4);
+      }
+      scheduleIdleShot(clock);
+    },
+    stopLife() {
+      if (!mixer) return;
+      life.on = false;
+      life.current = null;
+      life.queued = null;
+      life.tailStart = -1;
+      life.hop = null;
+      life.settledWaiters.length = 0;
+      mixer.stopAllAction();
+      for (const name of PROP_NAMES) this.setPropVisible(name, false);
+    },
+    setBase(name) {
+      life.base = name;
+      if (life.on && !playingOneShot()) fadeTo(name, 0.4);
+    },
+    playOnce(name, then = null) {
+      if (!life.on) return;
+      life.queued = then;
+      fadeTo(name, 0.2);
+      scheduleIdleShot(clock);
+    },
+    setPropVisible(name, visible) {
+      if (props[name]) props[name].visible = visible;
+    },
+    setBoardCanvas(canvas) {
+      if (!boardSurface) return;
+      const material = boardSurface.material;
+      if (material.map) material.map.dispose();
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      // glTF UVs put v = 0 at the top of the image.
+      texture.flipY = false;
+      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      material.map = texture;
+      material.color.set(0xffffff);
+      material.needsUpdate = true;
+    },
+    // Screen point in NDC; he glances there on the next frame.
+    lookAtScreen(x, y) {
+      gaze.pendingNdc.set(x, y);
+      gaze.pending = true;
+    },
+
+    update(now, dt, idle) {
+      clock = now;
+      time.value = now;
+      if (!mixer) return;
+
+      for (const rest of restPose) {
+        rest.bone.position.copy(rest.position);
+        rest.bone.quaternion.copy(rest.quaternion);
+        rest.bone.scale.copy(rest.scale);
+      }
+      if (life.on) {
+        mixer.update(dt);
+        if (life.hop && life.current === actions.hop) steerHop();
+        bones.root.position.x = rootRest.x;
+        bones.root.position.z = rootRest.z;
+        if (idle && life.current === actions.idle && now >= life.nextIdleShotAt) {
+          idleShot(now);
+          scheduleIdleShot(now);
+        }
+      }
+
+      stepSpringSliced(lookWeight, idle ? 1 : 0, dt);
+      updateGaze(now, dt, idle);
+      applyLook(lookWeight.x);
+      updateBlink(now, idle);
+      updateTail(now);
+
+      let wobble = 0;
+      if (shake.start >= 0) {
+        const age = now - shake.start;
+        wobble = Math.sin(age * 30) * Math.exp(-age * 7) * 0.07;
+        if (age > 1) shake.start = -1;
+      }
+      turn.rotation.z = wobble;
+      turn.scale.set(1 - wobble * 0.3, 1, 1 - wobble * 0.3);
+      // The body follows the head a little, last: eyes, then head, then body.
+      stepSpringSliced(turnSpring, headYawSpring.x * 0.2 * lookWeight.x, dt);
+      turn.rotation.y = turnSpring.x;
+    },
+  };
+}

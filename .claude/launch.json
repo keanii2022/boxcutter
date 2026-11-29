@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 3000
+    },
+    {
+      "name": "alley-prototype",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["prototype/server.mjs", "8787"],
+      "port": 8787
     }
   ]
 }
