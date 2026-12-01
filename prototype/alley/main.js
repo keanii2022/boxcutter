@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createShatter, PIECE_COUNT, CUT_OPEN_MAX, SHATTER_POUR_SECONDS } from './shatter.js';
 import {
   RIPPLE_SLOTS,
   quadVertex, studioEnvFragment, gooFragment, compositeFragment, flecksVertex, flecksFragment,
@@ -83,6 +84,8 @@ const params = new URLSearchParams(location.search);
 const fixedRaymarchDpr = Number(params.get('dpr')) || 0;
 // Test jump: ?jack starts with the pour finished, Jack out and his chat card up.
 const startWithJack = params.has('jack');
+// The box is cut apart and its pieces form Jack; ?melt brings back the old melt into a puddle.
+const SHATTER = !params.has('melt');
 // Play page: ?box keeps the landing box on screen and ignores the scroll down to Jack.
 const boxOnly = params.has('box') && !startWithJack;
 
@@ -202,6 +205,15 @@ const goo = {
   uSeam: { value: new THREE.Vector4(1, 0, 0, 9) },
   uSeamGlow: { value: 0 },
   uSplit: { value: 0 },
+  uCutGlow: { value: 0 },
+  uCutOpen: { value: 0 },
+  uShatter: { value: 0 },
+  uPiece: { value: vec4Array(PIECE_COUNT) },
+  uPieceShape: { value: Array.from({ length: PIECE_COUNT }, () => new THREE.Vector2(1, 1)) },
+  uPieceMerge: { value: 0.04 },
+  uPieceGlow: { value: 0 },
+  uPieceRot: { value: Array.from({ length: PIECE_COUNT }, () => new THREE.Matrix3()) },
+  uEmber: { value: 0 },
 };
 const gooScene = new THREE.Scene();
 const gooMesh = new THREE.Mesh(rectGeometry, new THREE.ShaderMaterial({
@@ -1281,7 +1293,25 @@ function adaptResolution(frameSeconds) {
 
 // --- The pour: scrolling melts the box down onto the floor and Jack rises out of the puddle it
 // leaves. One progress value drives every beat, so scrolling back up plays it in reverse.
-const POUR = {
+const POUR = SHATTER ? {
+  // strain: it tightens and trembles with the cuts glowing; cut: they open; fall: eight chunks drop
+  // and splat; gather: they roll into one blob at Jack's spot; at alive he pops up out of it while
+  // the blob shrinks away (melt).
+  strain: [0, 0.3],
+  cut: [0.23, 0.32],
+  fall: [0.32, 0.53],
+  gather: [0.5, 0.72],
+  melt: [0.73, 0.77],
+  // No melt, puddle or sheath in this mode: soak's end is when the last of the box is gone, puddle's
+  // start is when Jack's scene starts drawing, and drain's start is when his body shows.
+  sink: [2, 3],
+  soak: [0.73, 0.77],
+  puddle: [0.7, 0.72],
+  rise: [2, 3],
+  drain: [0.73, 0.8],
+  alive: 0.73,
+  card: 0.86,
+} : {
   sink: [0, 0.4],
   soak: [0.28, 0.52],
   puddle: [0.26, 0.46],
@@ -1298,7 +1328,7 @@ const COMMIT = 0.2;
 const FLICK_COMMIT = 900;
 const PEEK_PER_SCREEN = 0.7;
 const PEEK_MAX = 0.14;
-const POUR_SECONDS = reducedMotion ? 1.2 : 3.4;
+const POUR_SECONDS = reducedMotion ? 1.2 : SHATTER ? SHATTER_POUR_SECONDS : 3.4;
 // Jack is a stop: a swipe that brought him out never carries on to the site. Only a gesture that
 // starts this long after he's out goes on.
 const JACK_STOP_MS = 800;
@@ -1308,7 +1338,7 @@ const WHEEL_BURST_GAP_MS = 250;
 const CUE_AFTER_SECONDS = 9;
 const SCROLL_GLIDE = 4.5;
 // Until Jack's model is in, the pour waits short of the puddle.
-const WAIT_FOR_JACK_AT = 0.3;
+const WAIT_FOR_JACK_AT = SHATTER ? 0.26 : 0.3;
 const JACK_HEIGHT_IN_BOXES = 1.55;
 // Settled, the pool drains down to a fillet around his base (~0.075 radius in model units): the
 // lens's centre hides under him and only its thinning edge shows. A wide flat pool reads as a
@@ -1391,7 +1421,21 @@ function loadJack() {
     if (jackLoaded) return;
     jackLoaded = true;
     placeJack();
+    warmJackShaders();
   });
+}
+
+// Compiled now, while nobody's looking: otherwise the first frame he's drawn stalls on it, right
+// as he pops up. Compiling only covers visible objects, so everything is shown for the call.
+function warmJackShaders() {
+  const hidden = [];
+  jackScene.traverse((object) => {
+    if (object.visible) return;
+    hidden.push(object);
+    object.visible = true;
+  });
+  renderer.compileAsync(jackScene, camera).catch(() => {});
+  for (const object of hidden) object.visible = false;
 }
 
 // Where the pour rests between plays: at the box or at Jack.
@@ -1402,6 +1446,8 @@ function play(direction) {
     loadJack();
     markInteracted();
   }
+  // Heading back from Jack, skip straight to where he starts sinking (see backPeekTarget).
+  if (SHATTER && direction < 0) pour.value = Math.min(pour.value, POUR.melt[1] + 0.04);
   pour.playing = direction;
   gesture.amount = 0;
 }
@@ -1411,6 +1457,15 @@ function startGesture() {
   gesture.amount = 0;
   gesture.velocity = 0;
   gesture.startedAt = performance.now();
+}
+
+// Breaking back from Jack: the stretch between him being out and him sinking is dead air, so the
+// finger skips it and starts squashing him into the blob straight away. A hair of movement doesn't count.
+const BACK_PEEK_DEAD_ZONE = 0.08;
+function backPeekTarget(amount) {
+  const back = clamp01(amount / COMMIT);
+  if (back < BACK_PEEK_DEAD_ZONE) return 1;
+  return THREE.MathUtils.lerp(POUR.melt[1] + 0.04, POUR.melt[1], back);
 }
 
 function moveGesture(delta) {
@@ -1429,7 +1484,7 @@ function moveGesture(delta) {
   }
   const pastJack = jackArrivedAt !== null && gesture.startedAt > jackArrivedAt + JACK_STOP_MS;
   if (gesture.amount >= COMMIT && pastJack) openPlain();
-  else if (gesture.amount < 0) pour.target = Math.max(1 - PEEK_MAX, 1 + gesture.amount * PEEK_PER_SCREEN);
+  else if (gesture.amount < 0) pour.target = SHATTER ? backPeekTarget(-gesture.amount) : Math.max(1 - PEEK_MAX, 1 + gesture.amount * PEEK_PER_SCREEN);
   if (gesture.amount <= -COMMIT) play(-1);
 }
 
@@ -1560,7 +1615,14 @@ function updatePour(now, dt) {
   const sheathOn = pourP > POUR.rise[0] && pourP < POUR.drain[1];
   jack.setSheath(sheathOn ? Math.max(level, 0.001) : 0, THREE.MathUtils.lerp(0.012, 0.003, draining), 0);
   jack.setBodyVisible(pourP >= POUR.drain[0]);
-  const spread = ease(between(pourP, POUR.puddle));
+  if (SHATTER) {
+    // Scrolling back, he squashes down into the blob as it swells back up, the pop in reverse.
+    const goingBack = pour.playing < 0 || (!pour.playing && pour.target < pour.value);
+    // Over a longer stretch than the blob's melt, so the squash has time to read.
+    jack.setSink(goingBack ? 1 - between(pourP, [POUR.melt[0], POUR.melt[1] + 0.04]) : 0);
+  }
+  // Broken, the pieces are the pool: no lens, and his shadow comes in with him.
+  const spread = SHATTER ? 0 : ease(between(pourP, POUR.puddle));
   const settle = ease(between(pourP, [POUR.drain[0], 1]));
   jack.setPuddle(
     THREE.MathUtils.lerp(PUDDLE.radius, PUDDLE.settledRadius, settle) * spread,
@@ -1569,18 +1631,141 @@ function updatePour(now, dt) {
   );
   jack.setContactShadow(
     THREE.MathUtils.lerp(CONTACT_SHADOW.radius, CONTACT_SHADOW.settledRadius, settle),
-    THREE.MathUtils.lerp(CONTACT_SHADOW.opacity, CONTACT_SHADOW.settledOpacity, settle) * spread,
+    THREE.MathUtils.lerp(CONTACT_SHADOW.opacity, CONTACT_SHADOW.settledOpacity, settle) * (SHATTER ? ease(between(pourP, POUR.drain)) : spread),
   );
 
   if (!jackAlive && pourP >= POUR.alive) {
     jackAlive = true;
-    jack.startLife('idle', true);
-    jack.shake(now);
-    jack.blink(now + 0.4, 0.55);
+    jack.startLife('idle', !SHATTER);
+    if (SHATTER) {
+      jack.pop(now);
+      // The ember pooled in the blob ends up as the light in his eyes.
+      jack.igniteEyes(now);
+    } else {
+      jack.shake(now);
+      jack.blink(now + 0.4, 0.55);
+    }
     sound.squish(1.1);
   } else if (jackAlive && pourP < POUR.drain[0]) {
     jackAlive = false;
     jack.stopLife();
+  }
+}
+
+// --- The break (?break): see shatter.js for the pieces themselves.
+const shatter = SHATTER ? createShatter(POUR, POUR_SECONDS) : null;
+// The pose it squares up to before the cut, and keeps while broken: its usual resting angle.
+const SHATTER_REST_EULER = new THREE.Euler(0.1, -0.62, 0);
+const shatterFrame = { center: new THREE.Vector3(), rotation: new THREE.Matrix4(), scale: 1, floorY: 0, spot: new THREE.Vector3() };
+const identityQuat = new THREE.Quaternion();
+let shatterBroken = false;
+// Scrolling back, the box heals once its pieces snap together instead of playing the strain in reverse.
+let healStartedAt = -1;
+const HEAL_RATE = 6;
+let lastShatterP = 0;
+
+function applyShatter(t) {
+  const strain = ease(between(pourP, POUR.strain));
+  const cut = between(pourP, POUR.cut);
+  const broken = pourP >= POUR.cut[1];
+  const previousP = lastShatterP;
+  const forward = pourP > previousP;
+  const crossedBack = (at) => previousP >= at && pourP < at;
+  lastShatterP = pourP;
+  // Scrolling back gets its own sounds: Jack sucked into the blob, the blob tearing apart.
+  if (crossedBack(POUR.melt[1] + 0.04)) {
+    sound.slurp();
+    haptic(8);
+  }
+  if (crossedBack(THREE.MathUtils.lerp(POUR.gather[0], POUR.gather[1], 0.7))) sound.unstick(1.2);
+  if (forward && !broken) healStartedAt = -1;
+  // 1 while straining forward; once healing it drops away fast to nothing.
+  const heal = healStartedAt >= 0 ? Math.exp(-(t - healStartedAt) * HEAL_RATE) : 1;
+  // The whine still winds down with the scroll on the way back, even though the box has already healed.
+  sound.charge(broken ? 0 : strain);
+  goo.uShatter.value = broken ? 1 : 0;
+
+  if (pourP <= 0) {
+    goo.uCutGlow.value = 0;
+    goo.uCutOpen.value = 0;
+    shatterBroken = false;
+    return;
+  }
+  // Squaring up: whatever spin it had settles back to its resting angle as the strain builds.
+  const square = ease(between(pourP, [0, 0.14]));
+  tossQuat.slerp(identityQuat, square);
+  body.euler.set(
+    THREE.MathUtils.lerp(body.euler.x, SHATTER_REST_EULER.x, square),
+    THREE.MathUtils.lerp(body.euler.y, SHATTER_REST_EULER.y, square),
+    THREE.MathUtils.lerp(body.euler.z, SHATTER_REST_EULER.z, square),
+  );
+  body.position.lerp(anchor, square);
+
+  if (!broken) {
+    // Straining: it pulls in tight, the faces suck inward and it trembles harder and harder.
+    if (shatterBroken && !forward) {
+      shatterBroken = false;
+      healStartedAt = t;
+      sound.seal();
+      haptic(12);
+      // Whole again: a happy jiggle, like it's shaking off the cut.
+      jelly.squash.v += 1.3;
+      jelly.twist.v += randomBetween(-1, 1);
+    }
+    const strained = strain * heal;
+    const tremble = strained * strained * boxSize * 0.012 * motionScale;
+    body.position.x += Math.sin(t * 61) * tremble;
+    body.position.y += Math.sin(t * 53 + 1.3) * tremble;
+    goo.uShiver.value = Math.max(goo.uShiver.value, strained * 2.2);
+    goo.uTight.value = Math.max(goo.uTight.value, strained);
+    goo.uBulgePos.value.addScalar(-0.07 * strained);
+    goo.uBulgeNeg.value.addScalar(-0.07 * strained);
+    goo.uScale.value *= 1 - 0.07 * strained;
+    goo.uCutGlow.value = ease(between(pourP, [0.06, POUR.cut[0]])) * (1 - cut * 0.4) * heal;
+    goo.uCutOpen.value = ease(cut) * CUT_OPEN_MAX * heal;
+    return;
+  }
+
+  // Broken: the body stays put at its rest pose and the pieces are drawn in its space.
+  tossQuat.copy(identityQuat);
+  body.euler.copy(SHATTER_REST_EULER);
+  body.position.copy(anchor);
+  goo.uScale.value = boxSize;
+  goo.uCutGlow.value = 0;
+  goo.uCutOpen.value = 0;
+  shatterFrame.center.copy(anchor);
+  shatterFrame.rotation.makeRotationFromEuler(SHATTER_REST_EULER);
+  shatterFrame.scale = boxSize;
+  shatterFrame.floorY = composite.uFloorY.value;
+  shatterFrame.spot.set(anchor.x, composite.uFloorY.value, anchor.z);
+  const { landings, takeoffs, reach, merge, ember } = shatter.update(pourP, shatterFrame);
+  shatter.pieces.forEach((piece, i) => {
+    goo.uPiece.value[i].set(piece.local.x, piece.local.y, piece.local.z, piece.half);
+    goo.uPieceShape.value[i].set(piece.round, piece.flat);
+    goo.uPieceRot.value[i].copy(piece.tumble);
+  });
+  goo.uEmber.value = ember;
+  goo.uPieceMerge.value = merge;
+  goo.uPieceGlow.value = 1 - ease(between(pourP, [POUR.fall[0], POUR.fall[0] + 0.12]));
+  goo.uBoundRadius.value = Math.max(BASE_BOUND_RADIUS, reach);
+
+  if (!forward) {
+    for (const i of takeoffs) sound.unstick(0.6 + 0.3 * Math.random());
+    return;
+  }
+  if (!shatterBroken) {
+    shatterBroken = true;
+    sound.cut();
+    haptic(30);
+    if (!reducedMotion) {
+      canvas.animate([
+        { transform: 'translate(0, 0)' }, { transform: 'translate(-6px, 4px)' }, { transform: 'translate(5px, -5px)' }, { transform: 'translate(0, 0)' },
+      ], { duration: 320, easing: 'ease-out' });
+    }
+  }
+  for (const i of landings) {
+    sound.squish(0.35 + 0.2 * Math.random());
+    if (i % 2 === 0) haptic(6);
   }
 }
 
@@ -1650,12 +1835,13 @@ function frame(now) {
 
   updateToss(dt);
   sound.spin(boxAudible ? tossSpin.length() : 0, dt);
-  sound.aura(boxAudible ? 1 : 0, Math.min(1, mood.excitement + tossSpin.length() / TOSS_MAX_SPIN));
+  sound.aura(boxShown() ? 1 : AURA_PAST_BOX, Math.min(1, mood.excitement + tossSpin.length() / TOSS_MAX_SPIN));
   updateIdleTurn(dt);
   placeBoxBody(t);
   writeUniforms(t);
   goo.uScale.value = boxSize * burstSize.x;
   applyPourToBox();
+  if (SHATTER) applyShatter(t);
   body.matrix.makeRotationFromEuler(body.euler);
   body.matrix.premultiply(tossMatrix.makeRotationFromQuaternion(tossQuat));
   goo.uRot.value.setFromMatrix4(body.matrix);
@@ -1736,7 +1922,7 @@ const IDLE_TURN_EASE = 1.2;
 const IDLE_AXIS_DRIFT = 0.5;
 const idleTurn = { speed: 0, axis: new THREE.Vector3(0, 1, 0), goal: new THREE.Vector3(0, 1, 0), nextGoalAt: 0 };
 function updateIdleTurn(dt) {
-  const free = !reducedMotion && boxTouchable() && sink <= 0 && !fingerOnBox() && tossSpin.lengthSq() === 0;
+  const free = !reducedMotion && boxTouchable() && sink <= 0 && pour.value < 0.005 && !fingerOnBox() && tossSpin.lengthSq() === 0;
   idleTurn.speed += ((free ? IDLE_TURN_SPEED : 0) - idleTurn.speed) * Math.min(1, dt * IDLE_TURN_EASE);
   if (idleTurn.speed < 1e-4) return;
   const now = goo.uTime.value;
@@ -1784,7 +1970,18 @@ function stop() {
   cancelAnimationFrame(frameHandle);
   frameHandle = 0;
 }
-document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+// The hum carries on past the box so the page never goes dead quiet, just a little softer.
+const AURA_PAST_BOX = 0.75;
+const AURA_UNDER_HTML = 0.55;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    sound.aura(0, 0);
+    stop();
+  } else {
+    start();
+    if (pausedBy.size > 0) sound.aura(AURA_UNDER_HTML, 0);
+  }
+});
 
 // --- The rest of the site, the chat, context loss and booking: the message never depends on WebGL.
 const plain = document.getElementById('point');
@@ -1796,6 +1993,7 @@ function pause(reason) {
   pausedBy.add(reason);
   // The frame loop stops here, so the looping voices would hold whatever level they had.
   sound.silence();
+  sound.aura(AURA_UNDER_HTML, 0);
   stop();
 }
 function resume(reason) {

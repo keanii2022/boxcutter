@@ -72,6 +72,7 @@ void main() {
 export const gooFragment = /* glsl */ `
 #define RIPPLE_SLOTS ${RIPPLE_SLOTS}
 #define MAX_STEPS 72
+#define PIECE_COUNT 8
 ${shared}
 uniform mat4 uInvViewProj;
 uniform vec3 uCamPos;
@@ -99,6 +100,20 @@ uniform float uRippleAmp[RIPPLE_SLOTS];
 uniform vec4 uSeam;
 uniform float uSeamGlow;
 uniform float uSplit;
+// The break on the way to Jack (shatter.js): glowing cuts on the box's three middle planes, then
+// eight chunks in their place. xyz = centre in box units, w = half size.
+uniform float uCutGlow;
+uniform float uCutOpen;
+uniform float uShatter;
+uniform vec4 uPiece[PIECE_COUNT];
+// x = rounding share (1 = sphere), y = height share (squashed flat on the floor).
+uniform vec2 uPieceShape[PIECE_COUNT];
+uniform float uPieceMerge;
+uniform float uPieceGlow;
+// Each chunk's tumble, box space to the chunk's own.
+uniform mat3 uPieceRot[PIECE_COUNT];
+// The cut's heat, kept as a faint glow inside the blobs; it pools as they merge and ends up in Jack's eyes.
+uniform float uEmber;
 varying vec2 vNdc;
 
 float sdRoundBox(vec3 p, vec3 b, float r) {
@@ -205,11 +220,44 @@ float boxShape(vec3 p) {
 
 float body(vec3 p) {
   float crack = uSplit > 0.0 ? -(abs(dot(uSeam.xyz, p) - uSeam.w) - uSplit) : -1e3;
-  return max(boxShape(p), crack);
+  float d = max(boxShape(p), crack);
+  if (uCutOpen > 0.0) d = max(d, -(min(abs(p.x), min(abs(p.y), abs(p.z))) - uCutOpen));
+  return d;
+}
+
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+float piece(vec3 p, int i) {
+  vec4 c = uPiece[i];
+  if (c.w <= 0.001) return 1e3;
+  float flat_ = uPieceShape[i].y;
+  // Squashed flat with its volume kept: lower and wider.
+  // Squashed in box space (the floor's up), then turned by its tumble.
+  vec3 q = p - c.xyz;
+  q.y /= flat_;
+  q.xz *= sqrt(flat_);
+  q = uPieceRot[i] * q;
+  float r = c.w * uPieceShape[i].x;
+  return sdRoundBox(q, vec3(c.w), r) * min(flat_, 1.0);
+}
+
+float pieces(vec3 p) {
+  float d = 1e3;
+  for (int i = 0; i < PIECE_COUNT; i++) d = smin(d, piece(p, i), uPieceMerge);
+  return d;
 }
 
 float map(vec3 p) {
+  if (uShatter > 0.5) return pieces(p);
   return body(p);
+}
+
+vec3 pieceSign(int i) {
+  float f = float(i);
+  return vec3(mod(f, 2.0), mod(floor(f / 2.0), 2.0), mod(floor(f / 4.0), 2.0)) * 2.0 - 1.0;
 }
 
 vec3 calcNormal(vec3 p, float e) {
@@ -266,6 +314,29 @@ void main() {
   float seamDist = abs(dot(uSeam.xyz, p) - uSeam.w);
   col += vec3(1.0, 0.55, 0.16) * (uSeamGlow * 3.5 * exp(-seamDist * seamDist / 0.00035)
                                 + uSplit * 30.0 * exp(-seamDist * seamDist / 0.006));
+
+  // The boxcutter's cuts: hot amber lines on the three middle planes, glowing inside as they open.
+  float cutDist = min(abs(p.x), min(abs(p.y), abs(p.z)));
+  if (uShatter < 0.5) {
+    col += vec3(1.0, 0.55, 0.16) * (uCutGlow * 2.5 * exp(-cutDist * cutDist / 0.0003)
+                                  + uCutOpen * 45.0 * exp(-cutDist * cutDist / 0.004));
+  } else if (uPieceGlow > 0.0) {
+    // Just broken: each chunk's freshly cut faces (the ones that faced the middle) still glow.
+    float nearest = 1e3;
+    int at = 0;
+    for (int i = 0; i < PIECE_COUNT; i++) {
+      float d = piece(p, i);
+      if (d < nearest) { nearest = d; at = i; }
+    }
+    vec3 s = pieceSign(at);
+    vec3 pieceNormal = uPieceRot[at] * n;
+    float inner = max(-pieceNormal.x * s.x, max(-pieceNormal.y * s.y, -pieceNormal.z * s.z));
+    col += vec3(1.0, 0.45, 0.1) * uPieceGlow * 0.45 * smoothstep(0.55, 0.95, inner);
+  }
+  if (uShatter > 0.5 && uEmber > 0.0) {
+    // Seen through the glossy black: strongest where the skin faces you, like a coal under glass.
+    col += vec3(1.0, 0.4, 0.06) * uEmber * 0.035 * pow(ndv, 4.0);
+  }
 
   // Thin goo lit from behind passes a faint deep oily glow. Thickness: probe inward along the
   // normal; in thin strands the probe pokes out the far side and the SDF turns positive.

@@ -72,6 +72,7 @@ export function createSound(button) {
   let creak = null;
   let spinVoice = null;
   let aura = null;
+  let charge = null;
   let enabled = sessionStorage.getItem('goo-sound') !== 'off';
 
   function setup() {
@@ -90,6 +91,7 @@ export function createSound(button) {
     creak = startCreak();
     spinVoice = startSpinVoice();
     aura = startAura();
+    charge = startCharge();
   }
 
   // "now playing" shows for a few seconds when the hum starts, with its own on/off for just the hum.
@@ -317,6 +319,48 @@ export function createSound(button) {
     return { filter, amp, squeak, squeakTone, squeakAmp, level: 0, tickedAt: 0, nextGrainAt: 0 };
   }
 
+  // The break's own build-up, unlike the hold's creak: an electric whine that climbs and flutters
+  // faster and faster, with the scrape of a blade scoring along the cuts underneath.
+  function startCharge() {
+    const amp = context.createGain();
+    amp.gain.value = 0;
+    amp.connect(out);
+    const band = context.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 6;
+    band.frequency.value = 500;
+    // The flutter: a tremolo whose rate charge() speeds up.
+    const tremolo = context.createGain();
+    tremolo.gain.value = 0.6;
+    const flutter = context.createOscillator();
+    const flutterDepth = context.createGain();
+    flutter.frequency.value = 4;
+    flutterDepth.gain.value = 0.4;
+    flutter.connect(flutterDepth).connect(tremolo.gain);
+    flutter.start();
+    band.connect(tremolo).connect(amp);
+    const tones = [1, 1.5, 2.01].map((ratio) => {
+      const oscillator = context.createOscillator();
+      oscillator.type = 'sawtooth';
+      oscillator.frequency.value = 110 * ratio;
+      oscillator.connect(band);
+      oscillator.start();
+      return { oscillator, ratio };
+    });
+    const scrape = context.createBufferSource();
+    scrape.buffer = noise;
+    scrape.loop = true;
+    const scrapeBand = context.createBiquadFilter();
+    scrapeBand.type = 'bandpass';
+    scrapeBand.Q.value = 2.5;
+    scrapeBand.frequency.value = 2400;
+    const scrapeAmp = context.createGain();
+    scrapeAmp.gain.value = 0;
+    scrape.connect(scrapeBand).connect(scrapeAmp).connect(out);
+    scrape.start();
+    return { amp, band, flutter, tones, scrapeBand, scrapeAmp, level: 0 };
+  }
+
   function startAura() {
     const preset = AURAS[AURA];
     const amp = context.createGain();
@@ -518,7 +562,11 @@ export function createSound(button) {
     // Held too long: a rising, straining hiss, 0 to 1. Shares the stretch hiss voice.
     // Also a squeak climbing in pitch, like a balloon about to go.
     pressure(amount) {
-      if (!context || Math.abs(amount - (creak.pressure ?? 0)) < 0.01) return;
+      if (!context) return;
+      const current = creak.pressure ?? 0;
+      // Small changes are skipped, but never the drop to 0: a leftover sliver of pressure would
+      // keep drag() locked out, and the stretch sound would never come back.
+      if (amount === current || (amount > 0 && Math.abs(amount - current) < 0.01)) return;
       creak.pressure = amount;
       const now = context.currentTime;
       const level = enabled ? amount : 0;
@@ -527,6 +575,62 @@ export function createSound(button) {
       creak.squeakAmp.gain.setTargetAtTime(level > 0 ? 0.02 + 0.03 * level : 0, now, 0.05);
       creak.squeak.frequency.setTargetAtTime(260 + 1300 * level * level, now, 0.06);
       if (SQUEAK.nasal) creak.squeakTone.frequency.setTargetAtTime((260 + 1300 * level * level) * 2, now, 0.06);
+    },
+    // Every frame on the way to the break: 0 to 1.
+    charge(amount) {
+      if (!context || amount === charge.level) return;
+      charge.level = amount;
+      const now = context.currentTime;
+      const level = enabled ? amount : 0;
+      const climb = level * level;
+      charge.amp.gain.setTargetAtTime(0.11 * Math.pow(level, 1.5), now, 0.05);
+      for (const { oscillator, ratio } of charge.tones) oscillator.frequency.setTargetAtTime((110 + 520 * climb) * ratio, now, 0.05);
+      charge.band.frequency.setTargetAtTime(400 + 2200 * climb, now, 0.05);
+      charge.flutter.frequency.setTargetAtTime(4 + 28 * climb, now, 0.05);
+      charge.scrapeAmp.gain.setTargetAtTime(0.035 * level, now, 0.05);
+      charge.scrapeBand.frequency.setTargetAtTime(1800 + 1600 * level, now, 0.05);
+    },
+    // The cut going through: a sharp slice, a crack, and the pieces coming apart wetly.
+    cut() {
+      if (!ready()) return;
+      const at = context.currentTime;
+      muffled(0.22, 5200, 700, 0.22, at);
+      crack(0.22, at + 0.01);
+      wobble(0.1, 180, 0.35);
+      for (let i = 0; i < 6; i++) plip(0.03 + Math.random() * 0.025, 700 + Math.random() * 900, at + 0.06 + Math.random() * 0.35);
+    },
+    // Scrolling back from Jack: he's sucked down into the blob, a wet slurp that falls in pitch.
+    // Kept above ~250 Hz: phone speakers lose anything lower.
+    slurp() {
+      if (!ready()) return;
+      const at = context.currentTime;
+      for (const [from, to, level] of [[950, 280, 0.2], [1900, 560, 0.06]]) {
+        const osc = context.createOscillator();
+        const amp = context.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(from, at);
+        osc.frequency.exponentialRampToValueAtTime(to, at + 0.4);
+        envelope(amp, level, 0.03, 0.42, at);
+        osc.connect(amp).connect(out);
+        osc.start(at);
+        osc.stop(at + 0.5);
+      }
+      muffled(0.16, 2800, 500, 0.4, at);
+      plip(0.07, 760, at + 0.34);
+    },
+    // A blob tearing back into pieces, or a piece peeling up off the floor: a short sticky pop.
+    unstick(strength) {
+      if (!ready()) return;
+      const at = context.currentTime;
+      blorp(0.13 * strength, 380 + Math.random() * 140, 0.12, at);
+      plip(0.07 * strength, 950 + Math.random() * 450, at + 0.03);
+    },
+    // The pieces snapping back into a whole box: the cut in reverse, a rising zip and a click shut.
+    seal() {
+      if (!ready()) return;
+      const at = context.currentTime;
+      muffled(0.14, 500, 4200, 0.18, at);
+      crack(0.14, at + 0.17);
     },
     // It bursts: a deep pop, then drops scattering everywhere.
     burst() {
@@ -538,11 +642,13 @@ export function createSound(button) {
       for (let i = 0; i < 14; i++) plip(0.03 + Math.random() * 0.03, 450 + Math.random() * 1100, at + 0.1 + Math.random() * 1.1);
       this.done();
     },
-    // Cut every looping voice now (the page is covered, or the box is gone).
+    // Cut every looping play voice now (the page is covered, or the box is gone). The aura hum is
+    // ambience, not play, so it's left to aura().
     silence() {
       if (!context) return;
       const now = context.currentTime;
-      for (const gain of [creak.amp.gain, creak.squeakAmp.gain, spinVoice.amp.gain, aura.amp.gain]) gain.setTargetAtTime(0, now, 0.03);
+      for (const gain of [creak.amp.gain, creak.squeakAmp.gain, spinVoice.amp.gain, charge.amp.gain, charge.scrapeAmp.gain]) gain.setTargetAtTime(0, now, 0.03);
+      charge.level = 0;
       creak.level = 0;
       creak.pressure = 0;
       spinVoice.level = 0;

@@ -50,6 +50,15 @@ const BREATH_SQUASH = 0.018;
 const POKE_SQUASH_KICK = 2.6;
 const POKE_LEAN_KICK = 3.2;
 const HEAD_LAG_LEAN = 1.2;
+// Popping up out of the blob: he starts squashed to this share of his height and springs up past
+// full height before settling. The ear twitch and tail flick come once he's up.
+const POP_START = 0.35;
+const POP_KICK = 0;
+const POP_FOLLOW_UP_SECONDS = 0.55;
+// The eyes' usual warmth, and how bright they flare when the ember lights them, fading back.
+const EYE_GLOW = 0.6;
+const EYE_IGNITE_PEAK = 4;
+const EYE_IGNITE_FADE = 2.2;
 const TAIL_BONES = ['tail_02', 'tail_03', 'tail_04', 'tail_05'];
 const PROP_NAMES = ['hardhat', 'scrubscap', 'headset', 'whiteboard'];
 const HEADSET_SHELL = 0x4a4e57;
@@ -101,6 +110,7 @@ normal = normalize(normal + ripple * uNormalMotion * calm);
 const lerpAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
 export function createJack(renderer, envTexture) {
+  const eyeMaterials = [];
   const pmrem = new THREE.PMREMGenerator(renderer);
   envTexture.mapping = THREE.EquirectangularReflectionMapping;
   const environment = pmrem.fromEquirectangular(envTexture).texture;
@@ -288,8 +298,9 @@ void main() {
         // A little warmth from within so the amber reads in the dark, without glowing.
         material.emissive.set(0xffffff);
         material.emissiveMap = material.map;
-        material.emissiveIntensity = 0.6;
+        material.emissiveIntensity = EYE_GLOW;
         material.roughness = 0.5;
+        eyeMaterials.push(material);
       } else if (node.isSkinnedMesh) {
         skinned = node;
         // Bounds come from the rest pose; clips stay close to it, but culling would clip the hop.
@@ -374,6 +385,11 @@ void main() {
   const jellyLeanZ = createSpring(0.5, 0.3);
   const jellyLeanX = createSpring(0.5, 0.3);
   let lastHeadYaw = 0;
+  let popFollowUpAt = Infinity;
+  let eyesLitAt = -1;
+  // Scrolling back: 0 standing, 1 squashed flat into the blob he came out of.
+  let sinkGoal = 0;
+  const sinkSpring = createSpring(0.08, 1);
   const lookQuat = new THREE.Quaternion();
   const lookEuler = new THREE.Euler();
   const headWorld = new THREE.Vector3();
@@ -487,7 +503,10 @@ void main() {
     stepSpringSliced(jellySquash, 0, dt);
     stepSpringSliced(jellyLeanZ, 0, dt);
     stepSpringSliced(jellyLeanX, 0, dt);
-    const stretch = 1 + THREE.MathUtils.clamp(jellySquash.x + breath, -0.3, 0.3);
+    // Wide limits: the pop starts nearly flat and overshoots tall.
+    stepSpringSliced(sinkSpring, sinkGoal, dt);
+    const sunk = 1 - (1 - POP_START) * THREE.MathUtils.clamp(sinkSpring.x, 0, 1);
+    const stretch = (1 + THREE.MathUtils.clamp(jellySquash.x + breath, -0.8, 0.5)) * sunk;
     const widen = 1 / Math.sqrt(stretch);
     turn.scale.set(widen, stretch, widen);
     turn.rotation.z = THREE.MathUtils.clamp(jellyLeanZ.x, -0.25, 0.25);
@@ -652,6 +671,17 @@ void main() {
       contactShadowMaterial.uniforms.uOpacity.value = opacity;
     },
     shake(now, side = (Math.random() - 0.5)) { jiggle(1, side); },
+    igniteEyes(now) { eyesLitAt = now; },
+    setSink(amount) { sinkGoal = amount; },
+    pop(now) {
+      sinkSpring.x = 0;
+      sinkSpring.v = 0;
+      sinkGoal = 0;
+      jellySquash.x = POP_START - 1;
+      jellySquash.v = POP_KICK;
+      jellyLeanZ.v += (Math.random() - 0.5) * 1.5;
+      popFollowUpAt = now + POP_FOLLOW_UP_SECONDS;
+    },
     blink(now, duration = 0.22) {
       blink.start = now;
       blink.duration = duration;
@@ -672,6 +702,7 @@ void main() {
     },
     stopLife() {
       if (!mixer) return;
+      popFollowUpAt = Infinity;
       life.on = false;
       life.current = null;
       life.queued = null;
@@ -728,6 +759,13 @@ void main() {
         if (life.hop && life.current === actions.hop) steerHop();
         bones.root.position.x = rootRest.x;
         bones.root.position.z = rootRest.z;
+        if (now >= popFollowUpAt) {
+          popFollowUpAt = Infinity;
+          life.tailStart = now;
+          fadeTo('earTwitch', 0.2);
+          this.blink(now + 0.15, 0.3);
+          scheduleIdleShot(now);
+        }
         if (idle && life.current === actions.idle && now >= life.nextIdleShotAt) {
           idleShot(now);
           scheduleIdleShot(now);
@@ -741,6 +779,15 @@ void main() {
       updateTail(now);
 
       updateJelly(now, dt);
+      if (eyesLitAt >= 0) {
+        const age = now - eyesLitAt;
+        let flare = Math.exp(-age * EYE_IGNITE_FADE);
+        if (flare < 0.01) {
+          flare = 0;
+          eyesLitAt = -1;
+        }
+        for (const material of eyeMaterials) material.emissiveIntensity = EYE_GLOW + (EYE_IGNITE_PEAK - EYE_GLOW) * flare;
+      }
       // The body follows the head a little, last: eyes, then head, then body.
       stepSpringSliced(turnSpring, headYawSpring.x * 0.2 * lookWeight.x, dt);
       turn.rotation.y = turnSpring.x;
