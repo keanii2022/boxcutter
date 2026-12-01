@@ -83,6 +83,8 @@ const params = new URLSearchParams(location.search);
 const fixedRaymarchDpr = Number(params.get('dpr')) || 0;
 // Test jump: ?jack starts with the pour finished, Jack out and his chat card up.
 const startWithJack = params.has('jack');
+// Play page: ?box keeps the landing box on screen and ignores the scroll down to Jack.
+const boxOnly = params.has('box') && !startWithJack;
 
 const canvas = document.getElementById('goo');
 const hint = document.getElementById('hint');
@@ -543,7 +545,7 @@ function updateIdleLife(now, dt) {
     shiver.target = 1;
     shiver.releaseAt = now + randomBetween(0.6, 0.9);
     shiver.nextAt = now + randomBetween(20, 40);
-    sound.shake();
+    if (boxTouchable()) sound.shake();
   }
   if (now >= shiver.releaseAt) shiver.target = 0;
 
@@ -1311,7 +1313,7 @@ const JACK_HEIGHT_IN_BOXES = 1.55;
 // Settled, the pool drains down to a fillet around his base (~0.075 radius in model units): the
 // lens's centre hides under him and only its thinning edge shows. A wide flat pool reads as a
 // mirror plate at this low camera angle.
-const PUDDLE = { radius: 0.19, height: 0.022, settledRadius: 0.098, settledHeight: 0.028, settledWobble: 0.2 };
+const PUDDLE = { radius: 0.19, height: 0.022, settledRadius: 0.09, settledHeight: 0.009, settledWobble: 0.2 };
 const CONTACT_SHADOW = { radius: 0.3, opacity: 0.7, settledRadius: 0.21, settledOpacity: 0.95 };
 const SOAKED_SCALE = 0.32;
 const OPENING_EASE = [0.05, 0.6];
@@ -1412,7 +1414,7 @@ function startGesture() {
 }
 
 function moveGesture(delta) {
-  if (pour.playing) return;
+  if (pour.playing || boxOnly) return;
   gesture.amount += delta;
   if (!atJack()) {
     if (gesture.amount > 0) {
@@ -1598,13 +1600,17 @@ function applyPourToBox() {
   fleckUniforms.uFleckFade.value = 1 - between(pourP, [0.05, 0.3]);
 }
 
+const tapCenter = new THREE.Vector3();
 function tapJack(x, y, now) {
   if (!jackAlive) return;
   setPointerNdc(x, y);
   jack.lookAtScreen(pointerNdc.x, pointerNdc.y);
   raycaster.setFromCamera(pointerNdc, camera);
-  if (raycaster.intersectObjects(jack.meshes, false).length === 0) return;
-  jack.shake(now);
+  const hit = raycaster.intersectObjects(jack.meshes, false)[0];
+  if (!hit) return;
+  // Tipped away from the finger, in his own space so it holds whichever way he faces.
+  const local = hit.object.worldToLocal(tapCenter.copy(hit.point));
+  jack.shake(now, THREE.MathUtils.clamp(local.x / 0.06, -1, 1));
   jack.blink(now, 0.2);
   sound.squish(0.7);
   haptic(8);
@@ -1634,14 +1640,18 @@ function frame(now) {
   updateTouchLife(t);
   updateFingerResponse(t);
   const pinchStretch = pointer.gesture === GESTURE_PINCH ? Math.max(0, -squeeze.spring.x / SPREAD_SNAP_AT, 0.8 * squeeze.spring.x / SQUIRT_AT, Math.abs(pinchTwist) / PINCH_TWIST_MAX) : 0;
-  sound.drag(grab.mode === GRAB_DRAG ? Math.min(1, grab.offset.length() / GRAB_MAX_LENGTH) : Math.min(1, pinchStretch));
+  // Past the box (Jack, the site, the chat) its looping voices stay shut.
+  const boxAudible = boxShown() && pausedBy.size === 0;
+  sound.drag(!boxAudible ? 0 : grab.mode === GRAB_DRAG ? Math.min(1, grab.offset.length() / GRAB_MAX_LENGTH) : Math.min(1, pinchStretch));
 
   if (boxShown()) adaptResolution(realDt);
   const steps = Math.ceil(dt / PHYSICS_STEP);
   for (let i = 0; i < steps; i++) stepPhysics(dt / steps);
 
   updateToss(dt);
-  sound.spin(tossSpin.length(), dt);
+  sound.spin(boxAudible ? tossSpin.length() : 0, dt);
+  sound.aura(boxAudible ? 1 : 0, Math.min(1, mood.excitement + tossSpin.length() / TOSS_MAX_SPIN));
+  updateIdleTurn(dt);
   placeBoxBody(t);
   writeUniforms(t);
   goo.uScale.value = boxSize * burstSize.x;
@@ -1718,6 +1728,29 @@ function tossFromPinch(stamp) {
   return true;
 }
 
+// Left alone, it tumbles slowly like something floating on display, so it reads as an object you
+// can pick up and move. The axis drifts to a new random direction every few seconds, so it turns
+// every way, not just round and round. A finger on it, a toss or the pour takes over.
+const IDLE_TURN_SPEED = 0.7;
+const IDLE_TURN_EASE = 1.2;
+const IDLE_AXIS_DRIFT = 0.5;
+const idleTurn = { speed: 0, axis: new THREE.Vector3(0, 1, 0), goal: new THREE.Vector3(0, 1, 0), nextGoalAt: 0 };
+function updateIdleTurn(dt) {
+  const free = !reducedMotion && boxTouchable() && sink <= 0 && !fingerOnBox() && tossSpin.lengthSq() === 0;
+  idleTurn.speed += ((free ? IDLE_TURN_SPEED : 0) - idleTurn.speed) * Math.min(1, dt * IDLE_TURN_EASE);
+  if (idleTurn.speed < 1e-4) return;
+  const now = goo.uTime.value;
+  if (now >= idleTurn.nextGoalAt) {
+    idleTurn.goal.randomDirection();
+    // Never swing straight through the opposite axis, which would pass through zero on the way.
+    if (idleTurn.goal.dot(idleTurn.axis) < 0) idleTurn.goal.negate();
+    idleTurn.nextGoalAt = now + randomBetween(3, 6);
+  }
+  idleTurn.axis.lerp(idleTurn.goal, Math.min(1, dt * IDLE_AXIS_DRIFT)).normalize();
+  tossStep.setFromAxisAngle(idleTurn.axis, idleTurn.speed * dt);
+  tossQuat.premultiply(tossStep).normalize();
+}
+
 function updateToss(dt) {
   const speed = tossSpin.length();
   if (speed === 0) return;
@@ -1761,6 +1794,8 @@ let contextLost = false;
 
 function pause(reason) {
   pausedBy.add(reason);
+  // The frame loop stops here, so the looping voices would hold whatever level they had.
+  sound.silence();
   stop();
 }
 function resume(reason) {

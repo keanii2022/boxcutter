@@ -6,6 +6,7 @@ import { createSpring, stepSpring } from './springs.js';
 // Jack's own product-shot studio, authored in camera space (+Z points back at the viewer) and
 // turned to face the camera via scene.environmentRotation. Everything behind the camera stays
 // black so the face mirrors darkness, not a grey wash; the light lives in a few crisp strips.
+
 export const jackStudioFragment = /* glsl */ `
 varying vec2 vNdc;
 float softbox(vec3 dir, vec3 center, vec2 halfSize, float softness) {
@@ -42,7 +43,13 @@ const DRACO_PATH = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs
 // Model-space point between the eyes; surface motion fades out around it so the face stays calm.
 const FACE_CENTER = '-0.033, 0.255, 0.05';
 const LOOPING_CLIPS = new Set(['idle', 'typing', 'phone']);
-const IDLE_SHOTS = ['earTwitch', 'lookLeft', 'lookRight', 'tailFlick'];
+const IDLE_SHOTS = ['earTwitch', 'lookLeft', 'lookRight', 'tailFlick', 'wiggle'];
+// Jelly body, like the box: a volume-keeping squash plus a lean, both underdamped so they wobble.
+const BREATH_SECONDS = 3.4;
+const BREATH_SQUASH = 0.018;
+const POKE_SQUASH_KICK = 2.6;
+const POKE_LEAN_KICK = 3.2;
+const HEAD_LAG_LEAN = 1.2;
 const TAIL_BONES = ['tail_02', 'tail_03', 'tail_04', 'tail_05'];
 const PROP_NAMES = ['hardhat', 'scrubscap', 'headset', 'whiteboard'];
 const HEADSET_SHELL = 0x4a4e57;
@@ -363,7 +370,10 @@ void main() {
   const headPitchSpring = createSpring(0.55, 0.85);
   const lookWeight = createSpring(0.8, 1);
   const turnSpring = createSpring(1.1, 0.9);
-  const shake = { start: -1 };
+  const jellySquash = createSpring(0.42, 0.28);
+  const jellyLeanZ = createSpring(0.5, 0.3);
+  const jellyLeanX = createSpring(0.5, 0.3);
+  let lastHeadYaw = 0;
   const lookQuat = new THREE.Quaternion();
   const lookEuler = new THREE.Euler();
   const headWorld = new THREE.Vector3();
@@ -421,7 +431,7 @@ void main() {
   }
 
   function scheduleIdleShot(now) {
-    life.nextIdleShotAt = now + 6 + Math.random() * 6;
+    life.nextIdleShotAt = now + 3.5 + Math.random() * 4;
   }
 
   function idleShot(now) {
@@ -429,6 +439,7 @@ void main() {
     const name = choices[Math.floor(Math.random() * choices.length)];
     life.lastIdleShot = name;
     if (name === 'tailFlick') life.tailStart = now;
+    else if (name === 'wiggle') jiggle(0.35, (Math.random() - 0.5) * 0.6);
     else fadeTo(name, 0.3);
   }
 
@@ -458,6 +469,29 @@ void main() {
       gaze.pitch = (Math.random() - 0.3) * 0.1;
     }
     gaze.nextWanderAt = now + 1.8 + Math.random() * 2.5;
+  }
+
+  // strength 1 is a poke; side tips him away from where he was touched (-1 left, +1 right).
+  function jiggle(strength, side) {
+    jellySquash.v -= POKE_SQUASH_KICK * strength;
+    jellyLeanZ.v += POKE_LEAN_KICK * strength * side;
+    jellyLeanX.v -= POKE_LEAN_KICK * 0.4 * strength;
+  }
+
+  function updateJelly(now, dt) {
+    // The body lags the head: a quick head turn tips him the other way for a beat.
+    const headTurnSpeed = dt > 0 ? (headYawSpring.x - lastHeadYaw) / dt : 0;
+    lastHeadYaw = headYawSpring.x;
+    jellyLeanZ.v -= headTurnSpeed * HEAD_LAG_LEAN * dt;
+    const breath = Math.sin((now / BREATH_SECONDS) * Math.PI * 2) * BREATH_SQUASH * (life.on ? 1 : 0);
+    stepSpringSliced(jellySquash, 0, dt);
+    stepSpringSliced(jellyLeanZ, 0, dt);
+    stepSpringSliced(jellyLeanX, 0, dt);
+    const stretch = 1 + THREE.MathUtils.clamp(jellySquash.x + breath, -0.3, 0.3);
+    const widen = 1 / Math.sqrt(stretch);
+    turn.scale.set(widen, stretch, widen);
+    turn.rotation.z = THREE.MathUtils.clamp(jellyLeanZ.x, -0.25, 0.25);
+    turn.rotation.x = THREE.MathUtils.clamp(jellyLeanX.x, -0.2, 0.2);
   }
 
   function stepSpringSliced(spring, goal, dt) {
@@ -617,7 +651,7 @@ void main() {
       contactShadow.scale.setScalar(radius);
       contactShadowMaterial.uniforms.uOpacity.value = opacity;
     },
-    shake(now) { shake.start = now; },
+    shake(now, side = (Math.random() - 0.5)) { jiggle(1, side); },
     blink(now, duration = 0.22) {
       blink.start = now;
       blink.duration = duration;
@@ -706,14 +740,7 @@ void main() {
       updateBlink(now, idle);
       updateTail(now);
 
-      let wobble = 0;
-      if (shake.start >= 0) {
-        const age = now - shake.start;
-        wobble = Math.sin(age * 30) * Math.exp(-age * 7) * 0.07;
-        if (age > 1) shake.start = -1;
-      }
-      turn.rotation.z = wobble;
-      turn.scale.set(1 - wobble * 0.3, 1, 1 - wobble * 0.3);
+      updateJelly(now, dt);
       // The body follows the head a little, last: eyes, then head, then body.
       stepSpringSliced(turnSpring, headYawSpring.x * 0.2 * lookWeight.x, dt);
       turn.rotation.y = turnSpring.x;

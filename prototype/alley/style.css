@@ -51,6 +51,45 @@ body {
   display: inline;
 }
 
+/* Shown for a few seconds when the hum starts, then fades away. */
+#now-playing {
+  position: fixed;
+  top: calc(52px + env(safe-area-inset-top));
+  right: calc(18px + env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: "Space Mono", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.45);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.8s ease, transform 0.8s ease;
+  pointer-events: none;
+}
+
+#now-playing.shown {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+#now-playing button {
+  padding: 3px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font: inherit;
+  cursor: pointer;
+}
+
+#now-playing button[aria-pressed="false"] {
+  color: rgba(255, 255, 255, 0.35);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
 #hint {
   position: fixed;
   left: 0;
@@ -304,7 +343,9 @@ body {
 }
 
 .plain #sound,
-.chatting #sound {
+.chatting #sound,
+.plain #now-playing,
+.chatting #now-playing {
   display: none;
 }
 

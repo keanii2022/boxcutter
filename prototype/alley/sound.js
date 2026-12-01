@@ -2,7 +2,7 @@
 // stretched, a band-snap when it lets go. On by default but quiet; the button mutes it for the session.
 // iOS only starts audio inside a user gesture, so the AudioContext is made on the first touch.
 // Web Audio follows the iPhone silent switch, so phones on silent stay silent.
-const MASTER = 0.55;
+const MASTER = 0.65;
 // Which stretch sound plays while the skin is pulled; try others with ?stretch=balloon etc.
 // The squeak family share one voice, tuned per kind; the rest are their own thing.
 const SQUEAKS = {
@@ -18,6 +18,52 @@ const SPIN_KINDS = ['whirr', 'wheel', 'duck', 'swish', 'top', 'rattle', 'pling']
 const SPIN = SPIN_KINDS.find((kind) => new URLSearchParams(location.search).get('spin') === kind) ?? 'top';
 // Spin speed (radians per second) that counts as full volume.
 const SPIN_FULL = 20;
+// The box's hum. Phone speakers drop everything under ~150 Hz, so the drone sits an octave up.
+// drone: [hz, wave, level]; pairs a fraction of a hertz apart beat against each other.
+// sweep: [rate Hz, depth Hz] on the filter. shimmer: glassy partials over the top.
+const AURAS = {
+  // A beating fifth under a sweeping resonant filter.
+  hum: {
+    gain: 0.075, filter: 'lowpass', cutoff: 750, q: 5, sweep: [0.09, 280], shimmerLevel: 0.05, flutter: 4.7,
+    drone: [[146.83, 'sine', 0.5], [147.31, 'sine', 0.4], [220, 'triangle', 0.25], [220.55, 'triangle', 0.2], [293.66, 'sawtooth', 0.05], [440.4, 'sawtooth', 0.025]],
+    shimmer: [1174.66, 1761.2],
+  },
+  // Breathy and choir-like: air through a moving vocal band over a soft open chord.
+  halo: {
+    gain: 0.09, filter: 'bandpass', cutoff: 900, q: 3, sweep: [0.06, 350], shimmerLevel: 0.04, flutter: 0.7, air: 0.5,
+    drone: [[293.66, 'sine', 0.3], [440, 'sine', 0.25], [587.33, 'triangle', 0.12], [659.6, 'sine', 0.08]],
+    shimmer: [1318.5, 1975.5],
+  },
+  // A ship's engine room: a dark, phasing saw rumble, tuned to A = 432 (A3 216, its fifth 324, A4 432).
+  reactor: {
+    gain: 0.045, filter: 'lowpass', cutoff: 520, q: 9, sweep: [0.13, 220], shimmerLevel: 0.025, flutter: 7.3,
+    drone: [[216, 'sawtooth', 0.22], [216.8, 'sawtooth', 0.2], [324, 'square', 0.06], [432, 'sawtooth', 0.05]],
+    shimmer: [2592],
+  },
+  // Wind chimes in zero gravity: no drone body, just bell tones drifting in and out.
+  crystal: {
+    gain: 0.08, filter: 'highpass', cutoff: 400, q: 0.7, sweep: [0.05, 100], shimmerLevel: 0.22, flutter: 0.35,
+    drone: [[587.33, 'sine', 0.06]],
+    shimmer: [880, 1174.66, 1318.5, 1760],
+  },
+  // One pure 432 Hz sine, binaural: the right ear sits BEAT Hz higher, so on headphones the brain
+  // hears a slow pulse between the ears. On a single speaker the two just mix into a soft wobble.
+  tone: {
+    gain: 0.05, filter: 'lowpass', cutoff: 2000, q: 0.7, sweep: [0.05, 0], shimmerLevel: 0, flutter: 1,
+    binaural: { hz: 432, beat: 6 },
+    label: 'binaural hemisync 432hz',
+    drone: [],
+    shimmer: [],
+  },
+  // The old sci-fi movie theremin: one wavering, singing tone.
+  theremin: {
+    gain: 0.06, filter: 'lowpass', cutoff: 1400, q: 1, sweep: [0.07, 300], shimmerLevel: 0.0, flutter: 1,
+    vibrato: { rate: 5.6, cents: 28 },
+    drone: [[440, 'sine', 0.45], [880, 'sine', 0.06]],
+    shimmer: [],
+  },
+};
+const AURA = Object.hasOwn(AURAS, new URLSearchParams(location.search).get('aura')) ? new URLSearchParams(location.search).get('aura') : 'reactor';
 
 export function createSound(button) {
   let context = null;
@@ -25,6 +71,7 @@ export function createSound(button) {
   let noise = null;
   let creak = null;
   let spinVoice = null;
+  let aura = null;
   let enabled = sessionStorage.getItem('goo-sound') !== 'off';
 
   function setup() {
@@ -42,7 +89,32 @@ export function createSound(button) {
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
     creak = startCreak();
     spinVoice = startSpinVoice();
+    aura = startAura();
   }
+
+  // "now playing" shows for a few seconds when the hum starts, with its own on/off for just the hum.
+  const nowPlaying = document.getElementById('now-playing');
+  const nowPlayingText = nowPlaying?.querySelector('span');
+  const auraButton = nowPlaying?.querySelector('button');
+  const NOW_PLAYING_SECONDS = 5;
+  let nowPlayingTimer = 0;
+  let auraOn = sessionStorage.getItem('goo-aura') !== 'off';
+  function announce() {
+    const label = AURAS[AURA].label;
+    if (!nowPlaying || !label) return;
+    nowPlayingText.textContent = `now playing: ${label}`;
+    auraButton.textContent = auraOn ? 'on' : 'off';
+    auraButton.setAttribute('aria-pressed', String(auraOn));
+    auraButton.setAttribute('aria-label', auraOn ? 'Turn the hum off' : 'Turn the hum on');
+    nowPlaying.classList.add('shown');
+    clearTimeout(nowPlayingTimer);
+    nowPlayingTimer = setTimeout(() => nowPlaying.classList.remove('shown'), NOW_PLAYING_SECONDS * 1000);
+  }
+  auraButton?.addEventListener('click', () => {
+    auraOn = !auraOn;
+    sessionStorage.setItem('goo-aura', auraOn ? 'on' : 'off');
+    announce();
+  });
 
   function render() {
     button.setAttribute('aria-pressed', String(enabled));
@@ -56,7 +128,10 @@ export function createSound(button) {
     setup();
     context.resume();
     out.gain.setTargetAtTime(enabled ? MASTER : 0, context.currentTime, 0.05);
-    if (enabled) plip(0.25, 620);
+    if (enabled) {
+      plip(0.25, 620);
+      announce();
+    }
     render();
   });
   render();
@@ -79,6 +154,7 @@ export function createSound(button) {
     else context.onstatechange = () => context.state === 'running' && stopListening();
   }
   function stopListening() {
+    if (enabled) announce();
     for (const type of UNLOCK_EVENTS) document.removeEventListener(type, unlockFromGesture, true);
   }
   for (const type of UNLOCK_EVENTS) document.addEventListener(type, unlockFromGesture, { capture: true, passive: true });
@@ -241,6 +317,81 @@ export function createSound(button) {
     return { filter, amp, squeak, squeakTone, squeakAmp, level: 0, tickedAt: 0, nextGrainAt: 0 };
   }
 
+  function startAura() {
+    const preset = AURAS[AURA];
+    const amp = context.createGain();
+    amp.gain.value = 0;
+    amp.connect(out);
+    const filter = context.createBiquadFilter();
+    filter.type = preset.filter;
+    filter.frequency.value = preset.cutoff;
+    filter.Q.value = preset.q;
+    filter.connect(amp);
+    // A slow wobble in pitch (cents), shared by every drone voice: the theremin's waver.
+    const vibrato = context.createOscillator();
+    const vibratoDepth = context.createGain();
+    vibrato.frequency.value = preset.vibrato?.rate ?? 0;
+    vibratoDepth.gain.value = preset.vibrato?.cents ?? 0;
+    vibrato.connect(vibratoDepth);
+    vibrato.start();
+    for (const [hz, type, level] of preset.drone) {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = type;
+      oscillator.frequency.value = hz;
+      vibratoDepth.connect(oscillator.detune);
+      gain.gain.value = level;
+      oscillator.connect(gain).connect(filter);
+      oscillator.start();
+    }
+    if (preset.binaural) {
+      const ears = context.createChannelMerger(2);
+      [preset.binaural.hz, preset.binaural.hz + preset.binaural.beat].forEach((hz, ear) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.frequency.value = hz;
+        gain.gain.value = 0.5;
+        oscillator.connect(gain).connect(ears, 0, ear);
+        oscillator.start();
+      });
+      ears.connect(filter);
+    }
+    if (preset.air) {
+      const source = context.createBufferSource();
+      source.buffer = noise;
+      source.loop = true;
+      const gain = context.createGain();
+      gain.gain.value = preset.air;
+      source.connect(gain).connect(filter);
+      source.start();
+    }
+    const sweep = context.createOscillator();
+    const sweepDepth = context.createGain();
+    sweep.frequency.value = preset.sweep[0];
+    sweepDepth.gain.value = preset.sweep[1];
+    sweep.connect(sweepDepth).connect(filter.frequency);
+    sweep.start();
+    // The glassy top skips the filter, each partial with its own slow shimmer.
+    const shimmer = context.createGain();
+    shimmer.gain.value = 0;
+    shimmer.connect(amp);
+    preset.shimmer.forEach((hz, i) => {
+      const oscillator = context.createOscillator();
+      const tremolo = context.createGain();
+      const flutter = context.createOscillator();
+      const flutterDepth = context.createGain();
+      oscillator.frequency.value = hz;
+      tremolo.gain.value = 0.5;
+      flutter.frequency.value = preset.flutter + i * 0.37;
+      flutterDepth.gain.value = 0.45;
+      flutter.connect(flutterDepth).connect(tremolo.gain);
+      oscillator.connect(tremolo).connect(shimmer);
+      oscillator.start();
+      flutter.start();
+    });
+    return { amp, filter, shimmer, preset, swellAt: -Infinity };
+  }
+
   // The spin's own voice, silent until spin() opens it: airy noise for the whirr, a honk for the duck.
   function startSpinVoice() {
     const amp = context.createGain();
@@ -387,6 +538,15 @@ export function createSound(button) {
       for (let i = 0; i < 14; i++) plip(0.03 + Math.random() * 0.03, 450 + Math.random() * 1100, at + 0.1 + Math.random() * 1.1);
       this.done();
     },
+    // Cut every looping voice now (the page is covered, or the box is gone).
+    silence() {
+      if (!context) return;
+      const now = context.currentTime;
+      for (const gain of [creak.amp.gain, creak.squeakAmp.gain, spinVoice.amp.gain, aura.amp.gain]) gain.setTargetAtTime(0, now, 0.03);
+      creak.level = 0;
+      creak.pressure = 0;
+      spinVoice.level = 0;
+    },
     // Every frame while tossed: how fast it's spinning (radians per second).
     spin(speed, dt) {
       if (!context) return;
@@ -457,10 +617,20 @@ export function createSound(button) {
       source.start(at, Math.random());
       source.stop(at + 0.5);
     },
-    // Reshaping for the next business: one soft, low gloop.
+    // Every frame: level 0 to 1 (0 once the box is gone), energy 0 to 1 from how hard it's played with.
+    aura(level, energy) {
+      if (!context) return;
+      const now = context.currentTime;
+      const { preset } = aura;
+      const swell = now >= aura.swellAt ? Math.exp(-(now - aura.swellAt) * 1.8) : 0;
+      const heard = auraOn ? level : 0;
+      aura.amp.gain.setTargetAtTime(preset.gain * heard * (1 + 0.4 * swell), now, heard > 0 ? 0.6 : 0.08);
+      aura.filter.frequency.setTargetAtTime(preset.cutoff * (1 + 1.2 * energy + 1.4 * swell), now, 0.15);
+      aura.shimmer.gain.setTargetAtTime(preset.shimmerLevel * (1 + 2 * energy + 4 * swell), now, 0.15);
+    },
+    // Reshaping for the next business: the hum brightens and rises instead of a thump.
     morph() {
-      if (!ready()) return;
-      blorp(0.07, 120 + Math.random() * 40, 0.25);
+      if (aura) aura.swellAt = context.currentTime;
     },
     // Shaking itself off: a few drops flicked away.
     shake() {
