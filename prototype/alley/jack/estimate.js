@@ -1,6 +1,6 @@
 // The pricing and savings math Jack quotes. Jack never makes up a number: the live model calls
 // this as a tool and the mock brain calls it directly, then both say the result in plain words.
-import { PLANS, SETUP_FROM, PART_TIME_HIRE_MONTHLY } from './facts.js';
+import { PLANS, SETUP_FROM, PART_TIME_HIRE_MONTHLY, QUARTERLY_DISCOUNT, YEARLY_MONTHS_PAID } from './facts.js';
 
 const DAYS_A_MONTH = 26;
 const DEFAULT_CALL_MINUTES = 3;
@@ -28,10 +28,11 @@ export function estimate(input = {}) {
   if (!phone) plan = PLANS.find((p) => p.id === 'text');
   else if (minutesNeeded === null) plan = PLANS.find((p) => p.id === 'starter');
   else plan = PLANS.find((p) => p.phone && p.minutes >= minutesNeeded * HEADROOM) ?? PLANS.at(-1);
-  // Close to a cap: show the step up as the top of the range.
+  // Always the plan's own price (a blended "$300–$500" isn't a price anyone can buy). Close to its
+  // cap, the next plan up is named separately.
   const next = PLANS[PLANS.indexOf(plan) + 1];
   const nearCap = minutesNeeded !== null && plan.minutes > 0 && minutesNeeded > plan.minutes * 0.75 && next;
-  const monthly = [plan.monthly[0], nearCap ? next.monthly[1] : plan.monthly[1]];
+  const monthly = [...plan.monthly];
 
   const result = {
     plan: plan.name,
@@ -40,6 +41,10 @@ export function estimate(input = {}) {
     setupFrom: SETUP_FROM,
     minutesNeeded,
     minutesIncluded: plan.minutes || null,
+    // Per month when paid ahead.
+    quarterlyMonthly: monthly.map((price) => Math.round(price * (1 - QUARTERLY_DISCOUNT))),
+    yearlyMonthly: monthly.map((price) => Math.round((price * YEARLY_MONTHS_PAID) / 12)),
+    stepUp: nearCap ? { plan: next.name, monthly: [...next.monthly] } : null,
     vsPartTimeHire: {
       hireMonthly: PART_TIME_HIRE_MONTHLY,
       savedMonthly: [Math.max(0, PART_TIME_HIRE_MONTHLY[0] - monthly[1]), PART_TIME_HIRE_MONTHLY[1] - monthly[0]],

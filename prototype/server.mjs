@@ -1,4 +1,6 @@
-// Prototype server: the static site with caching off, plus POST /api/jack for the live chat.
+// Prototype server: the static site with caching off, plus POST /api/jack for the live chat and
+// POST /api/plan, which keeps each visitor's plan (what they told Jack, the numbers he worked out,
+// whether they booked) as a JSON file in prototype/leads/ for Keani. No mail service yet.
 // With no API key the route answers 503 and the page falls back to the mock Jack, so the site
 // works the same either way. Put the key in prototype/.env.local (gitignored) as
 // ANTHROPIC_API_KEY=... and restart.
@@ -22,6 +24,8 @@ const MAX_TOOL_ROUNDS = 3;
 // spend limit in the Anthropic console.
 const DAILY_MESSAGES_PER_IP = 120;
 const DAILY_MESSAGES_TOTAL = 2000;
+const LEADS_DIR = path.join(here, 'leads');
+const PLAN_ID = /^[a-z0-9-]{8,40}$/;
 
 loadEnvFile(path.join(here, '.env.local'));
 const client = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
@@ -41,6 +45,13 @@ http.createServer((request, response) => {
     return handleJack(request, response).catch((error) => {
       console.error('[jack]', error);
       send(response, 503, { fallback: true });
+    });
+  }
+  if (request.url === '/api/plan') {
+    if (request.method !== 'POST') return send(response, 405, { error: 'POST only' });
+    return savePlan(request, response).catch((error) => {
+      console.error('[plan]', error);
+      send(response, 500, { error: 'not saved' });
     });
   }
   serveStatic(request, response);
@@ -128,6 +139,23 @@ function serveStatic(request, response) {
       response.end(data);
     });
   });
+}
+
+// One file per visitor, rewritten as the plan grows, so the newest version is always the one on disk.
+async function savePlan(request, response) {
+  const body = JSON.parse(await readBody(request));
+  if (!PLAN_ID.test(String(body.id))) return send(response, 400, { error: 'bad id' });
+  const record = {
+    savedAt: new Date().toISOString(),
+    booked: Boolean(body.booked),
+    plan: body.plan ?? {},
+    facts: body.facts ?? {},
+    transcript: Array.isArray(body.transcript) ? body.transcript.slice(-80) : [],
+  };
+  await fs.promises.mkdir(LEADS_DIR, { recursive: true });
+  await fs.promises.writeFile(path.join(LEADS_DIR, `${body.id}.json`), JSON.stringify(record, null, 2));
+  console.log(`[plan] ${body.id}${record.booked ? ' · booked' : ''} · ${record.plan.Name ?? 'no name'}`);
+  send(response, 200, { saved: true });
 }
 
 function send(response, status, payload) {

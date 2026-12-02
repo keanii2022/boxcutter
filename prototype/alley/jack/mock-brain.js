@@ -89,7 +89,7 @@ export function createMockBrain() {
       return { text: `For ${yourBusiness()}: picking up missed calls, booking and reminders, following up on open quotes, and the paperwork like invoices and intake forms. ${slots.problem ? 'Which one costs you the most time?' : "What's eating most of your day?"}`, chips: ['Missed calls', 'Scheduling', 'Invoices and proposals'] };
     }
     if (intent === 'how') {
-      return { text: `First you talk with Keani about what eats your day. Then Keani sets me up around your hours, your services, and the way you talk to customers, so there's nothing new to learn. After that I ${slots.topic?.id === 'paperwork' ? 'handle the proposals, invoices, and reminders' : 'answer, book, and follow up'} day and night, and you can switch me off anytime. Want a rough number for ${yourBusiness()}?`, chips: ['Rough number', 'Book a call'] };
+      return { refers: ['problem'], text: `First you talk with Keani about what eats your day. Then Keani sets me up around your hours, your services, and the way you talk to customers, so there's nothing new to learn. After that I ${slots.topic?.id === 'paperwork' ? 'handle the proposals, invoices, and reminders' : 'answer, book, and follow up'} day and night, and you can switch me off anytime. Want a rough number for ${yourBusiness()}?`, chips: ['Rough number', 'Book a call'] };
     }
     if (intent === 'who') return { text: `BoxCutter is Keani's business, from San Francisco. Keani builds a helper like me around one business at a time, for ${BUILT_FOR}. What kind of business do you run?` };
     if (intent === 'thanks') return { text: 'Anytime. Want a rough monthly number, or a call with Keani?', chips: ['Rough number', 'Book a call'] };
@@ -112,7 +112,7 @@ export function createMockBrain() {
   function pitch(lead = 'Got it.') {
     pitched = true;
     const line = slots.topic?.pitch ?? "I'd take the phones, the booking, and the follow-ups off your plate";
-    return { text: `${lead} For ${yourBusiness()}, ${line}. Want a rough idea of what that would cost and save you?`, chips: ['Yes, rough number', 'How would I use you?'] };
+    return { refers: ['kind', 'problem'], text: `${lead} For ${yourBusiness()}, ${line}. Want a rough idea of what that would cost and save you?`, chips: ['Yes, rough number', 'How would I use you?'] };
   }
 
   function nextStepToward(target) {
@@ -127,22 +127,23 @@ export function createMockBrain() {
     }
     waitingFor = null;
     const result = estimate(slots);
-    let text = `For ${yourBusiness()} that looks like the ${result.plan} plan, about ${moneyRange(result.monthly)} a month, plus setup from $${SETUP_FROM.toLocaleString('en-US')}.`;
+    let text = `For ${yourBusiness()} that looks like the ${result.plan} plan: ${moneyRange(result.monthly)} a month (${moneyRange(result.yearlyMonthly)} a month if you pay for the year), plus a one-time setup from $${SETUP_FROM.toLocaleString('en-US')}.`;
+    if (result.stepUp) text += ` If you get busier, ${result.stepUp.plan} is ${moneyRange(result.stepUp.monthly)}.`;
     if (result.recoveredMonthly) text += ` Catching the calls you miss could bring back roughly ${moneyRange(result.recoveredMonthly)} a month in work.`;
     else if (result.hoursBackMonthly) text += ` That's about ${result.hoursBackMonthly} hours a month of paperwork off your plate.`;
-    else text += ` A part-time front-desk hire runs about ${moneyRange(result.vsPartTimeHire.hireMonthly)} a month.`;
-    text += shownEstimate ? '' : ' Rough numbers; Keani firms them up on a call.';
+    text += shownEstimate ? '' : ' Keani confirms the real number on a call.';
     text += ' Want to grab a time?';
     shownEstimate = true;
     goal = null;
     offeredBooking = true;
     const chips = target === 'save' ? ['Book a call', 'Not yet'] : ['Book a call', 'What would I save?'];
-    return { text, estimate: result, chips };
+    const refers = ['callsPerDay', 'missedCallsPerWeek', 'avgJobValue', 'adminHoursPerWeek'].filter((name) => slots[name] !== null);
+    return { text, estimate: result, chips, refers };
   }
 
   function bookingReply() {
     offeredBooking = false;
-    return { text: "Let's do it. I'll pass all this to Keani so you don't have to repeat yourself.", book: true, summary: summary() };
+    return { text: "Let's do it. Pick a time below, and Keani will have your plan ready so you don't have to repeat yourself.", book: true, summary: summary() };
   }
 
   // Returns true when the message answered the question Jack was waiting on.

@@ -73,6 +73,9 @@ export function createSound(button) {
   let spinVoice = null;
   let aura = null;
   let charge = null;
+  let purrVoice = null;
+  let space = null;
+  let thinkingVoice = null;
   let enabled = sessionStorage.getItem('goo-sound') !== 'off';
 
   function setup() {
@@ -92,6 +95,9 @@ export function createSound(button) {
     spinVoice = startSpinVoice();
     aura = startAura();
     charge = startCharge();
+    purrVoice = startPurr();
+    space = startSpace();
+    thinkingVoice = startThinking();
   }
 
   // "now playing" shows for a few seconds when the hum starts, with its own on/off for just the hum.
@@ -283,6 +289,178 @@ export function createSound(button) {
     lfo.stop(at + length + 0.05);
   }
 
+  // A struck tone that rings out: tumblers, bells, glass. wet sends some of it into the hall.
+  function ring(gain, hz, length, at = context.currentTime, { wave = 'sine', wet = 0 } = {}) {
+    const osc = context.createOscillator();
+    const amp = context.createGain();
+    osc.type = wave;
+    osc.frequency.value = hz;
+    envelope(amp, gain, 0.002, length, at);
+    osc.connect(amp).connect(out);
+    if (wet) {
+      const send = context.createGain();
+      send.gain.value = wet;
+      amp.connect(send).connect(space);
+    }
+    osc.start(at);
+    osc.stop(at + length + 0.05);
+  }
+
+  // A small hall: stereo noise that dies away, so the unlock and the room feel big.
+  function startSpace() {
+    const impulse = context.createBuffer(2, context.sampleRate * 2.6, context.sampleRate);
+    for (let channel = 0; channel < 2; channel++) {
+      const samples = impulse.getChannelData(channel);
+      for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / samples.length, 3.2);
+    }
+    const reverb = context.createConvolver();
+    reverb.buffer = impulse;
+    // Lows stay out of the tail: a phone speaker can't play them, they'd only muddy it.
+    const input = context.createBiquadFilter();
+    input.type = 'highpass';
+    input.frequency.value = 300;
+    const level = context.createGain();
+    level.gain.value = 0.6;
+    input.connect(reverb).connect(level).connect(out);
+    return input;
+  }
+
+  // One metal part of an old lock moving: a click with an inharmonic ring, pitched for a speaker.
+  function tumbler(gain, at) {
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const amp = context.createGain();
+    source.buffer = noise;
+    filter.type = 'bandpass';
+    filter.Q.value = 4;
+    filter.frequency.value = 2400 + Math.random() * 400;
+    envelope(amp, gain, 0.001, 0.018, at);
+    source.connect(filter).connect(amp).connect(out);
+    source.start(at, Math.random());
+    source.stop(at + 0.04);
+    const hz = 1800 + Math.random() * 120;
+    ring(gain * 0.35, hz, 0.06, at, { wet: 0.3 });
+    ring(gain * 0.2, hz * 1.51, 0.035, at, { wet: 0.3 });
+  }
+
+  // The break: a key turning in an old lock, then a door to something big swinging open,
+  // a rising A major chord tuned to A = 432 like the hum.
+  function keyUnlock(at) {
+    tumbler(0.2, at);
+    tumbler(0.15, at + 0.09);
+    for (let i = 0; i < 4; i++) tumbler(0.05 + 0.015 * i, at + 0.19 + i * 0.032);
+    // The latch giving: heavier and lower than the clicks.
+    const latchAt = at + 0.34;
+    const thunk = context.createBufferSource();
+    const thunkBand = context.createBiquadFilter();
+    const thunkAmp = context.createGain();
+    thunk.buffer = noise;
+    thunkBand.type = 'bandpass';
+    thunkBand.Q.value = 2.5;
+    thunkBand.frequency.value = 750;
+    envelope(thunkAmp, 0.3, 0.002, 0.07, latchAt);
+    thunk.connect(thunkBand).connect(thunkAmp).connect(out);
+    thunk.start(latchAt, Math.random());
+    thunk.stop(latchAt + 0.1);
+    ring(0.1, 540, 0.12, latchAt, { wave: 'triangle', wet: 0.4 });
+    ring(0.05, 1300, 0.08, latchAt, { wet: 0.4 });
+
+    const bloomAt = latchAt + 0.04;
+    const fadeAt = bloomAt + 2.3;
+    const bus = context.createGain();
+    bus.gain.setValueAtTime(0.0001, bloomAt);
+    bus.gain.exponentialRampToValueAtTime(1.3, bloomAt + 1.1);
+    bus.gain.exponentialRampToValueAtTime(0.0001, fadeAt);
+    const send = context.createGain();
+    send.gain.value = 0.9;
+    bus.connect(out);
+    bus.connect(send).connect(space);
+    // The top notes shimmer; the body stays steady under them.
+    const shimmer = context.createGain();
+    const flutter = context.createOscillator();
+    const flutterDepth = context.createGain();
+    shimmer.gain.value = 0.7;
+    flutter.frequency.value = 6.5;
+    flutterDepth.gain.value = 0.3;
+    flutter.connect(flutterDepth).connect(shimmer.gain);
+    shimmer.connect(bus);
+    flutter.start(bloomAt);
+    flutter.stop(fadeAt + 0.05);
+    // A4 C#5 E5 A5 C#6 E6, entering one after another from the bottom up.
+    const chord = [[432, 'triangle', 0.05], [544.29, 'triangle', 0.04], [647.27, 'triangle', 0.035], [864, 'sine', 0.03], [1088.57, 'sine', 0.022], [1294.54, 'sine', 0.018]];
+    chord.forEach(([hz, wave, level], i) => {
+      const start = bloomAt + i * 0.09;
+      const voice = context.createGain();
+      voice.gain.setValueAtTime(0, start);
+      voice.gain.linearRampToValueAtTime(level, start + 0.25);
+      voice.connect(i < 3 ? bus : shimmer);
+      for (const cents of [-5, 5]) {
+        const osc = context.createOscillator();
+        osc.type = wave;
+        // Each note slides up into tune, so the whole chord rises as it opens.
+        osc.frequency.setValueAtTime(hz * 0.97, start);
+        osc.frequency.exponentialRampToValueAtTime(hz, start + 0.7);
+        osc.detune.value = cents;
+        osc.connect(voice);
+        osc.start(start);
+        osc.stop(fadeAt + 0.05);
+      }
+    });
+    // Air rushing through the open door.
+    const air = context.createBufferSource();
+    const airBand = context.createBiquadFilter();
+    const airAmp = context.createGain();
+    air.buffer = noise;
+    air.loop = true;
+    airBand.type = 'bandpass';
+    airBand.Q.value = 1.4;
+    airBand.frequency.setValueAtTime(600, bloomAt);
+    airBand.frequency.exponentialRampToValueAtTime(2800, bloomAt + 1.4);
+    airAmp.gain.value = 0.05;
+    air.connect(airBand).connect(airAmp).connect(bus);
+    air.start(bloomAt, Math.random());
+    air.stop(fadeAt + 0.05);
+    // Sparkles drifting up over the bloom.
+    const sparkles = [1728, 2177.1, 2592, 1728 * 1.5, 1296, 2177.1];
+    sparkles.forEach((hz, i) => ring(0.025, hz, 0.4, bloomAt + 0.3 + i * 0.22 + Math.random() * 0.08, { wet: 1 }));
+  }
+
+  // Jack thinking: sparse ember crackles baked into a looping buffer, silent until thinking() opens it.
+  function startThinking() {
+    const crackle = context.createBuffer(1, context.sampleRate * 3, context.sampleRate);
+    const samples = crackle.getChannelData(0);
+    for (let pop = 0; pop < 34; pop++) {
+      const startSample = Math.floor(Math.random() * (samples.length - 600));
+      const length = Math.floor(context.sampleRate * (0.002 + Math.random() * 0.007));
+      const loudness = 0.25 + Math.random() * 0.75;
+      for (let i = 0; i < length; i++) samples[startSample + i] += (Math.random() * 2 - 1) * loudness * Math.pow(1 - i / length, 2);
+    }
+    const source = context.createBufferSource();
+    source.buffer = crackle;
+    source.loop = true;
+    const band = context.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 0.9;
+    band.frequency.value = 2200;
+    const amp = context.createGain();
+    amp.gain.value = 0;
+    source.connect(band).connect(amp).connect(out);
+    source.start();
+    // A faint warm hiss under the pops, like a fire breathing.
+    const hiss = context.createBufferSource();
+    hiss.buffer = noise;
+    hiss.loop = true;
+    const hissBand = context.createBiquadFilter();
+    hissBand.type = 'bandpass';
+    hissBand.Q.value = 1.5;
+    hissBand.frequency.value = 1400;
+    const hissLevel = context.createGain();
+    hissLevel.gain.value = 0.04;
+    hiss.connect(hissBand).connect(hissLevel).connect(amp);
+    hiss.start();
+    return { amp };
+  }
+
   // The stretch sound runs the whole time at zero volume; drag() opens it up while the skin is pulled.
   // Soft filtered noise, no oscillator: a pitched tone here read as a buzz.
   function startCreak() {
@@ -359,6 +537,31 @@ export function createSound(button) {
     scrape.connect(scrapeBand).connect(scrapeAmp).connect(out);
     scrape.start();
     return { amp, band, flutter, tones, scrapeBand, scrapeAmp, level: 0 };
+  }
+
+  // A purr: breathy noise in the mid band (phone speakers drop a real purr's low rumble), pulsed
+  // at purr speed. Silent until purr(true).
+  function startPurr() {
+    const source = context.createBufferSource();
+    source.buffer = noise;
+    source.loop = true;
+    const band = context.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 420;
+    band.Q.value = 1.6;
+    const pulse = context.createGain();
+    pulse.gain.value = 0.5;
+    const rate = context.createOscillator();
+    const depth = context.createGain();
+    rate.frequency.value = 24;
+    depth.gain.value = 0.5;
+    rate.connect(depth).connect(pulse.gain);
+    rate.start();
+    const amp = context.createGain();
+    amp.gain.value = 0;
+    source.connect(band).connect(pulse).connect(amp).connect(out);
+    source.start();
+    return { amp, band };
   }
 
   function startAura() {
@@ -590,14 +793,90 @@ export function createSound(button) {
       charge.scrapeAmp.gain.setTargetAtTime(0.035 * level, now, 0.05);
       charge.scrapeBand.frequency.setTargetAtTime(1800 + 1600 * level, now, 0.05);
     },
-    // The cut going through: a sharp slice, a crack, and the pieces coming apart wetly.
+    // The cut going through: a soft slice under the key turning, then the pieces coming apart wetly.
     cut() {
       if (!ready()) return;
       const at = context.currentTime;
-      muffled(0.22, 5200, 700, 0.22, at);
-      crack(0.22, at + 0.01);
-      wobble(0.1, 180, 0.35);
-      for (let i = 0; i < 6; i++) plip(0.03 + Math.random() * 0.025, 700 + Math.random() * 900, at + 0.06 + Math.random() * 0.35);
+      muffled(0.12, 5200, 900, 0.14, at);
+      crack(0.1, at + 0.01);
+      for (let i = 0; i < 3; i++) plip(0.02 + Math.random() * 0.015, 900 + Math.random() * 700, at + 0.1 + Math.random() * 0.3);
+      keyUnlock(at);
+    },
+    // The chat room appears: a soft airy swell with a faint high chord, "you're inside now".
+    roomEnter() {
+      if (!ready()) return;
+      const at = context.currentTime;
+      const source = context.createBufferSource();
+      const filter = context.createBiquadFilter();
+      const amp = context.createGain();
+      const send = context.createGain();
+      source.buffer = noise;
+      source.loop = true;
+      filter.type = 'bandpass';
+      filter.Q.value = 1.2;
+      filter.frequency.setValueAtTime(500, at);
+      filter.frequency.exponentialRampToValueAtTime(2200, at + 0.7);
+      filter.frequency.exponentialRampToValueAtTime(1200, at + 1.8);
+      envelope(amp, 0.07, 0.7, 1.1, at);
+      send.gain.value = 0.6;
+      source.connect(filter).connect(amp).connect(out);
+      amp.connect(send).connect(space);
+      source.start(at, Math.random());
+      source.stop(at + 1.9);
+      for (const hz of [864, 1294.54]) {
+        const osc = context.createOscillator();
+        const pad = context.createGain();
+        osc.frequency.value = hz;
+        envelope(pad, 0.025, 0.6, 1.2, at + 0.1);
+        osc.connect(pad).connect(out);
+        pad.connect(send);
+        osc.start(at + 0.1);
+        osc.stop(at + 2);
+      }
+      ring(0.02, 1728, 0.5, at + 0.55, { wet: 1 });
+    },
+    // Jack's message arriving: a warm glass blip on a note of the A = 432 scale, never quite the same twice.
+    messageIn() {
+      if (!ready()) return;
+      const at = context.currentTime;
+      const notes = [864, 969.79, 1088.57, 1294.54];
+      const hz = notes[Math.floor(Math.random() * notes.length)] * (1 + (Math.random() - 0.5) * 0.02);
+      ring(0.07, hz, 0.28, at, { wet: 0.25 });
+      ring(0.03, hz / 2, 0.2, at, { wave: 'triangle' });
+      ring(0.022, hz * 2, 0.12, at);
+      ring(0.01, hz * 2.76, 0.07, at);
+    },
+    // Your message sending: a short rising whoosh that ends in a soft tick.
+    messageOut() {
+      if (!ready()) return;
+      const at = context.currentTime;
+      const source = context.createBufferSource();
+      const filter = context.createBiquadFilter();
+      const amp = context.createGain();
+      source.buffer = noise;
+      filter.type = 'bandpass';
+      filter.Q.value = 1.6;
+      filter.frequency.setValueAtTime(700, at);
+      filter.frequency.exponentialRampToValueAtTime(2600, at + 0.08);
+      envelope(amp, 0.08, 0.03, 0.07, at);
+      source.connect(filter).connect(amp).connect(out);
+      source.start(at, Math.random());
+      source.stop(at + 0.12);
+      crack(0.05, at + 0.085);
+      ring(0.015, 1500, 0.04, at + 0.085);
+    },
+    // While Jack is thinking: a soft ember crackle; thinking(false) fades it quickly.
+    thinking(on) {
+      if (!context) return;
+      const level = enabled && on ? 0.16 : 0;
+      thinkingVoice.amp.gain.setTargetAtTime(level, context.currentTime, level ? 0.3 : 0.06);
+    },
+    // Jack held still: the purr swells in, and fades when he's let go.
+    purr(on) {
+      if (!context) return;
+      const now = context.currentTime;
+      purrVoice.amp.gain.setTargetAtTime(on && enabled ? 0.11 : 0, now, on ? 0.25 : 0.12);
+      purrVoice.band.frequency.setTargetAtTime(on ? 380 + Math.random() * 80 : 420, now, 0.3);
     },
     // Scrolling back from Jack: he's sucked down into the blob, a wet slurp that falls in pitch.
     // Kept above ~250 Hz: phone speakers lose anything lower.
@@ -647,7 +926,7 @@ export function createSound(button) {
     silence() {
       if (!context) return;
       const now = context.currentTime;
-      for (const gain of [creak.amp.gain, creak.squeakAmp.gain, spinVoice.amp.gain, charge.amp.gain, charge.scrapeAmp.gain]) gain.setTargetAtTime(0, now, 0.03);
+      for (const gain of [creak.amp.gain, creak.squeakAmp.gain, spinVoice.amp.gain, charge.amp.gain, charge.scrapeAmp.gain, thinkingVoice.amp.gain, purrVoice.amp.gain]) gain.setTargetAtTime(0, now, 0.03);
       charge.level = 0;
       creak.level = 0;
       creak.pressure = 0;

@@ -1740,3 +1740,1015 @@ body.lost #meet {
   font-size: 18px;
   line-height: 1.4;
 }
+
+/* --- ?room look test: Jack stays in the scene during the chat, the talk floats under him. */
+.chat-room #chat {
+  /* No fade: Jack stands in the lower half now, and a dark gradient there dulled him. */
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.chat-room .chat-head {
+  display: none;
+}
+
+/* Only the conversation's own parts take touches; swipes and taps anywhere else reach Jack and the page. */
+.chat-room #chat {
+  pointer-events: none;
+}
+
+.chat-room #chat .log.scrolls,
+.chat-room #chat .quick,
+.chat-room #chat .reply,
+.chat-room #chat .calendly {
+  pointer-events: auto;
+}
+
+.chat-room #meet {
+  display: none;
+}
+
+.chat-room.chatting #sound {
+  display: grid;
+}
+
+.chat-room.chatting #now-playing {
+  display: flex;
+}
+
+/* Jack himself is the avatar now. */
+.chat-room .chat-head .avatar,
+.chat-room .chat-head .who,
+.chat-room .chat-head .sub {
+  visibility: hidden;
+}
+
+.chat-room .chat-head .close {
+  background: rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* The status line is the room's own; the plain chat never shows it. */
+.room-status {
+  display: none;
+}
+
+/* A live-session line, like the app just came alive around him. */
+.chat-room .room-status {
+  position: absolute;
+  top: calc(19px + env(safe-area-inset-top));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  margin: 0;
+  padding: 0 13px 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.04);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  font: 400 11px/1 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.9s ease 0.4s;
+}
+
+.chat-room #chat.open .room-status {
+  opacity: 1;
+}
+
+.chat-room .room-status i {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f0a640;
+  box-shadow: 0 0 8px rgba(240, 166, 64, 0.8);
+}
+
+.chat-room .room-status i::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1px solid rgba(240, 166, 64, 0.6);
+  animation: status-pulse 2.4s ease-out infinite;
+}
+
+@keyframes status-pulse {
+  from { opacity: 0.9; transform: scale(0.5); }
+  to { opacity: 0; transform: scale(1.6); }
+}
+
+.chat-room .room-status .busy,
+.jack-thinking .room-status .idle {
+  display: none;
+}
+
+.jack-thinking .room-status .busy {
+  display: inline;
+}
+
+/* The talk lives under his feet, but never shrinks below a roomy strip: with the keyboard up it
+   rises toward him and older lines fade out at its top edge instead of covering him.
+   --room-min-talk is the log plus chips plus the input. */
+.chat-room #chat {
+  --room-floor: var(--room-jack-feet, calc(var(--jack-feet, 60vh) - var(--chat-lift, 0px)));
+  --room-min-talk: 330px;
+}
+
+.chat-room #chat .log {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: max(
+    44px,
+    min(
+      calc(var(--room-floor) - 6px - env(safe-area-inset-top)),
+      calc(var(--vvh, 100vh) - var(--room-min-talk) - env(safe-area-inset-top))
+    )
+  );
+  padding-top: 32px;
+  gap: 10px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 22px, #000 72px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, transparent 22px, #000 72px, #000 calc(100% - 14px), transparent 100%);
+}
+
+.chat-room .bubble {
+  max-width: 78%;
+  padding: 11px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 22px;
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  font-size: 15.5px;
+  line-height: 1.45;
+  animation: room-float-in 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.chat-room .bubble.jack {
+  background: linear-gradient(to bottom, rgba(170, 182, 200, 0.16), rgba(130, 145, 165, 0.1));
+  border-bottom-left-radius: 8px;
+  transform-origin: left bottom;
+}
+
+/* Yours carry the cut's amber, faintly. */
+.chat-room .bubble.you {
+  background: linear-gradient(to bottom, rgba(240, 166, 64, 0.2), rgba(240, 140, 50, 0.12));
+  border-color: rgba(240, 166, 64, 0.3);
+  border-bottom-right-radius: 8px;
+  color: #fff;
+  transform-origin: right bottom;
+}
+
+/* Arrives out of focus and settles, like it surfaced rather than popped in. */
+@keyframes room-float-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); filter: blur(8px); }
+  60% { filter: blur(0); }
+}
+
+.chat-room .bubble.typing {
+  display: none;
+}
+
+.chat-room #chat .quick {
+  padding: 2px 16px 6px;
+}
+
+.chat-room #chat .quick button {
+  min-height: 38px;
+  padding: 0 16px;
+  border-color: rgba(255, 255, 255, 0.14);
+  border-radius: 19px;
+  background: rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.9);
+  animation: room-float-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.chat-room #chat .quick button:nth-child(1) { animation-delay: 0.25s; }
+.chat-room #chat .quick button:nth-child(2) { animation-delay: 0.33s; }
+.chat-room #chat .quick button:nth-child(3) { animation-delay: 0.41s; }
+.chat-room #chat .quick button:nth-child(4) { animation-delay: 0.49s; }
+.chat-room #chat .quick button:nth-child(n + 5) { animation-delay: 0.57s; }
+
+.chat-room #chat .quick button:active {
+  background: rgba(240, 166, 64, 0.18);
+  border-color: rgba(240, 166, 64, 0.4);
+}
+
+.chat-room #chat .reply {
+  position: relative;
+  padding: 8px 14px calc(12px + env(safe-area-inset-bottom));
+  border-top: 0;
+}
+
+.chat-room #chat .reply input {
+  border-color: rgba(255, 255, 255, 0.12);
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.07);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.chat-room #chat .reply input:focus {
+  border-color: rgba(240, 166, 64, 0.45);
+  box-shadow: 0 0 0 4px rgba(240, 166, 64, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* One pill: the send button sits inside the input. Booking's two fields keep the plain row. */
+.chat-room #chat .reply:not(.two) input[name="answer"] {
+  height: 52px;
+  padding: 0 60px 0 20px;
+}
+
+.chat-room #chat .reply:not(.two) button {
+  position: absolute;
+  top: 14px;
+  right: 20px;
+  width: 40px;
+  height: 40px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.55);
+  transition: background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.chat-room #chat .reply:has(input[name="answer"]:not(:placeholder-shown)) button {
+  background: #f0a640;
+  color: #111;
+  box-shadow: 0 0 18px rgba(240, 166, 64, 0.45);
+}
+
+.chat-room #chat .reply.two button {
+  background: #f0a640;
+  color: #111;
+}
+
+/* While he thinks: three embers rise off his head, each a little bigger, like a thought forming. */
+#thought {
+  display: none;
+}
+
+.chat-room.chatting #thought {
+  display: block;
+  position: fixed;
+  z-index: 30;
+  left: calc(var(--jack-x, 50vw) + 22px);
+  top: calc(var(--room-jack-head, calc(var(--jack-head, 30vh) - var(--chat-lift, 0px))) - 4px);
+  pointer-events: none;
+}
+
+#thought i {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffd9a0, #f0a640 55%, rgba(240, 120, 30, 0.6));
+  box-shadow: 0 0 10px rgba(240, 150, 50, 0.7);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+#thought i:nth-child(1) { width: 6px; height: 6px; left: 0; top: 0; }
+#thought i:nth-child(2) { width: 9px; height: 9px; left: 10px; top: -14px; }
+#thought i:nth-child(3) { width: 13px; height: 13px; left: 24px; top: -32px; }
+
+.jack-thinking #thought i {
+  opacity: 1;
+  transform: none;
+  animation: ember-think 1.2s ease-in-out infinite;
+}
+
+.jack-thinking #thought i:nth-child(2) { animation-delay: 0.2s; }
+.jack-thinking #thought i:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes ember-think {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+.chat-room.chatting #meet,
+.chat-room.chatting #cue,
+.chat-room.chatting #hint {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Past the box, its touch hint has nothing to point at. */
+.poured #hint {
+  visibility: hidden;
+}
+
+/* --- Floating talk (chat.js arrangeFloating): the cards drift around Jack like ideas in a
+   brainstorm. Placement rides on translate/scale so the gentle drift can own transform. */
+.chat-room #chat .log {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
+  pointer-events: none;
+}
+
+.chat-room #chat .log > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  width: max-content;
+  max-width: min(72vw, 300px);
+  box-sizing: border-box;
+  transform-origin: 0 0;
+  translate: var(--fx, 0px) var(--fy, 0px);
+  scale: var(--fs, 1);
+  opacity: var(--fo, 0);
+  filter: blur(var(--fb, 0px));
+  transition:
+    translate 1.1s cubic-bezier(0.2, 0.75, 0.2, 1),
+    scale 1.1s cubic-bezier(0.2, 0.75, 0.2, 1),
+    opacity 0.9s ease,
+    filter 0.9s ease;
+  animation: room-drift 7s ease-in-out infinite;
+  /* Cards take a drag to rewind the conversation; swipes elsewhere still move the page. */
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.chat-room #chat .log > :nth-child(2n) { animation-duration: 8.5s; animation-delay: -2s; }
+.chat-room #chat .log > :nth-child(3n) { animation-duration: 6.2s; animation-delay: -4s; }
+
+@keyframes room-drift {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  33% { transform: translate(2px, -5px) rotate(-0.4deg); }
+  66% { transform: translate(-2px, 3px) rotate(0.3deg); }
+}
+
+/* The threads: faint amber strands from Jack to the live cards, a spark running along each. */
+.chat-room #chat .threads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.chat-room #chat .thread {
+  fill: none;
+  stroke: rgba(240, 166, 64, 0.22);
+  stroke-width: 1;
+  stroke-dasharray: 2 5;
+}
+
+.chat-room #chat .spark {
+  fill: none;
+  stroke: #ffc070;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 3 600;
+  filter: drop-shadow(0 0 4px rgba(240, 166, 64, 0.9));
+  animation: thread-spark 2.6s linear infinite;
+}
+
+.chat-room #chat .spark:nth-of-type(4) { animation-delay: -1.3s; }
+
+@keyframes thread-spark {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -603; }
+}
+
+/* With the talk floating, nothing pushes the chips and reply box down any more. */
+.chat-room #chat .quick:not([hidden]),
+.chat-room #chat .quick[hidden] + .reply {
+  margin-top: auto;
+}
+
+/* --- Your turn is a card too (chat.js arrangeFloating): the reply box floats in your spot by
+   Jack's feet as an empty amber-glass card, and the answer pills float in a cluster around it. */
+.chat-room #chat .reply,
+.chat-room #chat .quick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  transform-origin: 0 0;
+  translate: var(--fx, 0px) var(--fy, 0px);
+  scale: var(--fs, 1);
+  opacity: var(--fo, 0);
+  filter: blur(var(--fb, 0px));
+  transition:
+    translate 1.1s cubic-bezier(0.2, 0.75, 0.2, 1),
+    scale 1.1s cubic-bezier(0.2, 0.75, 0.2, 1),
+    opacity 0.7s ease,
+    filter 0.7s ease;
+}
+
+.chat-room #chat .reply {
+  width: min(70vw, 280px);
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid rgba(240, 166, 64, 0.38);
+  border-radius: 22px;
+  border-bottom-right-radius: 8px;
+  background: linear-gradient(to bottom, rgba(240, 166, 64, 0.14), rgba(240, 140, 50, 0.07));
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), 0 0 22px rgba(240, 166, 64, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: room-drift 7.5s ease-in-out infinite, draft-breathe 3.2s ease-in-out infinite;
+}
+
+.chat-room #chat .reply.resting {
+  pointer-events: none;
+}
+
+/* It glows a little brighter and slower while it waits for you, like it's listening. */
+@keyframes draft-breathe {
+  0%, 100% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), 0 0 16px rgba(240, 166, 64, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+  50% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), 0 0 30px rgba(240, 166, 64, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+}
+
+.chat-room #chat .reply input,
+.chat-room #chat .reply input:focus {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  color: #fff;
+  font-size: 16px;
+}
+
+.chat-room #chat .reply:not(.two) input[name="answer"] {
+  height: 44px;
+  padding: 0 52px 0 12px;
+}
+
+.chat-room #chat .reply input::placeholder {
+  color: rgba(255, 230, 200, 0.5);
+}
+
+.chat-room #chat .reply:not(.two) button {
+  top: 8px;
+  right: 8px;
+}
+
+.chat-room #chat .reply.two {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 6px 62px 6px 6px;
+}
+
+.chat-room #chat .reply.two input {
+  flex: none;
+  border-radius: 0;
+  height: 44px;
+  padding: 0 12px;
+}
+
+.chat-room #chat .reply.two input + input {
+  border-top: 1px solid rgba(240, 166, 64, 0.2);
+}
+
+.chat-room #chat .reply.two button {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 44px;
+  height: 44px;
+}
+
+.chat-room #chat .quick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.chat-room #chat .quick[hidden] {
+  display: none;
+}
+
+/* Each pill bobs on its own beat, like sparks hanging off your card. */
+.chat-room #chat .quick button {
+  animation: room-float-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both, room-drift 6s ease-in-out infinite;
+}
+
+.chat-room #chat .quick button:nth-child(2n) { animation-duration: 0.6s, 7.4s; }
+.chat-room #chat .quick button:nth-child(3n) { animation-duration: 0.6s, 5.3s; }
+
+/* His lines float to his right now, so the thinking embers rise off the other side of his head. */
+.chat-room.chatting #thought {
+  left: calc(var(--jack-x, 50vw) - 18px);
+  transform: scaleX(-1);
+}
+
+.chat-room #chat .no-glide {
+  transition: none !important;
+}
+
+.chat-room #chat .quick.tucked {
+  pointer-events: none;
+}
+
+/* Rewound: a pill to jump back to the newest messages, floating where your card usually is. */
+.chat-room #chat .room-now {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  padding: 9px 16px;
+  border: 1px solid rgba(240, 166, 64, 0.4);
+  border-radius: 999px;
+  background: rgba(240, 166, 64, 0.14);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: #ffd9a8;
+  font: 500 13px/1 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+  pointer-events: none;
+}
+
+.chat-room #chat .room-now.shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+.chat-room #chat .room-now::after {
+  content: " \2193";
+}
+
+/* --- His replies write themselves out: each word fades and sharpens in, one after another. */
+.chat-room .bubble .word {
+  opacity: 0;
+  filter: blur(4px);
+  transition: opacity 0.35s ease, filter 0.35s ease;
+}
+
+.chat-room .bubble.writing .word {
+  opacity: 1;
+  filter: blur(0);
+}
+
+/* A thread from his line back to the earlier card it builds on: fainter, so the live ones lead. */
+.chat-room #chat .threads path:nth-of-type(5) {
+  stroke: rgba(240, 166, 64, 0.16);
+  stroke-dasharray: 1 6;
+}
+
+.chat-room #chat .spark:nth-of-type(6) {
+  animation-delay: -0.7s;
+  animation-duration: 3.4s;
+}
+
+/* --- The plan: a small glowing tab up top that fills as they talk; tap it for the whole card. */
+.chat-room #chat .room-plan {
+  position: absolute;
+  top: calc(19px + env(safe-area-inset-top));
+  left: calc(14px + env(safe-area-inset-left));
+  z-index: 5;
+  pointer-events: auto;
+}
+
+.chat-room #chat .room-plan-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 10px 0 9px;
+  border: 1px solid rgba(240, 166, 64, 0.3);
+  border-radius: 13px;
+  background: rgba(240, 166, 64, 0.1);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #ffd9a8;
+  font: 400 11px/1 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.chat-room #chat .room-plan-tab i {
+  width: 9px;
+  height: 11px;
+  border: 1.4px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.8;
+}
+
+.chat-room #chat .room-plan-tab b {
+  min-width: 16px;
+  padding: 2px 4px;
+  border-radius: 8px;
+  background: rgba(240, 166, 64, 0.25);
+  font-weight: 400;
+  text-align: center;
+}
+
+/* A fact landing: the tab swells and glows for a beat. */
+.chat-room #chat .room-plan-tab.landed {
+  animation: plan-landed 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes plan-landed {
+  0% { transform: scale(1); box-shadow: 0 0 0 rgba(240, 166, 64, 0); }
+  35% { transform: scale(1.12); box-shadow: 0 0 22px rgba(240, 166, 64, 0.6); }
+  100% { transform: scale(1); box-shadow: 0 0 0 rgba(240, 166, 64, 0); }
+}
+
+.chat-room #chat .room-plan-panel {
+  position: absolute;
+  top: 34px;
+  left: 0;
+  width: min(86vw, 340px);
+  max-height: 62vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 14px 16px 12px;
+  border: 1px solid rgba(240, 166, 64, 0.3);
+  border-radius: 20px;
+  border-top-left-radius: 8px;
+  background: linear-gradient(to bottom, rgba(40, 32, 24, 0.82), rgba(18, 16, 14, 0.86));
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(240, 166, 64, 0.12);
+  color: #fff;
+  font-size: 14px;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.97);
+  transform-origin: top left;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  pointer-events: none;
+}
+
+.chat-room #chat .room-plan.open .room-plan-panel {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.chat-room #chat .room-plan-title {
+  margin: 0 0 8px;
+  color: #ffd9a8;
+  font: 400 12px/1.2 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+}
+
+.chat-room #chat .room-plan-panel div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.chat-room #chat .room-plan-panel span {
+  color: rgba(255, 255, 255, 0.55);
+  flex: none;
+}
+
+.chat-room #chat .room-plan-panel strong {
+  font-weight: 500;
+  text-align: right;
+}
+
+.chat-room #chat .room-plan-note {
+  margin: 8px 0 0;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* A fact on its way up into the plan tab. */
+.plan-spark {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  padding: 4px 9px;
+  border: 1px solid rgba(240, 166, 64, 0.45);
+  border-radius: 10px;
+  background: rgba(240, 166, 64, 0.18);
+  color: #ffd9a8;
+  font: 400 11px/1.2 "Space Mono", ui-monospace, monospace;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 0 14px rgba(240, 166, 64, 0.4);
+}
+
+/* The calendar as the room's big card: it scrolls inside itself, so it keeps normal touch. */
+.chat-room #chat .log > .calendly {
+  max-width: none;
+  overflow: hidden;
+  border: 1px solid rgba(240, 166, 64, 0.3);
+  border-radius: 20px;
+  background: rgba(16, 17, 22, 0.94);
+  touch-action: auto;
+  animation: none;
+}
+
+/* --- Under the chat (ideas.js): the room's dark stage, two cards fixed in the middle, the other
+   points drifting as glass pills. Replaces the pamphlet page (?pamphlet brings it back). */
+#ideas {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  touch-action: none;
+  color: #fff;
+  font: 400 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 42%, rgba(240, 166, 64, 0.07), transparent 70%),
+    radial-gradient(ellipse 120% 80% at 50% 0%, #1b1c20, #0b0b0d 75%);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s 0.55s;
+}
+
+#ideas.open {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s;
+}
+
+.ideas-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.ideas-back {
+  position: absolute;
+  top: calc(19px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.7);
+  font: 400 11px/1 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.ideas-back::before {
+  content: "\2191  ";
+}
+
+/* The two that stay put: calm, centered, a little smaller than a headline. */
+.ideas-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(74vw, 300px);
+  transform: translate(-50%, -54%);
+  transition: opacity 0.35s ease, filter 0.35s ease;
+}
+
+.idea-fixed {
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  background: linear-gradient(to bottom, rgba(170, 182, 200, 0.12), rgba(130, 145, 165, 0.07));
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.idea-fixed.price {
+  border-color: rgba(240, 166, 64, 0.3);
+  background: linear-gradient(to bottom, rgba(240, 166, 64, 0.14), rgba(240, 140, 50, 0.07));
+}
+
+.idea-kicker {
+  margin: 0 0 8px;
+  color: #ffd9a8;
+  font: 400 11px/1 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.06em;
+}
+
+.idea-fixed.steps ol {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.idea-fixed.steps li + li {
+  margin-top: 4px;
+}
+
+.idea-fixed.steps b {
+  color: #fff;
+  font-weight: 600;
+}
+
+.price-line {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.price-line span {
+  color: rgba(255, 255, 255, 0.45);
+  font-weight: 500;
+}
+
+.price-small {
+  margin: 6px 0 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12.5px;
+}
+
+.price-small sup,
+.ideas-sources sup {
+  color: #ffd9a8;
+}
+
+/* The drifting points: glass pills, placed by ideas.js with transforms. */
+.ideas-field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.idea {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 10px 15px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  background: rgba(150, 165, 185, 0.13);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  touch-action: none;
+  pointer-events: auto;
+  cursor: grab;
+  transition: opacity 0.3s ease;
+  will-change: transform;
+}
+
+.idea.amber {
+  border-color: rgba(240, 166, 64, 0.38);
+  background: rgba(240, 166, 64, 0.16);
+  color: #ffd9a8;
+  font-weight: 600;
+}
+
+.idea.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Reading one: it opens big in the middle and the rest dim back. */
+#ideas.reading .ideas-center,
+#ideas.reading .idea {
+  opacity: 0.25;
+  filter: blur(2px);
+}
+
+.idea-open {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  width: min(80vw, 330px);
+  box-sizing: border-box;
+  padding: 20px 20px 16px;
+  border: 1px solid rgba(240, 166, 64, 0.35);
+  border-radius: 24px;
+  background: linear-gradient(to bottom, rgba(44, 36, 28, 0.9), rgba(20, 18, 16, 0.92));
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 34px rgba(240, 166, 64, 0.15);
+  transform: translate(-50%, -50%) scale(0.85);
+  opacity: 0;
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  touch-action: none;
+  cursor: grab;
+}
+
+.idea-open.shown {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.idea-open-title {
+  margin: 0 0 8px;
+  color: #ffd9a8;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.idea-open-detail {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.idea-open-hint {
+  margin: 14px 0 0;
+  color: rgba(255, 255, 255, 0.35);
+  font: 400 11px/1 "Space Mono", ui-monospace, monospace;
+}
+
+/* A quiet line at the bottom: talk to Jack, call or text, the corner page, and sources. */
+.ideas-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 0 16px;
+  font: 400 11.5px/1.3 "Space Mono", ui-monospace, monospace;
+}
+
+.ideas-foot button,
+.ideas-foot a,
+.ideas-foot summary {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.6);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ideas-foot button {
+  color: #ffd9a8;
+}
+
+.ideas-sources {
+  width: 100%;
+  text-align: center;
+}
+
+.ideas-sources p {
+  margin: 6px auto 0;
+  max-width: 340px;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 10.5px;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .idea {
+    transition: none;
+  }
+}
+
+/* Reading one: its own pill stays hidden, and the old corner pill has no place down here. */
+#ideas .idea.gone {
+  opacity: 0;
+  filter: none;
+}
+
+.below-ideas #talk {
+  display: none;
+}
+
+.idea-open-detail sup {
+  color: #ffd9a8;
+}

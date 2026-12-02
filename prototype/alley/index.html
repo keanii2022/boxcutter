@@ -60,6 +60,7 @@
     Talk to Jack
   </button>
 
+  <div id="thought" aria-hidden="true"><i></i><i></i><i></i></div>
   <section id="chat" role="dialog" aria-modal="true" aria-labelledby="chat-title" hidden>
     <header class="chat-head">
       <svg class="avatar" viewBox="0 0 40 40" aria-hidden="true">
@@ -75,10 +76,11 @@
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       </button>
     </header>
+    <p class="room-status" aria-hidden="true"><i></i><span class="idle">jack's on the clock</span><span class="busy">jack's thinking it over</span></p>
     <div class="log" aria-live="polite"></div>
     <div class="quick" hidden></div>
     <form class="reply" hidden autocomplete="on">
-      <input name="answer" maxlength="120" enterkeyhint="send" aria-label="Your answer">
+      <input name="answer" maxlength="120" enterkeyhint="send" aria-label="Your answer" autocomplete="off">
       <input name="contact" maxlength="80" enterkeyhint="send" aria-label="Email or phone" autocomplete="email" hidden>
       <button type="submit" aria-label="Send">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -116,6 +118,51 @@
   <circle cx="17.6" cy="7.8" r=".85" fill="#fbf8f2"/><circle cx="17.85" cy="7.95" r=".38" fill="#2b2925"/>
   <path d="M20.2 10.2 q.5 .3 .9 0" stroke="#8a7a6c" stroke-width=".4" fill="none" stroke-linecap="round"/>
 </symbol></defs></svg>
+  <!-- Under the chat: the few things worth knowing, floating like the chat's cards. Two stay put in
+       the middle (how it works, what it costs); the rest drift and bounce. Tap one to open it, fling
+       it away when you're done. ideas.js runs the floating. -->
+  <section id="ideas" aria-labelledby="ideas-title">
+    <button type="button" class="ideas-back" data-back>back to Jack</button>
+    <h2 id="ideas-title" class="ideas-hidden">What to know about Jack</h2>
+    <div class="ideas-center">
+      <article class="idea-fixed steps">
+        <p class="idea-kicker">how it works</p>
+        <ol>
+          <li><b>Talk to us.</b> Tell us what eats your day.</li>
+          <li><b>We build Jack around you.</b> Your hours, your services, your voice.</li>
+          <li><b>He runs. You stay in charge.</b> Switch him off anytime.</li>
+        </ol>
+      </article>
+      <article class="idea-fixed price">
+        <p class="idea-kicker">what it costs</p>
+        <p class="price-line">$300 a month. <span>Not $2,000.</span></p>
+        <p class="price-small">A part-time front desk runs $1,900–2,300 a month<sup>2</sup>. One-time setup from $2,500.</p>
+      </article>
+    </div>
+    <div class="ideas-field" aria-label="Tap one to read more">
+      <button type="button" class="idea" data-detail="Missed calls get picked up day and night. He gets the details and books the job.">Every call, even at 9pm</button>
+      <button type="button" class="idea" data-detail="Appointments booked and reminders sent. He chases the no-shows, so nobody plays phone tag.">Booked and reminded</button>
+      <button type="button" class="idea" data-detail="Open quotes and leads get followed up, so work doesn't go quiet on you.">Nothing slips</button>
+      <button type="button" class="idea" data-detail="Invoices, proposals and intake forms, put together from what your customers tell him.">Paperwork, handled</button>
+      <button type="button" class="idea amber" data-detail="Only 1 in 7 callers leave a voicemail. The rest just hang up. Jack picks up." data-source="1">1 in 7</button>
+      <button type="button" class="idea" data-detail="He doesn't replace your people. He frees them up for the work only they can do.">Frees your people up</button>
+    </div>
+    <div class="idea-open" aria-live="polite" hidden>
+      <p class="idea-open-title"></p>
+      <p class="idea-open-detail"></p>
+      <p class="idea-open-hint">fling it away when you're done</p>
+    </div>
+    <footer class="ideas-foot">
+      <button type="button" data-back>Talk to Jack</button>
+      <a href="tel:+15109137049">Call or text (510) 913-7049</a>
+      <a href="corner.html">Website or something custom &rarr;</a>
+      <details class="ideas-sources">
+        <summary>sources</summary>
+        <p><sup>1</sup> Quo, its own phone data on 18M+ missed calls, Jul–Sep 2026. Vendor data (Quo sells phone software).</p>
+        <p><sup>2</sup> SF minimum wage ($19.61/hr, sf.gov) for 20 hours a week, plus payroll taxes and benefits if offered (U.S. Bureau of Labor Statistics, 2026).</p>
+      </details>
+    </footer>
+  </section>
   <section id="point" aria-labelledby="point-title">
     <header class="sheet-top">
       <button type="button" class="back" data-back>Back to Jack</button>

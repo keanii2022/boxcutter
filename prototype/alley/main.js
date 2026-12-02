@@ -9,6 +9,7 @@ import { createSound } from './sound.js';
 import { createTaskPops } from './pops.js';
 import { createJack, jackStudioFragment } from './jack.js';
 import { createChat } from './chat.js';
+import { createIdeas } from './ideas.js';
 
 const CAMERA_FOV = 38;
 const CAMERA_HEIGHT = 1.0;
@@ -86,6 +87,10 @@ const fixedRaymarchDpr = Number(params.get('dpr')) || 0;
 const startWithJack = params.has('jack');
 // The box is cut apart and its pieces form Jack; ?melt brings back the old melt into a puddle.
 const SHATTER = !params.has('melt');
+// The chat keeps Jack in the scene, lifted into the top half, with the conversation floating
+// under him; ?sheet brings back the meet card and the dark chat sheet over everything.
+const CHAT_ROOM = !params.has('sheet');
+if (CHAT_ROOM) document.body.classList.add('chat-room');
 // Play page: ?box keeps the landing box on screen and ignores the scroll down to Jack.
 const boxOnly = params.has('box') && !startWithJack;
 
@@ -166,8 +171,13 @@ jack.setCamera(camera);
 // Jack draws over the composite with the same camera, so he stands on the void's floor.
 const jackScene = new THREE.Scene();
 jackScene.environment = jack.environment;
-const jackKey = new THREE.DirectionalLight(0xfff0de, 0.6);
-jackScene.add(jackKey, jackKey.target, jack.root, jack.pool);
+const JACK_KEY = { color: new THREE.Color(0xfff0de), intensity: 0.6, roomColor: new THREE.Color(0xffd29a), roomIntensity: 0.95 };
+const jackKey = new THREE.DirectionalLight(JACK_KEY.color, JACK_KEY.intensity);
+// The room's cool rim from behind him; always in the scene (dark until the room opens) so turning it
+// up doesn't recompile his materials.
+const JACK_RIM_INTENSITY = 3;
+const jackRim = new THREE.DirectionalLight(0xb4c8ff, 0);
+jackScene.add(jackKey, jackKey.target, jackRim, jackRim.target, jack.root, jack.pool);
 
 // --- Goo: raymarched SDF into a low-res target.
 const gooTarget = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
@@ -288,6 +298,7 @@ overlayScene.add(flecks);
 
 // --- Layout.
 const anchor = new THREE.Vector3();
+const backdropGlowHome = new THREE.Vector2(0.5, 0.6);
 const HOME_CAMERA = new THREE.Vector3(0, CAMERA_HEIGHT, 0);
 let homeFov = CAMERA_FOV;
 const scratch = new THREE.Vector3();
@@ -306,7 +317,7 @@ function sizeGooTarget() {
 
 // Everything the raymarch and flecks derive from the camera; the dive moves it every frame.
 function syncCamera() {
-  halfFovTan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  halfFovTan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.zoom;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   goo.uInvViewProj.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
@@ -329,6 +340,9 @@ function layout() {
   homeFov = camera.aspect > 0.75 ? CAMERA_FOV * 0.8 : CAMERA_FOV;
   camera.fov = homeFov;
   camera.position.copy(HOME_CAMERA);
+  // The chat's lift is put back on the next frame; the layout is measured without it.
+  camera.clearViewOffset();
+  camera.zoom = 1;
   syncCamera();
 
   scratch.set(0, 1 - 2 * BOX_SCREEN_Y_FROM_TOP, 0.5).unproject(camera).sub(camera.position).normalize();
@@ -341,7 +355,8 @@ function layout() {
   composite.uFloorY.value = anchor.y - boxSize * FLOOR_DROP;
   openingLift = (camera.aspect < 0.75 ? OPENING_DROP : 0) * 2 * BOX_DISTANCE * halfFovTan;
   scratch.copy(anchor).project(camera);
-  composite.uGlowCenter.value.set(scratch.x * 0.5 + 0.5, scratch.y * 0.5 + 0.5 + 0.05);
+  backdropGlowHome.set(scratch.x * 0.5 + 0.5, scratch.y * 0.5 + 0.5 + 0.05);
+  composite.uGlowCenter.value.copy(backdropGlowHome);
 
   composite.uResolution.value.copy(canvasSize);
   sizeGooTarget();
@@ -666,6 +681,8 @@ const GESTURE_DRAG = 2;
 const GESTURE_WRAP = 3;
 const GESTURE_PINCH = 4;
 const GESTURE_OFF_BOX = 5;
+// A finger on Jack in the chat room: dragging stretches him instead of moving the page.
+const GESTURE_JACK = 6;
 const makeTouch = () => ({ id: -1, x: 0, y: 0, startX: 0, startY: 0, startTime: 0, lastStamp: 0, speed: 0, vx: 0, vy: 0 });
 const touches = [makeTouch(), makeTouch()];
 const pointer = { gesture: GESTURE_NONE, present: false, snapped: false, pinchStartDistance: 1, pinchStartAngle: 0, squirted: false, boxWidthPx: 170 };
@@ -743,10 +760,13 @@ function pinchAngle() {
 
 // Two fingers: pinch in squeezes (all the way squirts a task out), spread stretches, turn twists.
 const SQUEEZE_MAX = 0.62;
-const SPREAD_MAX = 1.6;
+// Spreading counts each pixel of opening this many times, so a short thumb-and-finger spread
+// still pulls it out long; it also reaches further than it used to before it snaps.
+const SPREAD_GAIN = 1.5;
+const SPREAD_MAX = 2;
 const SQUIRT_AT = 0.58;
 // Spread this far and it snaps back like taffy breaking, with a task.
-const SPREAD_SNAP_AT = 1.55;
+const SPREAD_SNAP_AT = 1.95;
 const PINCH_TWIST_PER_RADIAN = 1.3;
 const PINCH_TWIST_MAX = 1.3;
 let pinchTwist = 0;
@@ -859,7 +879,15 @@ canvas.addEventListener('pointerdown', (event) => {
   startGesture();
   // Only touches on the box count toward its mood; a tap beside it used to make it flinch.
   if (!boxTouchable() || !hitTestBox()) {
-    pointer.gesture = GESTURE_OFF_BOX;
+    const jackPoint = roomChatOpen && jackAlive ? grabPointOnJack(event.clientX, event.clientY) : null;
+    pointer.gesture = jackPoint ? GESTURE_JACK : GESTURE_OFF_BOX;
+    if (jackPoint) {
+      jack.grab(jackPoint);
+      pointer.jackModelPerPx = JACK_TOP_MODEL / Math.max(1, roomFeet.y - roomHead.y);
+      pointer.jackDownAt = now;
+      pointer.purring = false;
+      pointer.jackPulling = false;
+    }
     return;
   }
   noteTouch(now);
@@ -876,7 +904,8 @@ canvas.addEventListener('pointerdown', (event) => {
 
 canvas.addEventListener('pointermove', (event) => {
   flushHaptic();
-  if (jackAlive && (event.pointerType === 'mouse' || event.buttons)) {
+  // Purring he keeps his head still, eyes half shut; following the stroking finger jerked it around.
+  if (jackAlive && !pointer.purring && (event.pointerType === 'mouse' || event.buttons)) {
     setPointerNdc(event.clientX, event.clientY);
     jack.lookAtScreen(pointerNdc.x, pointerNdc.y);
   }
@@ -887,6 +916,22 @@ canvas.addEventListener('pointermove', (event) => {
   }
   const now = goo.uTime.value;
   const touch = touches[slot];
+  if (slot === 0 && pointer.gesture === GESTURE_JACK) {
+    // Petting: once he's purring the finger strokes him wherever it slides and never pulls, and the
+    // purr holds until the finger lifts (switching it at his edges made his eyes flicker).
+    if (pointer.purring) {
+      touch.x = event.clientX;
+      touch.y = event.clientY;
+      return;
+    }
+    if (Math.hypot(event.clientX - touch.startX, event.clientY - touch.startY) > JACK_STILL_PX) pointer.jackPulling = true;
+    jack.pullTo((event.clientX - touch.startX) * pointer.jackModelPerPx, (touch.startY - event.clientY) * pointer.jackModelPerPx);
+    setPointerNdc(event.clientX, event.clientY);
+    jack.lookAtScreen(pointerNdc.x, pointerNdc.y);
+    touch.x = event.clientX;
+    touch.y = event.clientY;
+    return;
+  }
   if (slot === 0 && pointer.gesture === GESTURE_OFF_BOX) {
     if (event.pointerType !== 'mouse') dragScroll(event.clientY - touch.y, event.timeStamp / 1000 - touch.lastStamp);
     touch.x = event.clientX;
@@ -912,7 +957,7 @@ canvas.addEventListener('pointermove', (event) => {
     const distance = pinchDistance();
     const pinched = distance < pointer.pinchStartDistance
       ? 1 - distance / pointer.pinchStartDistance
-      : -(distance - pointer.pinchStartDistance) / pointer.boxWidthPx;
+      : -(distance - pointer.pinchStartDistance) * SPREAD_GAIN / pointer.boxWidthPx;
     squeeze.target = THREE.MathUtils.clamp(pinched, -SPREAD_MAX, SQUEEZE_MAX);
     if (squeeze.target >= SQUIRT_AT && !pointer.squirted) squirtTask(now);
     else if (squeeze.target <= -SPREAD_SNAP_AT && !pointer.squirted) spreadSnap(now);
@@ -962,6 +1007,15 @@ function releasePointer(event) {
     ripple(touchPoint, 0.024 * strength, now);
     sound.bloom(strength);
     haptic(8);
+    pointer.gesture = GESTURE_NONE;
+  } else if (slot === 0 && pointer.gesture === GESTURE_JACK) {
+    const strain = jack.pullStrain;
+    jack.letGo(now);
+    const pulled = Math.hypot(touch.x - touch.startX, touch.y - touch.startY);
+    if (pointer.purring) stopPurr();
+    else if (pulled < JACK_STILL_PX) tapJack(event.clientX, event.clientY, now);
+    else if (strain > JACK_PLUCK_AT && pulled > JACK_PLUCK_MIN_PX) pluckJack(event.clientX, event.clientY, now);
+    else sound.squish(0.4 + Math.min(0.5, pulled / window.innerHeight));
     pointer.gesture = GESTURE_NONE;
   } else if (slot === 0 && pointer.gesture === GESTURE_OFF_BOX) {
     const isTap = Math.hypot(touch.x - touch.startX, touch.y - touch.startY) < 8;
@@ -1212,7 +1266,7 @@ function writeUniforms(t) {
   goo.uTight.value = THREE.MathUtils.clamp(tight.x, 0, 1);
   goo.uPull.value.set(pull.center.x, pull.center.y, pull.center.z, softLimit(pull.spring.x, -0.12, 0.12));
   goo.uPullRadius.value = pull.radius;
-  goo.uSqueeze.value.set(squeeze.axis.x, squeeze.axis.y, squeeze.axis.z, softLimit(squeeze.spring.x, -1.65, 0.66));
+  goo.uSqueeze.value.set(squeeze.axis.x, squeeze.axis.y, squeeze.axis.z, softLimit(squeeze.spring.x, -2.05, 0.66));
   fleckUniforms.uGather.value.w = THREE.MathUtils.clamp(gather.spring.x, 0, 1);
 
   if (grab.mode === GRAB_RELEASE && grab.offset.length() < 0.004 && grab.velocity.length() < 0.05) {
@@ -1510,7 +1564,8 @@ function flingScroll() {
 }
 
 window.addEventListener('wheel', (event) => {
-  if (pausedBy.size > 0) return;
+  // Over the room's conversation the wheel scrolls the messages, not the page.
+  if (pausedBy.size > 0 || event.target.closest?.('#chat .log')) return;
   const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1);
   const at = performance.now();
   if (at - wheelBurst.lastAt > WHEEL_BURST_GAP_MS) startGesture();
@@ -1529,8 +1584,16 @@ window.addEventListener('keydown', (event) => {
 });
 
 // Jack stands on the floor where the box was, sized off the box so he reads at the same scale.
+// Where he stands across the screen in the chat room (0.5 is the middle, under where the box was).
+const JACK_ROOM_SCREEN_X = 0.5;
 function placeJack() {
   jackSpot.set(anchor.x, composite.uFloorY.value, anchor.z);
+  if (CHAT_ROOM && SHATTER) {
+    const depth = HOME_CAMERA.distanceTo(anchor);
+    // The un-zoomed field of view: the keyboard's zoom shouldn't move where he stands.
+    const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    jackSpot.addScaledVector(cameraRight, (JACK_ROOM_SCREEN_X * 2 - 1) * depth * tanHalfFov * camera.aspect);
+  }
   const yaw = Math.atan2(camera.position.x - jackSpot.x, camera.position.z - jackSpot.z);
   jack.placeAt(jackSpot, yaw);
   // His studio is authored facing the viewer, so it turns with him.
@@ -1542,6 +1605,8 @@ function placeJack() {
   // Key light up and to the right of the camera, so the amber eyes and the gloss always read.
   jackKey.position.copy(HOME_CAMERA).addScaledVector(cameraRight, 1.2).addScaledVector(cameraUp, 1.4);
   jackKey.target.position.copy(jackSpot);
+  jackRim.position.copy(jackSpot).sub(HOME_CAMERA).normalize().add(jackSpot).addScaledVector(cameraUp, 0.8).addScaledVector(cameraRight, -0.9);
+  jackRim.target.position.copy(jackSpot);
   placeMeetCard(scale);
 }
 
@@ -1600,6 +1665,15 @@ function updatePour(now, dt) {
   if (introShown !== '0.000') placeYoursLine();
   document.body.classList.toggle('poured', pourP > 0.02);
   document.body.classList.toggle('meet', pourP >= POUR.card);
+  if (CHAT_ROOM) chatLift.target = pourP >= (SHATTER ? POUR.fall[0] : POUR.card) ? 1 : 0;
+  // In the room there's no card: once he's out you're already talking to him.
+  if (CHAT_ROOM && roomChatOpen !== pourP >= POUR.card) {
+    roomChatOpen = pourP >= POUR.card;
+    if (roomChatOpen) chat.open();
+    else chat.close();
+    jack.setPresent(roomChatOpen);
+    if (!roomChatOpen) jack.setThinking(false);
+  }
   meet.inert = pourP < POUR.card;
   const cueReady = interacted || now > CUE_AFTER_SECONDS;
   if (cueReady) hint.classList.add('gone');
@@ -1737,7 +1811,8 @@ function applyShatter(t) {
   shatterFrame.rotation.makeRotationFromEuler(SHATTER_REST_EULER);
   shatterFrame.scale = boxSize;
   shatterFrame.floorY = composite.uFloorY.value;
-  shatterFrame.spot.set(anchor.x, composite.uFloorY.value, anchor.z);
+  if (jackLoaded) shatterFrame.spot.copy(jackSpot);
+  else shatterFrame.spot.set(anchor.x, composite.uFloorY.value, anchor.z);
   const { landings, takeoffs, reach, merge, ember } = shatter.update(pourP, shatterFrame);
   shatter.pieces.forEach((piece, i) => {
     goo.uPiece.value[i].set(piece.local.x, piece.local.y, piece.local.z, piece.half);
@@ -1786,6 +1861,63 @@ function applyPourToBox() {
 }
 
 const tapCenter = new THREE.Vector3();
+// Where a finger grabs him: on his body, or anywhere in a generous box around him (a near miss on
+// an ear used to scroll the page instead), taken on a plane through him facing the camera.
+const JACK_GRAB_MARGIN = 0.22;
+const jackGrabPlane = new THREE.Plane();
+const jackGrabPoint = new THREE.Vector3();
+function grabPointOnJack(x, y) {
+  raycaster.setFromCamera(pointerNdc, camera);
+  const hit = raycaster.intersectObjects(jack.meshes, false)[0];
+  if (hit) return jackGrabPoint.copy(hit.point);
+  jackOnScreen(roomFeet, roomHead);
+  const tall = roomFeet.y - roomHead.y;
+  const margin = tall * JACK_GRAB_MARGIN;
+  const nearX = Math.abs(x - roomFeet.x) < tall * 0.42 + margin;
+  const nearY = y > roomHead.y - margin && y < roomFeet.y + margin * 0.3;
+  if (!nearX || !nearY) return null;
+  camera.getWorldDirection(scratch);
+  jackGrabPlane.setFromNormalAndCoplanarPoint(scratch, jackSpot);
+  return raycaster.ray.intersectPlane(jackGrabPlane, jackGrabPoint);
+}
+
+// Playing with Jack, like the box. The first moment of a touch decides: drag straight away and it's
+// a pull (to his limit and let go, it plucks out a task); hold still first and it's petting, which
+// purrs and never pulls, so the two can't get mixed up.
+const JACK_STILL_PX = 8;
+const JACK_PURR_AFTER_SECONDS = 0.4;
+// A pluck needs a deliberate pull: right at his limit and a good long drag, so a casual tug doesn't fire it.
+const JACK_PLUCK_AT = 0.94;
+const JACK_PLUCK_MIN_PX = 130;
+
+function updateJackHold(now) {
+  if (pointer.gesture !== GESTURE_JACK || pointer.purring || pointer.jackPulling) return;
+  if (now - pointer.jackDownAt < JACK_PURR_AFTER_SECONDS) return;
+  pointer.purring = true;
+  jack.letGo(now);
+  jack.setPurr(true);
+  sound.purr(true);
+  // Android can buzz along with the purr; iPhones only allow a single tap of haptic, from a touch.
+  if (canVibrate) navigator.vibrate(Array.from({ length: 60 }, (_, i) => (i % 2 ? 30 : 9)));
+  else queueHaptic();
+}
+
+function stopPurr() {
+  pointer.purring = false;
+  jack.setPurr(false);
+  sound.purr(false);
+  if (canVibrate) navigator.vibrate(0);
+}
+
+function pluckJack(x, y, now) {
+  jack.pluck(now);
+  sound.snap(1);
+  sound.done();
+  snapFlash(x, y);
+  popTask(x, y);
+  haptic(25);
+}
+
 function tapJack(x, y, now) {
   if (!jackAlive) return;
   setPointerNdc(x, y);
@@ -1795,8 +1927,9 @@ function tapJack(x, y, now) {
   if (!hit) return;
   // Tipped away from the finger, in his own space so it holds whichever way he faces.
   const local = hit.object.worldToLocal(tapCenter.copy(hit.point));
-  jack.shake(now, THREE.MathUtils.clamp(local.x / 0.06, -1, 1));
+  jack.poke(now, hit.point, THREE.MathUtils.clamp(local.x / 0.06, -1, 1));
   jack.blink(now, 0.2);
+
   sound.squish(0.7);
   haptic(8);
 }
@@ -1811,6 +1944,109 @@ let frameHandle = 0;
 let lastTime = 0;
 let elapsed = 0;
 
+// The chat lifts Jack by sliding the camera's view window down (setViewOffset), so the floor
+// under him is real scene rather than a gap. CHAT_LIFT is a share of the screen height (negative
+// lowers him). It eases in while the pieces fall, so the camera follows them down rather than
+// sliding once he's out.
+const CHAT_LIFT = -0.06;
+// With the keyboard up he moves into the top of what's still visible, and shrinks (camera zoom)
+// to fit: feet this far down the visible height, at most this share of it tall.
+const KEYBOARD_FEET_AT = 0.62;
+const KEYBOARD_JACK_HEIGHT = 0.28;
+// Less than this is browser chrome (iOS's collapsing URL bar), not a keyboard.
+const KEYBOARD_MIN_PIXELS = 120;
+const ROOM_FADE_SECONDS = 1.2;
+const chatLift = { target: 0, value: 0 };
+const keyboard = { value: 0, fullHeight: 0, width: 0 };
+const room = { value: 0 };
+const roomFeet = new THREE.Vector2();
+const roomHead = new THREE.Vector2();
+
+// iOS keeps innerHeight when the keyboard opens and only shrinks the visual viewport; Android
+// shrinks both. The tallest innerHeight seen at this width covers both.
+function keyboardHeight() {
+  if (keyboard.width !== window.innerWidth) {
+    keyboard.width = window.innerWidth;
+    keyboard.fullHeight = 0;
+  }
+  keyboard.fullHeight = Math.max(keyboard.fullHeight, window.innerHeight);
+  const viewport = window.visualViewport;
+  return keyboard.fullHeight - (viewport ? viewport.height * viewport.scale : window.innerHeight);
+}
+
+function jackOnScreen(feet, head) {
+  const toScreen = (point, out) => {
+    scratch.copy(point).project(camera);
+    return out.set((scratch.x * 0.5 + 0.5) * window.innerWidth, (0.5 - scratch.y * 0.5) * window.innerHeight);
+  };
+  toScreen(jackSpot, feet);
+  toScreen(scratch.copy(jackSpot).setY(jackSpot.y + JACK_TOP_MODEL * jack.root.scale.y), head);
+}
+
+function updateChatLift(dt) {
+  const keyboardOpen = chatLift.target > 0 && keyboardHeight() > KEYBOARD_MIN_PIXELS ? 1 : 0;
+  if (chatLift.value === 0 && chatLift.target === 0 && keyboard.value === 0) return;
+  const step = Math.min(1, dt * 4);
+  chatLift.value += (chatLift.target - chatLift.value) * step;
+  if (Math.abs(chatLift.target - chatLift.value) < 0.001) chatLift.value = chatLift.target;
+  keyboard.value += (keyboardOpen - keyboard.value) * step;
+  if (Math.abs(keyboardOpen - keyboard.value) < 0.001) keyboard.value = keyboardOpen;
+
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  camera.clearViewOffset();
+  camera.zoom = 1;
+  camera.updateProjectionMatrix();
+  jackOnScreen(roomFeet, roomHead);
+  // Zoom scales the picture about the screen's center, then the view offset slides it up.
+  const viewport = window.visualViewport;
+  const visibleTop = viewport ? viewport.offsetTop : 0;
+  const visibleHeight = viewport ? viewport.height : height;
+  const keyboardZoom = Math.min(1, (KEYBOARD_JACK_HEIGHT * visibleHeight) / Math.max(1, roomFeet.y - roomHead.y));
+  const keyboardShift = height / 2 + (roomFeet.y - height / 2) * keyboardZoom - (visibleTop + KEYBOARD_FEET_AT * visibleHeight);
+  const typing = ease(keyboard.value);
+  const lifted = ease(chatLift.value);
+  const shift = lifted * THREE.MathUtils.lerp(CHAT_LIFT * height, keyboardShift, typing);
+  camera.zoom = THREE.MathUtils.lerp(1, keyboardZoom, typing * lifted);
+  if (shift !== 0) camera.setViewOffset(width, height, 0, shift, width, height);
+  syncCamera();
+  document.documentElement.style.setProperty('--chat-lift', `${shift}px`);
+}
+
+// While the room chat is open the chat layout follows Jack: head and feet in visual-viewport px.
+// --jack-head stays in page px plus the lift, which is what #thought subtracts back off.
+function publishRoomJack() {
+  jackOnScreen(roomFeet, roomHead);
+  const viewport = window.visualViewport;
+  const style = document.documentElement.style;
+  style.setProperty('--jack-x', `${roomFeet.x - (viewport ? viewport.offsetLeft : 0)}px`);
+  style.setProperty('--room-jack-feet', `${roomFeet.y - (viewport ? viewport.offsetTop : 0)}px`);
+  style.setProperty('--room-jack-head', `${roomHead.y - (viewport ? viewport.offsetTop : 0)}px`);
+  const shift = camera.view && camera.view.enabled ? camera.view.offsetY : 0;
+  style.setProperty('--jack-head', `${roomHead.y + shift}px`);
+}
+
+// The room as a stage: a warmer key and a cool rim on Jack, and the backdrop's soft light pool
+// moved in behind him so the rest of the void falls away.
+function updateRoomAtmosphere(dt) {
+  const goal = roomChatOpen ? 1 : 0;
+  if (room.value === goal && goal === 0) return;
+  room.value = clamp01(room.value + (goal ? dt : -dt) / ROOM_FADE_SECONDS);
+  const amount = ease(room.value);
+  jackKey.intensity = THREE.MathUtils.lerp(JACK_KEY.intensity, JACK_KEY.roomIntensity, amount);
+  jackKey.color.lerpColors(JACK_KEY.color, JACK_KEY.roomColor, amount);
+  jackRim.intensity = JACK_RIM_INTENSITY * amount;
+  jackOnScreen(roomFeet, roomHead);
+  // Centred just above his head, not on his chest: pulled down to the floor line, the bright pool
+  // met the darker floor in a hard horizontal seam.
+  const glowX = roomHead.x / window.innerWidth;
+  const glowY = 1 - (roomHead.y - 0.04 * window.innerHeight) / window.innerHeight;
+  composite.uGlowCenter.value.set(
+    THREE.MathUtils.lerp(backdropGlowHome.x, glowX, amount),
+    THREE.MathUtils.lerp(backdropGlowHome.y, Math.max(backdropGlowHome.y, glowY), amount),
+  );
+}
+
 function frame(now) {
   frameHandle = requestAnimationFrame(frame);
   const realDt = lastTime ? (now - lastTime) / 1000 : 1 / 60;
@@ -1821,6 +2057,12 @@ function frame(now) {
 
   updatePour(t, dt);
   applyOpeningLift();
+  updateJackHold(t);
+  if (CHAT_ROOM) {
+    updateChatLift(dt);
+    updateRoomAtmosphere(dt);
+    if (roomChatOpen) publishRoomJack();
+  }
   updateIdleLife(t, dt);
   updateTouchLife(t);
   updateFingerResponse(t);
@@ -1852,7 +2094,7 @@ function frame(now) {
   if (!boxShown()) {
     composite.uShadowCenter.value.copy(jackSpot);
     composite.uShadowRadius.value = boxSize * 0.55;
-    composite.uShadowStrength.value = 0.55;
+    composite.uShadowStrength.value = 0.55 + 0.15 * ease(room.value);
   }
 
   renderer.setRenderTarget(gooTarget);
@@ -1923,7 +2165,10 @@ const IDLE_AXIS_DRIFT = 0.5;
 const idleTurn = { speed: 0, axis: new THREE.Vector3(0, 1, 0), goal: new THREE.Vector3(0, 1, 0), nextGoalAt: 0 };
 function updateIdleTurn(dt) {
   const free = !reducedMotion && boxTouchable() && sink <= 0 && pour.value < 0.005 && !fingerOnBox() && tossSpin.lengthSq() === 0;
-  idleTurn.speed += ((free ? IDLE_TURN_SPEED : 0) - idleTurn.speed) * Math.min(1, dt * IDLE_TURN_EASE);
+  // Eases in when left alone, but stops dead under a finger: still coasting, it turned the grabbed
+  // spot away from the finger and the stretch snapped far too early.
+  if (fingerOnBox()) idleTurn.speed = 0;
+  else idleTurn.speed += ((free ? IDLE_TURN_SPEED : 0) - idleTurn.speed) * Math.min(1, dt * IDLE_TURN_EASE);
   if (idleTurn.speed < 1e-4) return;
   const now = goo.uTime.value;
   if (now >= idleTurn.nextGoalAt) {
@@ -1985,6 +2230,12 @@ document.addEventListener('visibilitychange', () => {
 
 // --- The rest of the site, the chat, context loss and booking: the message never depends on WebGL.
 const plain = document.getElementById('point');
+// What's under Jack: the floating points (ideas.js), or the old pamphlet page with ?pamphlet.
+const below = params.has('pamphlet') ? plain : document.getElementById('ideas');
+const ideas = below === plain ? null : createIdeas(below, {
+  onTap: () => sound.squish(0.45),
+  onFling: () => sound.whoosh(0.5),
+});
 // Full-screen HTML on top (the site, the chat) pauses the 3D, which nobody can see then.
 const pausedBy = new Set();
 let contextLost = false;
@@ -2002,29 +2253,37 @@ function resume(reason) {
 }
 
 function openPlain() {
-  if (plain.classList.contains('open')) return;
+  if (below.classList.contains('open')) return;
   window.bcTrack('site_reached');
-  plain.scrollTop = 0;
-  plain.classList.add('open');
+  below.scrollTop = 0;
+  below.classList.add('open');
+  ideas?.start();
+  document.body.classList.toggle('below-ideas', Boolean(ideas));
   document.body.classList.add('plain');
+  // The room's cards would otherwise float over the site; they come back with Jack when it closes.
+  if (CHAT_ROOM && roomChatOpen) {
+    chat.close();
+    roomChatOpen = false;
+  }
   pause('plain');
 }
 function closePlain() {
   if (contextLost) return;
-  plain.classList.remove('open');
+  below.classList.remove('open');
+  ideas?.stop();
   document.body.classList.remove('plain');
   pour.target = 1;
   pour.value = 1;
   resume('plain');
 }
-plain.querySelector('[data-back]').addEventListener('click', closePlain);
+for (const button of below.querySelectorAll('[data-back]')) button.addEventListener('click', closePlain);
 
 // Pulling down at the top of the site goes back to Jack, like scrolling up past the page's start.
 const PULL_BACK_PIXELS = 90;
 let pullBack = 0;
 let pullStartY = null;
-plain.addEventListener('wheel', (event) => {
-  if (plain.scrollTop > 0 || event.deltaY >= 0) {
+below.addEventListener('wheel', (event) => {
+  if (below.scrollTop > 0 || event.deltaY >= 0) {
     pullBack = 0;
     return;
   }
@@ -2034,10 +2293,10 @@ plain.addEventListener('wheel', (event) => {
     closePlain();
   }
 }, { passive: true });
-plain.addEventListener('touchstart', (event) => {
-  pullStartY = plain.scrollTop <= 0 ? event.touches[0].clientY : null;
+below.addEventListener('touchstart', (event) => {
+  pullStartY = below.scrollTop <= 0 ? event.touches[0].clientY : null;
 }, { passive: true });
-plain.addEventListener('touchmove', (event) => {
+below.addEventListener('touchmove', (event) => {
   if (pullStartY !== null && event.touches[0].clientY - pullStartY > PULL_BACK_PIXELS) {
     pullStartY = null;
     closePlain();
@@ -2045,8 +2304,36 @@ plain.addEventListener('touchmove', (event) => {
 }, { passive: true });
 
 const chat = createChat({
-  onOpen: () => pause('chat'),
-  onClose: () => resume('chat'),
+  onOpen: () => !CHAT_ROOM && pause('chat'),
+  onClose: () => !CHAT_ROOM && resume('chat'),
+  room: CHAT_ROOM,
+  sounds: {
+    messageIn: () => sound.messageIn(),
+    messageOut: () => sound.messageOut(),
+    roomEnter: () => sound.roomEnter(),
+    thinking: (on) => sound.thinking(on),
+  },
+});
+let roomChatOpen = false;
+// Jack follows the conversation: a glance down at what you sent, a thinking pose while he
+// writes back, and his eyes back on you with a nod when his reply lands.
+const GLANCE_AT_BUBBLE_SECONDS = 1.1;
+document.addEventListener('chat:message', (event) => {
+  if (!CHAT_ROOM || !jackAlive) return;
+  const { from, element } = event.detail;
+  if (from === 'jack') {
+    jack.acknowledge(elapsed);
+  } else if (element) {
+    const box = element.getBoundingClientRect();
+    jack.glanceAtScreen(
+      ((box.left + box.width / 2) / window.innerWidth) * 2 - 1,
+      1 - ((box.top + box.height / 2) / window.innerHeight) * 2,
+      GLANCE_AT_BUBBLE_SECONDS,
+    );
+  }
+});
+document.addEventListener('chat:thinking', (event) => {
+  if (CHAT_ROOM) jack.setThinking(jackAlive && Boolean(event.detail.on));
 });
 for (const button of meet.querySelectorAll('[data-answer]')) {
   button.addEventListener('click', () => chat.open(button.dataset.answer || null));

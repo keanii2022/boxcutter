@@ -49,6 +49,26 @@ const BREATH_SECONDS = 3.4;
 const BREATH_SQUASH = 0.018;
 const POKE_SQUASH_KICK = 2.6;
 const POKE_LEAN_KICK = 3.2;
+// A tap: a dent and ripple in the skin plus a fast, many-wobble jiggle of his top over his feet.
+const TAP_RIPPLE = 0.016;
+const TAP_JIGGLE_KICK = 1.1;
+// Pulling him with a finger draws him out like goo: everything near the grabbed spot slides toward
+// the finger, fading with distance, so a long drag pulls him into a strand. Applied in world space to
+// every part (body, eyes, whiskers) so nothing is left behind. Model units (he's ~0.38 tall), easing
+// off toward PULL_MAX so a long drag can't tear him.
+const PULL_MAX = 0.24;
+const PULL_MAX_DOWN = 0.1;
+const PULL_MAX_LEFT = 0.12;
+const PULL_MAX_RIGHT = 0.07;
+const PULL_RADIUS_MIN = 0.075;
+// The falloff has to stay longer than the pull itself, or the stretched skin folds over.
+const PULL_RADIUS_PER_LENGTH = 0.95;
+const PULL_LEAN_SHARE = 0.15;
+// Held still, he purrs: eyes squint shut-ish and his body swells softly with each purr breath. (A
+// real purr's ~25 Hz buzz beats against the screen's 60 fps and reads as jitter, so it's slowed.)
+const PURR_SQUINT = 0.6;
+const PURR_HUM = 0.012;
+const PURR_HZ = 1.7;
 const HEAD_LAG_LEAN = 1.2;
 // Popping up out of the blob: he starts squashed to this share of his height and springs up past
 // full height before settling. The ear twitch and tail flick come once he's up.
@@ -59,6 +79,15 @@ const POP_FOLLOW_UP_SECONDS = 0.55;
 const EYE_GLOW = 0.6;
 const EYE_IGNITE_PEAK = 4;
 const EYE_IGNITE_FADE = 2.2;
+// In conversation: how long he holds your eye before an occasional glance away, the thinking pose
+// (eyes up and aside, head tilted), the glow the eyes breathe up to while he thinks, and the nod.
+const PRESENT_HOLD_SECONDS = [2.5, 6];
+const PRESENT_GLANCE_CHANCE = 0.3;
+const THINK_YAW = 0.22;
+const THINK_PITCH = -0.16;
+const THINK_TILT = 0.12;
+const THINK_GLOW = 0.45;
+const NOD_KICK = 1.4;
 const TAIL_BONES = ['tail_02', 'tail_03', 'tail_04', 'tail_05'];
 const PROP_NAMES = ['hardhat', 'scrubscap', 'headset', 'whiteboard'];
 const HEADSET_SHELL = 0x4a4e57;
@@ -178,18 +207,68 @@ vModelPos = position;`)
       .replace('#include <normal_fragment_maps>', gooLifeNormal);
   };
 
-  const bodyUniforms = { uTime: time, uSurfaceMotion: { value: 0.0025 }, uNormalMotion: { value: 0.03 } };
+  // A poke: the skin dents where the finger landed and a ripple runs out across him (uPoke: model
+  // point + start time), while the top of him wobbles over his feet like jelly (uJiggle, model units).
+  const pullUniforms = { uPullAnchor: { value: new THREE.Vector3() }, uPullVec: { value: new THREE.Vector3() }, uPullRadius: { value: 1 } };
+  // After skinning, in world space, so every part of him (each with its own local space) moves alike.
+  function addPull(mesh) {
+    const material = mesh.material;
+    // Both eyes share one material; hooking it twice would declare everything twice and break it.
+    if (material.userData.pulled) return;
+    material.userData.pulled = true;
+    const previous = material.onBeforeCompile;
+    const previousKey = material.customProgramCacheKey.bind(material);
+    material.onBeforeCompile = (shader, renderer) => {
+      previous.call(material, shader, renderer);
+      Object.assign(shader.uniforms, pullUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+uniform vec3 uPullAnchor;
+uniform vec3 uPullVec;
+uniform float uPullRadius;`)
+        .replace('#include <project_vertex>', `vec4 pullWorld = modelMatrix * vec4(transformed, 1.0);
+vec3 pullFrom = pullWorld.xyz - uPullAnchor;
+pullWorld.xyz += uPullVec * exp(-dot(pullFrom, pullFrom) / (uPullRadius * uPullRadius));
+transformed = (inverse(modelMatrix) * pullWorld).xyz;
+#include <project_vertex>`);
+    };
+    // Each part keeps its own program; without this, materials alike in type could share one.
+    material.customProgramCacheKey = () => `jack-pull-${material.uuid}-${previousKey()}`;
+  }
+
+  const bodyUniforms = {
+    uTime: time, uSurfaceMotion: { value: 0.0025 }, uNormalMotion: { value: 0.03 },
+    uPoke: { value: new THREE.Vector4(0, 0, 0, -100) }, uPokeAmp: { value: 0 }, uJiggle: { value: new THREE.Vector2() },
+  };
   function addBodyLife(material) {
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, bodyUniforms);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\n${gooLifeVertexHead}`)
+        .replace('#include <common>', `#include <common>\n${gooLifeVertexHead}
+uniform vec4 uPoke;
+uniform float uPokeAmp;
+uniform vec2 uJiggle;
+varying vec3 vPokeBend;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
 vModelPos = position;
-transformed += objectNormal * gooRoll(position) * uSurfaceMotion * faceCalm(position);`);
+transformed += objectNormal * gooRoll(position) * uSurfaceMotion * faceCalm(position);
+float pokeAge = max(uTime - uPoke.w, 0.0);
+vec3 pokeOffset = position - uPoke.xyz;
+float pokeDist = length(pokeOffset);
+float pokeFade = uPokeAmp * exp(-pokeAge * 2.6);
+// The ripple front spreads out from the finger; the dent itself springs back faster.
+float pokeFront = smoothstep(0.0, 0.03, pokeAge * 0.55 + 0.02 - pokeDist);
+float pokePhase = pokeDist * 60.0 - pokeAge * 22.0;
+float pokeReach = exp(-pokeDist * 7.0) * pokeFront;
+float pokeDent = exp(-pokeDist * pokeDist / 0.0016) * exp(-pokeAge * 5.0);
+transformed += objectNormal * pokeFade * (0.4 * sin(pokePhase) * pokeReach - pokeDent);
+// Normals bend with the slope so the ripple runs through his reflections, which is what reads on gloss.
+float pokeSlope = pokeFade * (24.0 * cos(pokePhase) * pokeReach + pokeDent * 2.0 * pokeDist / 0.0016);
+vPokeBend = normalMatrix * (pokeOffset / max(pokeDist, 1e-4) * pokeSlope);
+transformed.xz += uJiggle * pow(clamp(position.y / 0.38, 0.0, 1.0), 1.5);`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${gooLifeFragmentHead}`)
-        .replace('#include <normal_fragment_maps>', gooLifeNormal);
+        .replace('#include <common>', `#include <common>\n${gooLifeFragmentHead}\nvarying vec3 vPokeBend;`)
+        .replace('#include <normal_fragment_maps>', `${gooLifeNormal}\nnormal = normalize(normal + vPokeBend);`);
     };
   }
 
@@ -318,6 +397,7 @@ void main() {
         sheath.visible = false;
       }
     });
+    for (const mesh of meshes) addPull(mesh);
     rootRest.copy(bones.root.position);
     mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) {
@@ -373,20 +453,37 @@ void main() {
     yaw: 0, pitch: 0,
     headYaw: 0, headPitch: 0, headChangeAt: -1,
     attentionUntil: -1, nextWanderAt: 0, dartYaw: 0, dartPitch: 0, nextDartAt: 0,
-    pendingNdc: new THREE.Vector2(), pending: false,
+    pendingNdc: new THREE.Vector2(), pending: false, holdSeconds: 0,
   };
   const eyeYawSpring = createSpring(0.12, 1);
   const eyePitchSpring = createSpring(0.12, 1);
   const headYawSpring = createSpring(0.55, 0.85);
   const headPitchSpring = createSpring(0.55, 0.85);
   const lookWeight = createSpring(0.8, 1);
+  const tiltSpring = createSpring(0.9, 0.9);
+  const nodSpring = createSpring(0.5, 0.45);
+  const thinkGlow = createSpring(1.2, 1);
   const turnSpring = createSpring(1.1, 0.9);
   const jellySquash = createSpring(0.42, 0.28);
   const jellyLeanZ = createSpring(0.5, 0.3);
   const jellyLeanX = createSpring(0.5, 0.3);
   let lastHeadYaw = 0;
   let popFollowUpAt = Infinity;
+  // Low damping on purpose: jelly keeps wobbling for a while after a poke.
+  const tapJiggleX = createSpring(0.2, 0.1);
+  const tapJiggleZ = createSpring(0.24, 0.12);
+  const pokeLocal = new THREE.Vector3();
+  const pull = { active: false, target: new THREE.Vector3(), lean: 0, anchor: new THREE.Vector3(), offset: new THREE.Vector3(), strain: 0 };
+  const purr = createSpring(0.35, 1);
+  let purrGoal = 0;
+  const pullRight = new THREE.Vector3();
+  const pullUp = new THREE.Vector3();
+  // Underdamped so the stretched spot wobbles home when it's let go.
+  const pullSprings = [createSpring(0.3, 0.3), createSpring(0.3, 0.3), createSpring(0.3, 0.3)];
   let eyesLitAt = -1;
+  let present = false;
+  let thinking = false;
+  let tiltGoal = 0;
   // Scrolling back: 0 standing, 1 squashed flat into the blob he came out of.
   let sinkGoal = 0;
   const sinkSpring = createSpring(0.08, 1);
@@ -470,12 +567,31 @@ void main() {
     fingerWorld.applyAxisAngle(UP_AXIS, -root.rotation.y);
     gaze.yaw = THREE.MathUtils.clamp(Math.atan2(fingerWorld.x, LOOK_DISTANCE), -LOOK_MAX_YAW, LOOK_MAX_YAW);
     gaze.pitch = THREE.MathUtils.clamp(-Math.atan2(fingerWorld.y, LOOK_DISTANCE), -LOOK_MAX_PITCH_UP, LOOK_MAX_PITCH_DOWN);
-    gaze.attentionUntil = now + 1 + Math.random();
+    gaze.attentionUntil = now + (gaze.holdSeconds || 1 + Math.random());
+    gaze.holdSeconds = 0;
+    gaze.nextWanderAt = gaze.attentionUntil;
+  }
+
+  // Eyes on the person chatting: the camera, in his own facing, so the clamp holds wherever he's turned.
+  function meetViewer(now) {
+    if (!camera) return;
+    bones.head.getWorldPosition(headWorld);
+    fingerWorld.copy(camera.position).sub(headWorld).applyAxisAngle(UP_AXIS, -root.rotation.y);
+    gaze.yaw = THREE.MathUtils.clamp(Math.atan2(fingerWorld.x, fingerWorld.z), -LOOK_MAX_YAW, LOOK_MAX_YAW);
+    gaze.pitch = THREE.MathUtils.clamp(-Math.atan2(fingerWorld.y, Math.hypot(fingerWorld.x, fingerWorld.z)), -LOOK_MAX_PITCH_UP, LOOK_MAX_PITCH_DOWN);
+    const [shortest, longest] = PRESENT_HOLD_SECONDS;
+    gaze.attentionUntil = now + shortest + Math.random() * (longest - shortest);
     gaze.nextWanderAt = gaze.attentionUntil;
   }
 
   // Off-camera drift: after a look he glances away, then wanders softly, so he never stares.
+  // In conversation it's the other way round: he mostly holds your eye, with the odd glance away.
   function wander(now, justLookedAway) {
+    if (thinking) return;
+    if (present && (justLookedAway || Math.random() > PRESENT_GLANCE_CHANCE)) {
+      meetViewer(now);
+      return;
+    }
     const side = Math.random() < 0.5 ? -1 : 1;
     if (justLookedAway) {
       gaze.yaw = side * (0.18 + Math.random() * 0.14);
@@ -494,7 +610,25 @@ void main() {
     jellyLeanX.v -= POKE_LEAN_KICK * 0.4 * strength;
   }
 
+  // The finger's drag runs along the screen, so it's turned into world space with the camera's axes.
+  function applyPull() {
+    const vector = pullUniforms.uPullVec.value;
+    if (!camera) return vector.set(0, 0, 0);
+    const toWorld = root.scale.x;
+    pullRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    pullUp.setFromMatrixColumn(camera.matrixWorld, 1);
+    vector.copy(pullRight).multiplyScalar(pull.offset.x * toWorld).addScaledVector(pullUp, pull.offset.y * toWorld);
+    pullUniforms.uPullRadius.value = Math.max(PULL_RADIUS_MIN, Math.hypot(pull.offset.x, pull.offset.y) * PULL_RADIUS_PER_LENGTH) * toWorld;
+  }
+
   function updateJelly(now, dt) {
+    stepSpringSliced(purr, purrGoal, dt);
+    stepSpringSliced(tapJiggleX, pull.active ? pull.lean : 0, dt);
+    pullSprings.forEach((spring, axis) => stepSpringSliced(spring, pull.active ? pull.target.getComponent(axis) : 0, dt));
+    pull.offset.set(pullSprings[0].x, pullSprings[1].x, pullSprings[2].x);
+    applyPull();
+    stepSpringSliced(tapJiggleZ, 0, dt);
+    bodyUniforms.uJiggle.value.set(tapJiggleX.x, tapJiggleZ.x);
     // The body lags the head: a quick head turn tips him the other way for a beat.
     const headTurnSpeed = dt > 0 ? (headYawSpring.x - lastHeadYaw) / dt : 0;
     lastHeadYaw = headYawSpring.x;
@@ -506,7 +640,8 @@ void main() {
     // Wide limits: the pop starts nearly flat and overshoots tall.
     stepSpringSliced(sinkSpring, sinkGoal, dt);
     const sunk = 1 - (1 - POP_START) * THREE.MathUtils.clamp(sinkSpring.x, 0, 1);
-    const stretch = (1 + THREE.MathUtils.clamp(jellySquash.x + breath, -0.8, 0.5)) * sunk;
+    const hum = PURR_HUM * THREE.MathUtils.clamp(purr.x, 0, 1) * Math.sin(now * Math.PI * 2 * PURR_HZ);
+    const stretch = (1 + THREE.MathUtils.clamp(jellySquash.x + breath + hum, -0.8, 0.5)) * sunk;
     const widen = 1 / Math.sqrt(stretch);
     turn.scale.set(widen, stretch, widen);
     turn.rotation.z = THREE.MathUtils.clamp(jellyLeanZ.x, -0.25, 0.25);
@@ -522,6 +657,7 @@ void main() {
     if (gaze.pending && attending) aimAtFinger(now);
     const focused = now < gaze.attentionUntil;
     if (!focused && now >= gaze.nextWanderAt) wander(now, gaze.attentionUntil > 0 && now - gaze.attentionUntil < 0.5);
+    if (present && !thinking && gaze.attentionUntil < 0) meetViewer(now);
     if (now >= gaze.nextDartAt) {
       gaze.dartYaw = (Math.random() - 0.5) * 0.06;
       gaze.dartPitch = (Math.random() - 0.5) * 0.04;
@@ -553,7 +689,7 @@ void main() {
     const yaw = headYawSpring.x * weight;
     const pitch = headPitchSpring.x * weight;
     bones.neck.quaternion.multiply(lookQuat.setFromEuler(lookEuler.set(pitch * 0.35, yaw * 0.35, 0)));
-    bones.head.quaternion.multiply(lookQuat.setFromEuler(lookEuler.set(pitch * 0.65, yaw * 0.65, 0)));
+    bones.head.quaternion.multiply(lookQuat.setFromEuler(lookEuler.set(pitch * 0.65 + nodSpring.x, yaw * 0.65, tiltSpring.x * weight)));
     // Eye bones point their Y out of the face and Z up, so yaw turns about Z and pitch about -X.
     lookQuat.setFromEuler(lookEuler.set(-eyePitchSpring.x * weight, 0, eyeYawSpring.x * weight));
     bones.eye_L.quaternion.multiply(lookQuat);
@@ -579,6 +715,8 @@ void main() {
         blink.nextAt = now + 2 + Math.random() * 4;
       }
     }
+    // Purring, his eyes rest half shut, the content-cat squint.
+    lid *= 1 - PURR_SQUINT * THREE.MathUtils.clamp(purr.x, 0, 1);
     // The blink clip closes the lids by scaling the eye bones along Z (up).
     bones.eye_L.scale.z *= lid;
     bones.eye_R.scale.z *= lid;
@@ -671,7 +809,59 @@ void main() {
       contactShadowMaterial.uniforms.uOpacity.value = opacity;
     },
     shake(now, side = (Math.random() - 0.5)) { jiggle(1, side); },
+    // A finger grabs him at worldPoint.
+    grab(worldPoint) {
+      pull.anchor.copy(worldPoint);
+      pullUniforms.uPullAnchor.value.copy(worldPoint);
+      for (const spring of pullSprings) spring.x = spring.v = 0;
+    },
+    // The finger's drag since the grab, already in his model units (right and up positive).
+    pullTo(right, up) {
+      pull.active = true;
+      // Each direction eases off on its own: he can be drawn up tall, but only a little toward the
+      // chat cards on his right, so a stretch never buries him under the conversation.
+      const ease = (amount, max) => max * Math.tanh(amount / max);
+      const maxX = right > 0 ? PULL_MAX_RIGHT : PULL_MAX_LEFT;
+      const maxY = up > 0 ? PULL_MAX : PULL_MAX_DOWN;
+      pull.target.set(ease(right, maxX), ease(up, maxY), 0);
+      // How close to his limit the pull is, 0 to 1: near 1 a release plucks.
+      pull.strain = Math.max(Math.abs(pull.target.x) / maxX, Math.abs(pull.target.y) / maxY);
+      pull.lean = pull.target.x * PULL_LEAN_SHARE;
+    },
+    // Let go: the springs carry the stretched spot back past rest, so it wobbles home.
+    letGo(now) {
+      pull.active = false;
+      if (skinned) {
+        skinned.worldToLocal(pokeLocal.copy(pull.anchor));
+        bodyUniforms.uPoke.value.set(pokeLocal.x, pokeLocal.y, pokeLocal.z, now);
+        bodyUniforms.uPokeAmp.value = TAP_RIPPLE * 0.7;
+      }
+    },
+    // worldPoint: where the finger hit him; side: -1..1, which side of him it was (from his view).
+    poke(now, worldPoint, side) {
+      if (skinned) {
+        skinned.worldToLocal(pokeLocal.copy(worldPoint));
+        bodyUniforms.uPoke.value.set(pokeLocal.x, pokeLocal.y, pokeLocal.z, now);
+        bodyUniforms.uPokeAmp.value = TAP_RIPPLE;
+      }
+      tapJiggleX.v -= TAP_JIGGLE_KICK * (side || (Math.random() - 0.5));
+      tapJiggleZ.v -= TAP_JIGGLE_KICK * 0.5;
+      jiggle(0.08, side * 0.6);
+    },
     igniteEyes(now) { eyesLitAt = now; },
+    get pullStrain() { return pull.active ? pull.strain : 0; },
+    setPurr(on) { purrGoal = on ? 1 : 0; },
+    // A hard pull let go: he snaps back further and rings longer, with a big ripple where he was held.
+    pluck(now) {
+      for (const spring of pullSprings) spring.v -= spring.x * 9;
+      tapJiggleX.v -= pull.offset.x * 18;
+      jellySquash.v -= 1.4;
+      if (skinned) {
+        skinned.worldToLocal(pokeLocal.copy(pull.anchor));
+        bodyUniforms.uPoke.value.set(pokeLocal.x, pokeLocal.y, pokeLocal.z, now);
+        bodyUniforms.uPokeAmp.value = TAP_RIPPLE * 1.6;
+      }
+    },
     setSink(amount) { sinkGoal = amount; },
     pop(now) {
       sinkSpring.x = 0;
@@ -743,6 +933,44 @@ void main() {
       gaze.pendingNdc.set(x, y);
       gaze.pending = true;
     },
+    // A look at a screen point (NDC) held for `seconds`; in conversation his eyes come back to you after.
+    glanceAtScreen(x, y, seconds) {
+      if (thinking) return;
+      this.lookAtScreen(x, y);
+      gaze.holdSeconds = seconds;
+    },
+    // In conversation he holds the viewer's eye instead of drifting off-camera.
+    setPresent(on) {
+      if (present === on) return;
+      present = on;
+      if (on) meetViewer(clock);
+    },
+    // Thinking: eyes up and aside, head tilted the same way, and the eyes' glow breathes brighter.
+    setThinking(on) {
+      if (thinking === on) return;
+      thinking = on;
+      if (on) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        gaze.pending = false;
+        gaze.yaw = side * THINK_YAW;
+        gaze.pitch = THINK_PITCH;
+        gaze.attentionUntil = Infinity;
+        tiltGoal = -side * THINK_TILT;
+      } else {
+        tiltGoal = 0;
+        gaze.attentionUntil = clock;
+        gaze.nextWanderAt = clock;
+      }
+    },
+    // His reply landed: eyes back on you, a small nod, sometimes an ear twitch.
+    acknowledge(now) {
+      if (present) meetViewer(now);
+      nodSpring.v += NOD_KICK;
+      if (life.on && life.current === actions.idle && Math.random() < 0.5) {
+        fadeTo('earTwitch', 0.25);
+        scheduleIdleShot(now);
+      }
+    },
 
     update(now, dt, idle) {
       clock = now;
@@ -766,7 +994,8 @@ void main() {
           this.blink(now + 0.15, 0.3);
           scheduleIdleShot(now);
         }
-        if (idle && life.current === actions.idle && now >= life.nextIdleShotAt) {
+        // No glances or ear flicks mid-purr: he's settled.
+        if (idle && purr.x < 0.1 && life.current === actions.idle && now >= life.nextIdleShotAt) {
           idleShot(now);
           scheduleIdleShot(now);
         }
@@ -774,19 +1003,26 @@ void main() {
 
       stepSpringSliced(lookWeight, idle ? 1 : 0, dt);
       updateGaze(now, dt, idle);
+      stepSpringSliced(tiltSpring, tiltGoal, dt);
+      stepSpringSliced(nodSpring, 0, dt);
       applyLook(lookWeight.x);
       updateBlink(now, idle);
       updateTail(now);
 
       updateJelly(now, dt);
-      if (eyesLitAt >= 0) {
-        const age = now - eyesLitAt;
-        let flare = Math.exp(-age * EYE_IGNITE_FADE);
-        if (flare < 0.01) {
-          flare = 0;
-          eyesLitAt = -1;
+      stepSpringSliced(thinkGlow, thinking ? 1 : 0, dt);
+      const thoughtGlow = THREE.MathUtils.clamp(thinkGlow.x, 0, 1) * THINK_GLOW * (0.75 + 0.25 * Math.sin(now * 2.6));
+      if (eyesLitAt >= 0 || thinkGlow.x > 0.001) {
+        let flare = 0;
+        if (eyesLitAt >= 0) {
+          flare = Math.exp(-(now - eyesLitAt) * EYE_IGNITE_FADE);
+          if (flare < 0.01) {
+            flare = 0;
+            eyesLitAt = -1;
+          }
         }
-        for (const material of eyeMaterials) material.emissiveIntensity = EYE_GLOW + (EYE_IGNITE_PEAK - EYE_GLOW) * flare;
+        const glow = EYE_GLOW * (1 + thoughtGlow);
+        for (const material of eyeMaterials) material.emissiveIntensity = glow + (EYE_IGNITE_PEAK - glow) * flare;
       }
       // The body follows the head a little, last: eyes, then head, then body.
       stepSpringSliced(turnSpring, headYawSpring.x * 0.2 * lookWeight.x, dt);

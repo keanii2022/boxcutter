@@ -5,7 +5,7 @@ const wait = (ms) => new Promise((d) => setTimeout(d, ms));
 (async () => {
   const browser = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [];
-  const state = (page) => page.evaluate(() => ({ meet: document.body.classList.contains('meet'), site: document.getElementById('point').classList.contains('open') }));
+  const state = (page) => page.evaluate(() => ({ meet: document.body.classList.contains('meet'), site: document.body.classList.contains('plain') }));
   {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.on('pageerror', (e) => errors.push(e.message));
@@ -25,8 +25,8 @@ const wait = (ms) => new Promise((d) => setTimeout(d, ms));
     await page.goto('http://localhost:8787/?dpr=1'); await wait(6000);
     const cdp = await context.newCDPSession(page);
     const swipe = async () => {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 330, y: 800 }] });
-      for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 330, y: 800 - 70 * i }] }); await wait(10); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 365, y: 300 }] });
+      for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 365, y: 300 - 30 * i }] }); await wait(10); }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     for (let i = 0; i < 5; i++) { await swipe(); await wait(80); }

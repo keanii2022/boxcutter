@@ -54,3 +54,6 @@ prototype/alley/media/
 
 # client paperwork templates — business docs, not site code
 /business/
+
+# Visitor plans saved by the prototype server (names, contacts, transcripts).
+prototype/leads/

@@ -12,6 +12,11 @@ export const PLANS = [
   { id: 'packed', name: 'Packed', monthly: [900, 1200], minutes: 4500, phone: true, fits: '50+ calls a day, quoted per shop' },
 ];
 
+// Paying ahead (PLAN.md billing, 2026-11-29): quarterly takes 5% off; yearly is 12 months for the
+// price of 10.
+export const QUARTERLY_DISCOUNT = 0.05;
+export const YEARLY_MONTHS_PAID = 10;
+
 // A part-time front-desk hire in SF, the comparison on the site and pamphlet.
 export const PART_TIME_HIRE_MONTHLY = [1900, 2300];
 
