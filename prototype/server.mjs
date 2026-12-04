@@ -1,6 +1,7 @@
 // Prototype server: the static site with caching off, plus POST /api/jack for the live chat and
 // POST /api/plan, which keeps each visitor's plan (what they told Jack, the numbers he worked out,
-// whether they booked) as a JSON file in prototype/leads/ for Keani. No mail service yet.
+// whether they booked) as a JSON file in prototype/leads/ for Keani and emails it to Keani through
+// Resend once RESEND_API_KEY is in .env.local (see lead-mail.mjs).
 // With no API key the route answers 503 and the page falls back to the mock Jack, so the site
 // works the same either way. Put the key in prototype/.env.local (gitignored) as
 // ANTHROPIC_API_KEY=... and restart.
@@ -12,6 +13,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { buildSystemPrompt, TOOLS } from './alley/jack/prompt.js';
 import { estimate } from './alley/jack/estimate.js';
 import { MESSAGE_CAP, LONG_CHAT_LINE, MAX_MESSAGE_CHARS } from './alley/jack/facts.js';
+import { createLeadMail } from './lead-mail.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.argv[2]) || 8787;
@@ -30,6 +32,12 @@ const PLAN_ID = /^[a-z0-9-]{8,40}$/;
 loadEnvFile(path.join(here, '.env.local'));
 const client = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
 const SYSTEM = buildSystemPrompt();
+const leadMail = createLeadMail({
+  apiKey: process.env.RESEND_API_KEY,
+  to: process.env.LEAD_EMAIL_TO || 'keani@boxcuttersf.com',
+  from: process.env.LEAD_EMAIL_FROM || 'Jack <onboarding@resend.dev>',
+});
+if (!process.env.RESEND_API_KEY) console.log('[mail] no RESEND_API_KEY, plans only save to prototype/leads/');
 const usage = { day: today(), total: 0, byIp: new Map() };
 
 const TYPES = {
@@ -155,6 +163,7 @@ async function savePlan(request, response) {
   await fs.promises.mkdir(LEADS_DIR, { recursive: true });
   await fs.promises.writeFile(path.join(LEADS_DIR, `${body.id}.json`), JSON.stringify(record, null, 2));
   console.log(`[plan] ${body.id}${record.booked ? ' · booked' : ''} · ${record.plan.Name ?? 'no name'}`);
+  leadMail.note(body.id, record);
   send(response, 200, { saved: true });
 }
 

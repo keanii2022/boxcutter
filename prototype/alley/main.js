@@ -96,6 +96,8 @@ const boxOnly = params.has('box') && !startWithJack;
 
 const canvas = document.getElementById('goo');
 const hint = document.getElementById('hint');
+// Faint fingertips that act out a stretch and a hold on the box until the first touch.
+const ghost = document.getElementById('ghost');
 const sound = createSound(document.getElementById('sound'));
 const { pop: popTask, spill: spillTasks } = createTaskPops();
 const canVibrate = typeof navigator.vibrate === 'function';
@@ -697,6 +699,7 @@ function markInteracted() {
   if (interacted) return;
   interacted = true;
   hint.classList.add('gone');
+  ghost.classList.add('gone');
 }
 
 function hitTestBox() {
@@ -1429,10 +1432,13 @@ function placeYoursLine() {
   const y = ((1 - boxTop.y) / 2) * window.innerHeight;
   yoursLineY = yoursLineY === null ? y : yoursLineY + (y - yoursLineY) * 0.04;
   yoursLine.style.top = `${yoursLineY.toFixed(1)}px`;
+  boxTop.copy(goo.uCenter.value).project(camera);
+  ghost.style.left = `${(((boxTop.x + 1) / 2) * window.innerWidth).toFixed(1)}px`;
+  ghost.style.top = `${(((1 - boxTop.y) / 2) * window.innerHeight).toFixed(1)}px`;
 }
 // Under "This could be yours.": quick glimpses of what it does for different people, so anyone can
 // see themselves in it. With reduced motion the first one stays.
-const GLIMPSE_MS = 3400;
+const GLIMPSE_MS = 5600;
 const GLIMPSE_FADE_MS = 450;
 {
   const glimpse = yours.querySelector('.ask');
@@ -1678,6 +1684,7 @@ function updatePour(now, dt) {
   meet.inert = pourP < POUR.card;
   const cueReady = interacted || now > CUE_AFTER_SECONDS;
   if (cueReady) hint.classList.add('gone');
+  if (pourP > 0.02) ghost.classList.add('gone');
   cue.classList.toggle('shown', cueReady && (pourP < 0.02 || pourP >= POUR.card));
   cue.classList.toggle('more', pourP >= POUR.card);
 
@@ -1938,6 +1945,7 @@ function tapJack(x, y, now) {
 // --- Hint after a quiet start; the scroll cue follows (see updatePour).
 setTimeout(() => {
   if (!interacted) hint.classList.add('shown');
+  if (!interacted) ghost.classList.add('shown');
 }, HINT_DELAY_MS);
 
 // --- Frame loop.
