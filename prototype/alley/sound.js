@@ -18,6 +18,8 @@ const SPIN_KINDS = ['whirr', 'wheel', 'duck', 'swish', 'top', 'rattle', 'pling']
 const SPIN = SPIN_KINDS.find((kind) => new URLSearchParams(location.search).get('spin') === kind) ?? 'top';
 // Spin speed (radians per second) that counts as full volume.
 const SPIN_FULL = 20;
+// The floating cards' notes: an A = 432 major pentatonic from 432 Hz up two octaves.
+const CARD_NOTES = [432, 486, 540, 648, 720, 864, 972, 1080, 1296, 1440, 1728, 1944, 2160, 2592];
 // The box's hum. Phone speakers drop everything under ~150 Hz, so the drone sits an octave up.
 // drone: [hz, wave, level]; pairs a fraction of a hertz apart beat against each other.
 // sweep: [rate Hz, depth Hz] on the filter. shimmer: glassy partials over the top.
@@ -741,6 +743,22 @@ export function createSound(button) {
       const s = Math.min(1.5, strength);
       blorp(0.22 * s, 150 + 40 * Math.random(), 0.2);
       plip(0.06 * s, 500 + Math.random() * 300, context.currentTime + 0.08);
+    },
+    // The floating cards: each one has its own note, so a board of them plays like a little glass
+    // instrument. Tapping rings it; a bump plays it soft under a squish.
+    cardNote(index, strength = 1) {
+      if (!ready()) return;
+      const at = context.currentTime;
+      const hz = CARD_NOTES[index % CARD_NOTES.length];
+      ring(0.06 * strength, hz, 0.35, at, { wet: 0.3 });
+      ring(0.025 * strength, hz * 2, 0.14, at);
+      ring(0.012 * strength, hz * 3.01, 0.08, at);
+    },
+    cardBump(strength, index) {
+      if (!ready()) return;
+      const at = context.currentTime;
+      blorp(0.1 * strength, 300 + 60 * Math.random(), 0.09, at);
+      ring(0.03 * strength, CARD_NOTES[index % CARD_NOTES.length], 0.18, at, { wet: 0.2 });
     },
     stretch(amount) {
       if (!ready()) return;

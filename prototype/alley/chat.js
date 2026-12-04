@@ -189,8 +189,13 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     const lastYours = present.findLast((item) => item.classList.contains('you'));
     const yoursIsNewer = lastYours && present.indexOf(lastYours) > present.indexOf(latestJack);
     const latestYou = drafting ? form : yoursIsNewer ? lastYours : null;
-    const chin = { x: jackX, y: head + (feet - head) * 0.2 };
-    const chest = { x: jackX + 10, y: head + (feet - head) * 0.62 };
+    // Jack stands in the left third (main.js), so the talk runs down the right beside him: his line
+    // by his head, yours by his chest with the pills under it, older lines rising away above.
+    const columnX = Math.min(jackX + 28, width * 0.45);
+    const columnW = width - FLOAT_MARGIN - columnX;
+    const chin = { x: jackX + 16, y: head + (feet - head) * 0.22 };
+    const chest = { x: jackX + 26, y: head + (feet - head) * 0.6 };
+    for (const item of [latestJack, latestYou, quick]) if (item) item.style.maxWidth = `${columnW}px`;
 
     // The calendar, once it's up, takes the stage: a big card over the room with Jack behind it.
     const calendar = present.at(-1)?.classList.contains('calendly') ? present.at(-1) : null;
@@ -206,32 +211,29 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       return;
     }
 
-    // His newest line hangs over his head, like the thought he's having.
     let jackEnd = null;
-    let spotlightTop = head - 16;
+    let spotlightTop = head;
+    let jackBottom = head;
     if (latestJack) {
-      const w = latestJack.offsetWidth;
       const h = latestJack.offsetHeight;
-      const scale = Math.min(1, Math.max(0.72, (head - 16 - top) / h));
-      const x = Math.min(Math.max(jackX - w * scale * 0.55, FLOAT_MARGIN), width - FLOAT_MARGIN - w * scale);
-      const y = Math.max(top, head - 16 - h * scale);
-      placeFloating(latestJack, x, y, scale, 1, 0);
-      jackEnd = { x: x + w * scale * 0.5, y: y + h * scale };
+      const y = Math.max(top, chin.y - h * 0.75);
+      placeFloating(latestJack, columnX, y, 1, 1, 0);
+      jackEnd = { x: columnX + 8, y: y + h * 0.78 };
       spotlightTop = y;
+      jackBottom = y + h;
     }
-    // Yours sits by his feet, with the answer pills under it.
     let youEnd = null;
     if (latestYou) {
       const w = latestYou.offsetWidth;
       const h = latestYou.offsetHeight;
       const x = width - FLOAT_MARGIN - w;
-      let y = feet + 14;
-      if (y + h > floor) y = Math.max(feet - h * 0.6, floor - h);
+      let y = Math.max(jackBottom + 16, chest.y - h * 0.5);
+      if (y + h > floor) y = Math.max(top, floor - h);
       placeFloating(latestYou, x, y, 1, 1, 0);
-      youEnd = { x: x + w * 0.35, y };
-      if (!quick.hidden) placeChips(y, h, width, floor);
+      youEnd = { x, y: y + h * 0.5 };
+      if (!quick.hidden) placeChips(columnX, y, columnW, h, floor);
     } else if (!quick.hidden) {
-      placeChips(feet, 0, width, floor);
+      placeChips(columnX, jackBottom + 16, columnW, 0, floor);
     }
     if (rewind > 0) {
       quick.classList.add('tucked');
@@ -244,6 +246,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     let ceiling = spotlightTop - 12;
     present.filter((item) => item !== latestJack && item !== latestYou).reverse().forEach((item, rank) => {
       const mine = item.classList.contains('you');
+      item.style.maxWidth = `${columnW}px`;
       const w = item.offsetWidth;
       const h = item.offsetHeight;
       const scale = [0.82, 0.7, 0.6][rank] ?? 0.52;
@@ -252,7 +255,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       const visible = y > top - h * scale * 0.35;
       const opacity = visible ? ([0.62, 0.32, 0.14][rank] ?? 0) : 0;
       const blur = [0.3, 1.2, 2.5][rank] ?? 4;
-      const x = mine ? width - FLOAT_MARGIN - w * scale : FLOAT_MARGIN;
+      const x = mine ? width - FLOAT_MARGIN - w * scale : Math.max(FLOAT_MARGIN, columnX - 24);
       placeFloating(item, x, y, scale, opacity, blur);
     });
     // Rewound: the newer cards sink below the screen (the future is further down), ready to rise
@@ -260,7 +263,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     later.forEach((item, index) => {
       const w = item.offsetWidth;
       const mine = item.classList.contains('you');
-      const x = mine ? width - FLOAT_MARGIN - w : Math.min(Math.max(jackX - w * 0.55, FLOAT_MARGIN), width - FLOAT_MARGIN - w);
+      const x = mine ? width - FLOAT_MARGIN - w : columnX;
       placeFloating(item, x, floor + 30 + index * 24, 0.9, 0, 6);
     });
     drawThread(threads.jack, chin, jackEnd);
@@ -282,15 +285,15 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
 
   // The answer pills float as a loose cluster under your card, or above it when the keyboard
   // leaves no room below.
-  function placeChips(cardY, cardH, width, floor) {
-    quick.style.width = `${width - FLOAT_MARGIN * 2}px`;
+  function placeChips(columnX, cardY, columnW, cardH, floor) {
+    quick.style.width = `${columnW}px`;
     const h = quick.offsetHeight;
     const y = cardY + cardH + 12;
     // No room under your card (the keyboard is up): you're typing anyway, so the pills tuck away
     // rather than landing on top of Jack's line.
     const fits = y + h <= floor;
     quick.classList.toggle('tucked', !fits);
-    placeFloating(quick, FLOAT_MARGIN, fits ? y : cardY + cardH * 0.5, fits ? 1 : 0.9, fits ? 1 : 0, fits ? 0 : 4);
+    placeFloating(quick, columnX, fits ? y : cardY + cardH * 0.5, fits ? 1 : 0.9, fits ? 1 : 0, fits ? 0 : 4);
   }
 
 

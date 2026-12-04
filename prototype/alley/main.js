@@ -1584,8 +1584,9 @@ window.addEventListener('keydown', (event) => {
 });
 
 // Jack stands on the floor where the box was, sized off the box so he reads at the same scale.
-// Where he stands across the screen in the chat room (0.5 is the middle, under where the box was).
-const JACK_ROOM_SCREEN_X = 0.5;
+// In the chat room he stands in the left third, so the talk can run down the right: the box breaks
+// from the middle and its pieces roll over to him there.
+const JACK_ROOM_SCREEN_X = 0.3;
 function placeJack() {
   jackSpot.set(anchor.x, composite.uFloorY.value, anchor.z);
   if (CHAT_ROOM && SHATTER) {
@@ -1948,10 +1949,10 @@ let elapsed = 0;
 // under him is real scene rather than a gap. CHAT_LIFT is a share of the screen height (negative
 // lowers him). It eases in while the pieces fall, so the camera follows them down rather than
 // sliding once he's out.
-const CHAT_LIFT = -0.06;
+const CHAT_LIFT = -0.17;
 // With the keyboard up he moves into the top of what's still visible, and shrinks (camera zoom)
 // to fit: feet this far down the visible height, at most this share of it tall.
-const KEYBOARD_FEET_AT = 0.62;
+const KEYBOARD_FEET_AT = 0.86;
 const KEYBOARD_JACK_HEIGHT = 0.28;
 // Less than this is browser chrome (iOS's collapsing URL bar), not a keyboard.
 const KEYBOARD_MIN_PIXELS = 120;
@@ -2232,9 +2233,26 @@ document.addEventListener('visibilitychange', () => {
 const plain = document.getElementById('point');
 // What's under Jack: the floating points (ideas.js), or the old pamphlet page with ?pamphlet.
 const below = params.has('pamphlet') ? plain : document.getElementById('ideas');
+let cardStretchHeard = 0;
 const ideas = below === plain ? null : createIdeas(below, {
-  onTap: () => sound.squish(0.45),
+  onTap: (index, popped) => {
+    if (popped) sound.squish(0.7);
+    sound.cardNote(index);
+  },
   onFling: () => sound.whoosh(0.5),
+  onBump: (strength, index) => sound.cardBump(strength, index),
+  onSwell: () => sound.stretch(0.5),
+  // stretch() is a one-shot creak, so it only sounds as the pinch grows another step.
+  onStretch: (level) => {
+    if (level === 0) cardStretchHeard = 0;
+    else if (level - cardStretchHeard > 0.2) {
+      cardStretchHeard = level;
+      sound.stretch(level);
+    }
+  },
+  onSnap: (strength) => sound.snap(0.35 + 0.4 * strength),
+  onCleared: () => sound.messageIn(),
+  onReturn: () => sound.squish(0.5),
 });
 // Full-screen HTML on top (the site, the chat) pauses the 3D, which nobody can see then.
 const pausedBy = new Set();
@@ -2293,14 +2311,30 @@ below.addEventListener('wheel', (event) => {
     closePlain();
   }
 }, { passive: true });
+// On the floating area the whole page follows the finger down a little while pulling, so it's clear
+// the pull is doing something (cards cover most of the open space, so the pull is easy to miss).
+const PULL_FOLLOW = 0.45;
+function setPullOffset(pixels) {
+  if (!ideas) return;
+  below.style.transition = pixels ? 'none' : '';
+  below.style.transform = pixels ? `translateY(${pixels}px)` : '';
+}
 below.addEventListener('touchstart', (event) => {
   pullStartY = below.scrollTop <= 0 ? event.touches[0].clientY : null;
 }, { passive: true });
 below.addEventListener('touchmove', (event) => {
-  if (pullStartY !== null && event.touches[0].clientY - pullStartY > PULL_BACK_PIXELS) {
+  if (pullStartY === null) return;
+  const pulled = event.touches[0].clientY - pullStartY;
+  setPullOffset(Math.max(0, pulled) * PULL_FOLLOW);
+  if (pulled > PULL_BACK_PIXELS) {
     pullStartY = null;
+    setPullOffset(0);
     closePlain();
   }
+}, { passive: true });
+below.addEventListener('touchend', () => {
+  pullStartY = null;
+  setPullOffset(0);
 }, { passive: true });
 
 const chat = createChat({

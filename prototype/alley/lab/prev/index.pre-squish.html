@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05060a">
+  <title>BoxCutter</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Analytics stub: swap the body for Plausible or Vercel Analytics later.
+    window.bcTrack = (name, detail) => console.info('[bcTrack]', name, detail ?? '');
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <img id="poster" src="media/box-poster.jpg" alt="" loading="lazy" hidden>
+  <canvas id="goo"></canvas>
+  <header id="intro">
+    <h1 class="logo" aria-label="boxcutter">
+      <svg class="logo-box" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M14 30 L6 12 L28 12 L34 30 Z M34 30 L36 12 L58 12 L50 30 Z" fill="#26262b"/>
+        <path d="M14 30 L50 30 L50 58 L14 58 Z" fill="#0e0e10"/>
+        <path d="M14 30 L6 12 L28 12 L34 30 M34 30 L36 12 L58 12 L50 30 M14 30 L50 30 L50 58 L14 58 Z" fill="none" stroke="#f4f2ef" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M34 30 L41 37 L31 43 L43 51 L35 58" fill="none" stroke="#ff6a1f" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>
+      <span class="logo-word" aria-hidden="true"><span>box</span><svg class="logo-crack" viewBox="0 0 10 24"><path d="M5 0 L8 6 L2 10 L9 16 L4 24" fill="none" stroke="#ff6a1f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="logo-cut">cutter</span></span>
+    </h1>
+  </header>
+  <p id="yours-line">This could be yours.</p>
+  <p id="yours"><span class="ask" aria-hidden="true" data-glimpses="a barber:answers the phone mid-fade|a contractor:chases unpaid invoices|a bakery:takes orders overnight|a realtor:calls leads back in minutes|a dentist:fills cancelled slots|a food truck:posts where it&#39;s parked|a solo shop:finds new customers by morning|a plumber:books the 2am emergencies|a law office:sorts the intake forms|a gym:wins back members who stopped coming|a landscaper:sends quotes the same day|a nail salon:confirms tomorrow&#39;s bookings|a mechanic:texts when the car&#39;s ready|a therapist:handles the reschedules|a coffee shop:reorders beans in time|a wedding planner:tracks vendor replies|a photographer:sends galleries and invoices|a tutor:fills open time slots|a candle maker:answers every DM|a dog groomer:sends pickup reminders|a roofer:follows up on every estimate|an accountant:chases missing receipts|a restaurant:answers reviews overnight|a property manager:logs repair requests|a yoga studio:fills the empty classes|a moving company:quotes jobs from photos|a florist:takes the wedding orders|a tattoo artist:screens booking requests|a cleaning crew:plans the day&#39;s route|a car dealer:calls back every test drive|a podcaster:books next month&#39;s guests|a nonprofit:thanks every donor by name|a boutique:tells regulars what&#39;s new|a commercial cleaner:covers no-show shifts|a scaffolding crew:tracks every rental|a vending route:flags machines running low"><b>for a barber</b> — answers the phone mid-fade</span></p>
+  <div id="hint" aria-hidden="true">tap or drag the box</div>
+  <button id="cue" type="button"><span class="down">scroll</span><span class="more">more below</span></button>
+
+  <aside id="meet" aria-label="Talk to Jack" inert>
+    <p class="bubble">Hey, I'm Jack. What's slowing your business down?</p>
+    <div class="answers">
+      <button type="button" data-answer="Missed calls">Missed calls</button>
+      <button type="button" data-answer="Scheduling">Scheduling</button>
+      <button type="button" data-answer="Follow-ups">Follow-ups</button>
+      <button type="button" data-answer="" class="other">Something else</button>
+    </div>
+  </aside>
+
+  <button id="talk" type="button">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <path d="M9 15 L11 5 L17 11 Q20 10 23 11 L29 5 L31 15 Q34 20 33 25 Q31 35 20 35 Q9 35 7 25 Q6 20 9 15 Z" fill="#0b0b0d" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+      <path d="M12 21 Q15 18.5 17.5 21 Q15 23 12 21 Z M22.5 21 Q25 18.5 28 21 Q25 23 22.5 21 Z" fill="#f0a640"/>
+    </svg>
+    Talk to Jack
+  </button>
+
+  <div id="thought" aria-hidden="true"><i></i><i></i><i></i></div>
+  <section id="chat" role="dialog" aria-modal="true" aria-labelledby="chat-title" hidden>
+    <header class="chat-head">
+      <svg class="avatar" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M9 15 L11 5 L17 11 Q20 10 23 11 L29 5 L31 15 Q34 20 33 25 Q31 35 20 35 Q9 35 7 25 Q6 20 9 15 Z" fill="#0b0b0d" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+        <path d="M12 21 Q15 18.5 17.5 21 Q15 23 12 21 Z M22.5 21 Q25 18.5 28 21 Q25 23 22.5 21 Z" fill="#f0a640"/>
+        <ellipse cx="15" cy="13.5" rx="3" ry="1.2" fill="rgba(255,255,255,0.22)"/>
+      </svg>
+      <div>
+        <p id="chat-title" class="who">Jack</p>
+        <p class="sub">BoxCutter</p>
+      </div>
+      <button type="button" class="close" data-close aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <p class="room-status" aria-hidden="true"><i></i><span class="idle">jack's on the clock</span><span class="busy">jack's thinking it over</span></p>
+    <div class="log" aria-live="polite"></div>
+    <div class="quick" hidden></div>
+    <form class="reply" hidden autocomplete="on">
+      <input name="answer" maxlength="120" enterkeyhint="send" aria-label="Your answer" autocomplete="off">
+      <input name="contact" maxlength="80" enterkeyhint="send" aria-label="Email or phone" autocomplete="email" hidden>
+      <button type="submit" aria-label="Send">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </form>
+  </section>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="jack-mark" viewBox="0 0 24 32">
+  <path d="M5 31 Q3.6 22 6.4 17.4 Q5.2 15.6 5.4 12.6 L4.6 4.4 L8.6 8.4 Q12 7.4 15.4 8.4 L19.4 4.4 L18.6 12.6 Q18.8 15.6 17.6 17.4 Q20.4 22 19 31 Z" fill="#141312"/>
+  <path d="M19 30.4 Q23.6 29.6 23 25 Q22.6 22.6 20.6 23.4" fill="none" stroke="#141312" stroke-width="1.8" stroke-linecap="round"/>
+  <ellipse cx="12" cy="31" rx="9" ry="1.2" fill="#141312"/>
+  <path d="M7.6 10.6 Q9.6 9.2 11.4 9.8" stroke="#ffffff" stroke-opacity=".35" stroke-width=".9" fill="none" stroke-linecap="round"/>
+  <path d="M15.6 20 Q16.8 23 16.2 27" stroke="#ffffff" stroke-opacity=".25" stroke-width=".9" fill="none" stroke-linecap="round"/>
+  <path d="M8.6 13.6 Q9.6 12.8 10.6 13.6 Q9.6 14.3 8.6 13.6 Z M15.4 13.6 Q14.4 12.8 13.4 13.6 Q14.4 14.3 15.4 13.6 Z" fill="#ffb866"/>
+</symbol><symbol id="wolfsheep" viewBox="0 0 44 34">
+  <g fill="#fbf8f2" stroke="#2b2925" stroke-width="1.1"><circle cx="7" cy="25" r="3.8"/><circle cx="5.6" cy="19.4" r="3.6"/><circle cx="6.6" cy="13.8" r="3.4"/><circle cx="9.6" cy="9.6" r="3.4"/><circle cx="13.8" cy="7" r="3.2"/><circle cx="10" cy="29.6" r="3.3"/><circle cx="14.6" cy="31" r="3.2"/><circle cx="19.4" cy="31.2" r="2.9"/><circle cx="9.4" cy="20.6" r="3.6"/><circle cx="12.4" cy="15.4" r="3.4"/><circle cx="16" cy="11.4" r="3.2"/></g><g fill="#fbf8f2"><circle cx="7" cy="25" r="3.8"/><circle cx="5.6" cy="19.4" r="3.6"/><circle cx="6.6" cy="13.8" r="3.4"/><circle cx="9.6" cy="9.6" r="3.4"/><circle cx="13.8" cy="7" r="3.2"/><circle cx="10" cy="29.6" r="3.3"/><circle cx="14.6" cy="31" r="3.2"/><circle cx="19.4" cy="31.2" r="2.9"/><circle cx="9.4" cy="20.6" r="3.6"/><circle cx="12.4" cy="15.4" r="3.4"/><circle cx="16" cy="11.4" r="3.2"/></g>
+  <path d="M18 33.4 Q16.4 22.4 20 15.6 Q23.6 11 29.2 12.6 Q33.2 13.8 39.8 17.4 Q41.8 18.6 40.6 20 L39.2 20.5 L29.2 21.7 L37.2 23.7 Q38.2 24.6 36.9 25.3 L28.2 27.5 Q24.8 29.2 24.4 33.4 Z" fill="#868990" stroke="#2b2925" stroke-width=".55" stroke-linejoin="round"/>
+  <path d="M29.6 14.6 Q34.6 15.8 39.6 18.4" stroke="#a9abb1" stroke-width=".9" fill="none" stroke-linecap="round"/>
+  <path d="M29.2 21.7 L39.2 20.5 L37.2 23.7 Z" fill="#3a1b19"/>
+  <path d="M31.4 22.6 Q34 23.8 36.2 23.4" stroke="#c96e6a" stroke-width=".9" fill="none" stroke-linecap="round"/>
+  <path d="M30.8 21.5 l.6 1 l.6-1.1 l.6 1 l.6-1.1 l.6 1 l.6-1.1 l.6 1 l.6-1.1 l.5 1.6 l.5-1.7" fill="#fbf8f2" stroke="#2b2925" stroke-width=".28" stroke-linejoin="round"/>
+  <path d="M31.6 23.8 l.6-.9 l.6 1 l.6-.9 l.6 1 l.7-1.1" fill="#fbf8f2" stroke="#2b2925" stroke-width=".28" stroke-linejoin="round"/>
+  <path d="M39.8 16.6 Q42.4 16.6 42.2 18.2 Q41.4 19 40.2 18.6 Z" fill="#2b2925"/>
+  <path d="M28.4 16.4 Q30.2 15.2 31.8 16.4 Q30.1 17.4 28.4 16.4 Z" fill="#ffb866" stroke="#2b2925" stroke-width=".35"/>
+  <path d="M30.1 15.7 L30.1 17" stroke="#2b2925" stroke-width=".55" stroke-linecap="round"/>
+  <path d="M27.8 15.2 Q30.4 14.2 32.6 15.6" stroke="#2b2925" stroke-width=".6" fill="none" stroke-linecap="round"/>
+  <g fill="#fbf8f2" stroke="#2b2925" stroke-width="1.1"><circle cx="18.2" cy="7.4" r="3"/><circle cx="21.8" cy="8.6" r="2.8"/><circle cx="24.4" cy="11.2" r="2.4"/><circle cx="20.4" cy="12.8" r="2.6"/></g><g fill="#fbf8f2"><circle cx="18.2" cy="7.4" r="3"/><circle cx="21.8" cy="8.6" r="2.8"/><circle cx="24.4" cy="11.2" r="2.4"/><circle cx="20.4" cy="12.8" r="2.6"/></g>
+  <path d="M24.8 12.2 L27.2 3.8 L29.2 12 Z" fill="#868990" stroke="#2b2925" stroke-width=".55" stroke-linejoin="round"/>
+  <path d="M26.2 11 L27.2 6.2 L28.2 10.9 Z" fill="#c9ad97"/>
+  <g fill="#fbf8f2" stroke="#2b2925" stroke-width=".5"><circle cx="24.9" cy="12.2" r="1.3"/><circle cx="29.1" cy="12.1" r="1.2"/></g>
+  <path d="M5.9 22 q1.1 -1.3 2.2 0" fill="none" stroke="#2b2925" stroke-width=".35" stroke-linecap="round"/><path d="M8.3 16.4 q1.1 -1.3 2.2 0" fill="none" stroke="#2b2925" stroke-width=".35" stroke-linecap="round"/><path d="M5.5 27.6 q1.1 -1.3 2.2 0" fill="none" stroke="#2b2925" stroke-width=".35" stroke-linecap="round"/><path d="M11.5 28.4 q1.1 -1.3 2.2 0" fill="none" stroke="#2b2925" stroke-width=".35" stroke-linecap="round"/><path d="M10.700000000000001 11.2 q1.1 -1.3 2.2 0" fill="none" stroke="#2b2925" stroke-width=".35" stroke-linecap="round"/><path d="M14.1 24.6 q1.1 -1.3 2.2 0" fill="none" stroke="#2b2925" stroke-width=".35" stroke-linecap="round"/>
+  <ellipse cx="12.4" cy="9" rx="2.8" ry="1.15" transform="rotate(-28 12.4 9)" fill="#3a3632" stroke="#2b2925" stroke-width=".4"/>
+  <path d="M14.4 6.6 Q18.4 4.6 21 7.6 Q22.4 9.6 21.2 11 Q19.6 12.4 17 11.6 Q14.2 10.4 14.4 6.6 Z" fill="#3a3632" stroke="#2b2925" stroke-width=".45" stroke-linejoin="round"/>
+  <g fill="#fbf8f2" stroke="#2b2925" stroke-width=".45"><circle cx="15.6" cy="5.6" r="1.5"/><circle cx="17.8" cy="4.9" r="1.4"/></g>
+  <circle cx="17.6" cy="7.8" r=".85" fill="#fbf8f2"/><circle cx="17.85" cy="7.95" r=".38" fill="#2b2925"/>
+  <path d="M20.2 10.2 q.5 .3 .9 0" stroke="#8a7a6c" stroke-width=".4" fill="none" stroke-linecap="round"/>
+</symbol></defs></svg>
+  <!-- Under the chat: the few things worth knowing, floating like the chat's cards. Two stay put in
+       the middle (how it works, what it costs); the rest drift and bounce. Tap one to open it, fling
+       it away when you're done. ideas.js runs the floating. -->
+  <section id="ideas" aria-labelledby="ideas-title">
+    <button type="button" class="ideas-back" data-back>back to Jack</button>
+    <h2 id="ideas-title" class="ideas-hidden">What to know about Jack</h2>
+    <div class="ideas-center">
+      <article class="idea-fixed steps">
+        <p class="idea-kicker">how it works</p>
+        <ol>
+          <li><b>Talk to us.</b> Tell us what eats your day.</li>
+          <li><b>We build Jack around you.</b> Your hours, your services, your voice.</li>
+          <li><b>He runs. You stay in charge.</b> Switch him off anytime.</li>
+        </ol>
+      </article>
+      <article class="idea-fixed price">
+        <p class="idea-kicker">what it costs</p>
+        <p class="price-line">$300 a month. <span>Not $2,000.</span></p>
+        <p class="price-small">A part-time front desk runs $1,900–2,300 a month<sup>2</sup>. One-time setup from $2,500.</p>
+      </article>
+    </div>
+    <div class="ideas-field" aria-label="Tap one to read more">
+      <button type="button" class="idea" data-detail="Missed calls get picked up day and night. He gets the details and books the job.">Every call, even at 9pm</button>
+      <button type="button" class="idea" data-detail="Appointments booked and reminders sent. He chases the no-shows, so nobody plays phone tag.">Booked and reminded</button>
+      <button type="button" class="idea" data-detail="Open quotes and leads get followed up, so work doesn't go quiet on you.">Nothing slips</button>
+      <button type="button" class="idea" data-detail="Invoices, proposals and intake forms, put together from what your customers tell him.">Paperwork, handled</button>
+      <button type="button" class="idea amber" data-detail="Only 1 in 7 callers leave a voicemail. The rest just hang up. Jack picks up." data-source="1">1 in 7</button>
+      <button type="button" class="idea" data-detail="He doesn't replace your people. He frees them up for the work only they can do.">Frees your people up</button>
+    </div>
+    <div class="idea-open" aria-live="polite" hidden>
+      <p class="idea-open-title"></p>
+      <p class="idea-open-detail"></p>
+      <p class="idea-open-hint">fling it away when you're done</p>
+    </div>
+    <footer class="ideas-foot">
+      <button type="button" data-back>Talk to Jack</button>
+      <a href="tel:+15109137049">Call or text (510) 913-7049</a>
+      <a href="corner.html">Website or something custom &rarr;</a>
+      <details class="ideas-sources">
+        <summary>sources</summary>
+        <p><sup>1</sup> Quo, its own phone data on 18M+ missed calls, Jul–Sep 2026. Vendor data (Quo sells phone software).</p>
+        <p><sup>2</sup> SF minimum wage ($19.61/hr, sf.gov) for 20 hours a week, plus payroll taxes and benefits if offered (U.S. Bureau of Labor Statistics, 2026).</p>
+      </details>
+    </footer>
+  </section>
+  <section id="point" aria-labelledby="point-title">
+    <header class="sheet-top">
+      <button type="button" class="back" data-back>Back to Jack</button>
+      <span class="mono shift"><i class="dot"></i>Jack's on shift · <span data-sf-time>SF</span></span>
+    </header>
+
+    <nav class="jump" aria-label="Jump to section">
+      <p class="mono">Jump to</p>
+      <a href="#s-plate" data-jump><b>01</b> Off your plate</a>
+      <a href="#s-math" data-jump><b>02</b> The math</a>
+      <a href="#s-how" data-jump><b>03</b> How it works</a>
+      <a href="#s-talk" data-jump><b>04</b> Talk to us</a>
+    </nav>
+
+    <div class="sheet">
+      <header class="opener">
+        <h2 id="point-title">Small paycheck. <span class="keep">Pro-level work.</span></h2>
+        <p class="lede">Hire Jack. He works nights.</p>
+      </header>
+
+      <section class="block" id="s-plate" aria-labelledby="s-plate-title">
+        <div class="label mono"><b>01 · Off your plate</b></div>
+        <h3 id="s-plate-title">What Jack takes off your plate.</h3>
+        <div class="plate" data-rotator>
+          <div class="plate-tabs" role="tablist" aria-label="What Jack handles">
+            <button type="button" class="callout" role="tab" id="job-tab-A" aria-controls="job-A" aria-selected="true" aria-label="Missed calls">A</button>
+            <button type="button" class="callout" role="tab" id="job-tab-B" aria-controls="job-B" aria-selected="false" aria-label="Scheduling">B</button>
+            <button type="button" class="callout" role="tab" id="job-tab-C" aria-controls="job-C" aria-selected="false" aria-label="Quotes">C</button>
+            <button type="button" class="callout" role="tab" id="job-tab-D" aria-controls="job-D" aria-selected="false" aria-label="Follow-ups">D</button>
+            <button type="button" class="callout" role="tab" id="job-tab-E" aria-controls="job-E" aria-selected="false" aria-label="Paperwork">E</button>
+          </div>
+          <div class="plate-slides">
+            <div class="slide on" role="tabpanel" id="job-A" aria-labelledby="job-tab-A"><h4>Missed calls</h4><p>Picked up, even at 9pm.</p></div>
+            <div class="slide" role="tabpanel" id="job-B" aria-labelledby="job-tab-B"><h4>Scheduling</h4><p>Booked and reminded.</p></div>
+            <div class="slide" role="tabpanel" id="job-C" aria-labelledby="job-tab-C"><h4>Quotes</h4><p>Details gathered up front.</p></div>
+            <div class="slide" role="tabpanel" id="job-D" aria-labelledby="job-tab-D"><h4>Follow-ups</h4><p>Nothing slips.</p></div>
+            <div class="slide" role="tabpanel" id="job-E" aria-labelledby="job-tab-E"><h4>Paperwork</h4><p>Invoices, proposals, forms.</p></div>
+          </div>
+          <div class="plate-progress" aria-hidden="true"><i></i></div>
+        </div>
+        <p class="note">He doesn't replace your people. He <mark>frees them up</mark>.</p>
+      </section>
+
+      <section class="block" id="s-math" aria-labelledby="s-math-title">
+        <div class="label mono"><b>02 · The math</b><span>Per month</span></div>
+        <h3 id="s-math-title">$300 a month. <span class="keep">Not $2,000.</span></h3>
+        <div class="bars">
+          <div class="bar">
+            <div class="bar-head"><span>Part-time front desk<sup>2</sup></span><strong>$1,900–2,300</strong></div>
+            <div class="track"><i class="fill hire"></i><i class="fill hire-range"></i></div>
+          </div>
+          <div class="bar">
+            <div class="bar-head"><span>Jack</span><strong><small>from</small> $300</strong></div>
+            <div class="track"><i class="fill jack"></i></div>
+          </div>
+          <p class="slide-note">Every month. And Jack works nights and weekends too.</p>
+        </div>
+        <p class="setup-line">One-time setup from <strong>$2,500</strong>.</p>
+        <div class="voicemail">
+          <div class="callers" aria-hidden="true"><i class="left"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div>
+          <p>Only <strong>1 in 7</strong> callers leave a voicemail.<sup>1</sup> The rest just hang up. Jack picks up.</p>
+        </div>
+        <button type="button" class="ask" data-talk>Ask Jack what yours would cost</button>
+      </section>
+
+      <section class="block" id="s-how" aria-labelledby="s-how-title">
+        <div class="label mono"><b>03 · How it works</b></div>
+        <h3 id="s-how-title">Three steps. No tech talk.</h3>
+        <ol class="steps">
+          <li><span class="callout">01</span><div><h4>Talk to us</h4><p>Tell us what eats your day.</p></div></li>
+          <li><span class="callout">02</span><div><h4>We build Jack around you</h4><p>Your hours, your services, your voice.</p></div></li>
+          <li><span class="callout">03</span><div><h4>He runs. You stay in charge.</h4><p>Switch him off anytime.</p></div></li>
+        </ol>
+        <p class="mono small-label">Built for</p>
+        <ul class="trades">
+          <li>Plumbers</li><li>Dental offices</li><li>Property managers</li><li>Contractors</li><li>Salons</li><li>Cleaning crews</li><li>Any busy shop</li>
+        </ul>
+      </section>
+
+      <section class="block" id="s-talk" aria-labelledby="s-talk-title">
+        <div class="label mono"><b>04 · Talk to us</b><span>San Francisco, CA</span></div>
+        <h3 id="s-talk-title" class="big">Talk to us.</h3>
+        <div class="contact">
+          <button type="button" class="cta" data-talk><svg viewBox="0 0 24 32" aria-hidden="true"><use href="#jack-mark"/></svg>Talk to Jack</button>
+          <a class="phone" href="tel:+15109137049"><span class="mono">Call or text</span>(510) 913-7049</a>
+        </div>
+        <blockquote class="founder">
+          <p>I grew up here. You don't have to figure it out alone.</p>
+          <footer><span class="mono">Keani · Founder</span><svg viewBox="0 0 44 34" aria-hidden="true"><use href="#wolfsheep"/></svg></footer>
+        </blockquote>
+        <p class="corner-link"><a href="corner.html">Need a website or something custom? <span class="keep">The small-business corner &rarr;</span></a></p>
+        <div class="sources">
+          <p class="mono">Sources</p>
+          <p><sup>1</sup> Quo, its own phone data on 18M+ missed calls, Jul–Sep 2026. Vendor data (Quo sells phone software).</p>
+          <p><sup>2</sup> SF minimum wage ($19.61/hr, sf.gov) for 20 hours a week, plus payroll taxes and benefits if offered (U.S. Bureau of Labor Statistics, 2026).</p>
+        </div>
+        <div class="end"><svg class="pagemark" viewBox="0 0 46 32" aria-hidden="true"><use href="#jack-mark" x="21" y="0" width="24" height="32"/></svg></div>
+      </section>
+    </div>
+  </section>
+  <button id="sound" type="button" aria-pressed="false" aria-label="Sound off">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
+      <path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path class="mute" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+  </button>
+  <div id="now-playing">
+    <span aria-live="polite"></span>
+    <button type="button" aria-pressed="true">on</button>
+  </div>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

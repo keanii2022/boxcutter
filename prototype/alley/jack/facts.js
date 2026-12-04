@@ -6,7 +6,7 @@ export const SETUP_FROM = 2500;
 
 // Minutes are monthly call minutes; a plan's cap keeps a busy shop from running at a loss.
 export const PLANS = [
-  { id: 'text', name: 'Text only', monthly: [200, 200], minutes: 0, phone: false, fits: 'shops that mostly text or email, no phone line' },
+  { id: 'text', name: 'No phone calls', monthly: [200, 200], minutes: 0, phone: false, fits: 'shops that mostly text or email, no phone line' },
   { id: 'starter', name: 'Starter', monthly: [300, 300], minutes: 500, phone: true, fits: 'about 5 calls a day' },
   { id: 'busy', name: 'Busy', monthly: [500, 500], minutes: 1500, phone: true, fits: 'about 15 calls a day' },
   { id: 'packed', name: 'Packed', monthly: [900, 1200], minutes: 4500, phone: true, fits: '50+ calls a day, quoted per shop' },

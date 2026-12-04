@@ -1,113 +1,207 @@
-// The area under the chat: the few points worth knowing, as cards drifting around the two that stay
-// put in the middle. They bounce off the edges, the middle cards and each other, never overlapping.
-// Tap one and it opens big in the middle; fling it (or tap outside it) and it shrinks back into the
-// drift with your throw.
+// The area under the chat: the points worth knowing, as jelly cards drifting around the two that stay
+// put in the middle. They bounce off the edges, the middle cards and each other (squishing when they
+// hit hard), never overlapping.
+// - Tap: opens big in the middle. Fling it (or tap outside) and it drops back into the drift.
+// - Press and hold: it swells and wobbles under your thumb; let go and it pops open.
+// - Pinch with two fingers: stretch it wide or tall, or squeeze it small; it springs back.
+// - Throw it hard: it flies off the screen for good. Clear them all and Jack peeks in.
 
 // Pixels per second.
 const DRIFT_SPEED = 22;
 const MAX_FLING_SPEED = 2200;
+// Let go faster than this and the card leaves through the wall instead of bouncing.
+const EXIT_SPEED = 2600;
 // How quickly a flung card slows back down to a drift (per second).
 const FLING_DRAG = 1.6;
 const WALL_BOUNCE = 0.85;
 // Space kept between cards and around the middle ones.
-const GAP = 8;
+const GAP = 6;
 const TAP_PX = 8;
 const OPEN_SECONDS = 0.35;
+// Holding still this long starts the swell.
+const HOLD_MS = 280;
+const SWELL_MAX = 1.28;
+const SWELL_SECONDS = 0.6;
+// The jelly: a stiff, lightly damped spring on each axis's scale.
+const JELLY_STIFFNESS = 280;
+const JELLY_DAMPING = 9;
+// Impact speed (px/s) that squashes a card by its full amount, and the most it squashes.
+const SQUISH_SPEED = 1800;
+const SQUISH_MAX = 0.32;
+// Below this impact speed a bump is silent (the drift itself never makes a sound).
+const BUMP_SOUND_SPEED = 260;
+const PINCH_MIN = 0.55;
+const PINCH_MAX = 2.2;
+const REMEASURE_SECONDS = 0.3;
 
-export function createIdeas(section, { onTap, onFling } = {}) {
+export function createIdeas(section, sounds = {}) {
   const field = section.querySelector('.ideas-field');
   const center = section.querySelector('.ideas-center');
   const foot = section.querySelector('.ideas-foot');
   const back = section.querySelector('.ideas-back');
+  const peekAgain = section.querySelector('[data-again]');
   const opened = section.querySelector('.idea-open');
   const openedTitle = opened.querySelector('.idea-open-title');
   const openedDetail = opened.querySelector('.idea-open-detail');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const bodies = [...field.querySelectorAll('.idea')].map((element) => ({ element, x: 0, y: 0, vx: 0, vy: 0, w: 0, h: 0, held: false, away: false }));
+  const bodies = [...field.querySelectorAll('.idea')].map((element, index) => ({
+    element, index, x: 0, y: 0, vx: 0, vy: 0, w: 0, h: 0,
+    // held: a finger is on it. away: it's the open card. leaving: thrown off the board. out: gone.
+    held: false, away: false, leaving: false, out: false,
+    sx: 1, sy: 1, svx: 0, svy: 0, targetX: 1, targetY: 1, swell: 0, swelling: false, bumpedAt: 0,
+  }));
   let frame = 0;
   let lastTime = 0;
+  let clock = 0;
   let placed = false;
   let openBody = null;
   let walls = { left: 0, top: 0, right: 0, bottom: 0 };
   let blockers = [];
+  let sinceMeasure = 0;
+
+  const boxOf = (element, box) => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left - box.left - GAP, top: rect.top - box.top - GAP, right: rect.right - box.left + GAP, bottom: rect.bottom - box.top + GAP };
+  };
 
   function measure() {
     const box = section.getBoundingClientRect();
     walls = { left: 0, top: 0, right: box.width, bottom: box.height };
     // The fixed cards, the back pill and the footer are walls the floaters bounce off.
-    blockers = [center, back, foot].map((element) => {
-      const rect = element.getBoundingClientRect();
-      return { left: rect.left - box.left - GAP, top: rect.top - box.top - GAP, right: rect.right - box.left + GAP, bottom: rect.bottom - box.top + GAP };
-    });
+    blockers = [center, back, foot].map((element) => boxOf(element, box));
     for (const body of bodies) {
       body.w = body.element.offsetWidth;
       body.h = body.element.offsetHeight;
     }
   }
 
-  const overlaps = (a, b) => Math.abs(a.x - b.x) * 2 < a.w + b.w + GAP * 2 && Math.abs(a.y - b.y) * 2 < a.h + b.h + GAP * 2;
-  const hitsBlocker = (body) => blockers.some((block) => body.x + body.w / 2 > block.left && body.x - body.w / 2 < block.right && body.y + body.h / 2 > block.top && body.y - body.h / 2 < block.bottom);
+  // Collisions use the card's current size, so a stretched card shoves the others out of its way.
+  const halfW = (body) => (body.w * body.sx) / 2;
+  const halfH = (body) => (body.h * body.sy) / 2;
+  const inPlay = (body) => !body.away && !body.out && !body.leaving;
+  const overlaps = (a, b) => Math.abs(a.x - b.x) < halfW(a) + halfW(b) + GAP && Math.abs(a.y - b.y) < halfH(a) + halfH(b) + GAP;
+  const touches = (body, block) => body.x + halfW(body) > block.left && body.x - halfW(body) < block.right && body.y + halfH(body) > block.top && body.y - halfH(body) < block.bottom;
+  const hitsBlocker = (body) => blockers.some((block) => touches(body, block));
+
+  function scatter(body, others) {
+    for (let attempt = 0; attempt < 300; attempt++) {
+      body.x = walls.left + body.w / 2 + Math.random() * (walls.right - walls.left - body.w);
+      body.y = walls.top + body.h / 2 + Math.random() * (walls.bottom - walls.top - body.h);
+      if (!hitsBlocker(body) && !others.some((other) => overlaps(body, other))) break;
+    }
+    const angle = Math.random() * Math.PI * 2;
+    body.vx = Math.cos(angle) * DRIFT_SPEED;
+    body.vy = Math.sin(angle) * DRIFT_SPEED;
+  }
 
   // Scattered in the open space, no two touching; a random slow drift each.
   function place() {
     measure();
     const done = [];
     for (const body of bodies) {
-      for (let attempt = 0; attempt < 200; attempt++) {
-        body.x = walls.left + body.w / 2 + Math.random() * (walls.right - walls.left - body.w);
-        body.y = walls.top + body.h / 2 + Math.random() * (walls.bottom - walls.top - body.h);
-        if (!hitsBlocker(body) && !done.some((other) => overlaps(body, other))) break;
-      }
-      const angle = Math.random() * Math.PI * 2;
-      body.vx = Math.cos(angle) * DRIFT_SPEED;
-      body.vy = Math.sin(angle) * DRIFT_SPEED;
+      scatter(body, done);
       done.push(body);
     }
     placed = true;
   }
 
-  // Pushes two overlapping boxes apart along the shallower axis and swaps their speed along it, like
+  // A hit squashes the card along the hit and bulges it the other way; the spring wobbles it back.
+  function squish(body, axis, impact) {
+    if (impact < 60) return;
+    const amount = Math.min(SQUISH_MAX, (impact / SQUISH_SPEED) * SQUISH_MAX);
+    if (axis === 'x') {
+      body.svx -= amount * 22;
+      body.svy += amount * 14;
+    } else {
+      body.svy -= amount * 22;
+      body.svx += amount * 14;
+    }
+    if (impact > BUMP_SOUND_SPEED && clock - body.bumpedAt > 0.12) {
+      body.bumpedAt = clock;
+      sounds.onBump?.(Math.min(1, impact / SQUISH_SPEED), body.index);
+    }
+  }
+
+  // Pushes two overlapping cards apart along the shallower axis and swaps their speed along it, like
   // two equal cards bumping.
   function separate(a, b) {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
-    const overlapX = (a.w + b.w) / 2 + GAP - Math.abs(dx);
-    const overlapY = (a.h + b.h) / 2 + GAP - Math.abs(dy);
+    const overlapX = halfW(a) + halfW(b) + GAP - Math.abs(dx);
+    const overlapY = halfH(a) + halfH(b) + GAP - Math.abs(dy);
     if (overlapX <= 0 || overlapY <= 0) return;
     const aFixed = a.held;
     const bFixed = b.held;
+    if (aFixed && bFixed) return;
     const share = aFixed ? 0 : bFixed ? 1 : 0.5;
-    if (overlapX < overlapY) {
-      const sign = Math.sign(dx) || 1;
-      a.x -= sign * overlapX * share;
-      b.x += sign * overlapX * (1 - share);
-      if ((b.vx - a.vx) * sign < 0) [a.vx, b.vx] = [aFixed ? a.vx : b.vx, bFixed ? b.vx : a.vx];
-    } else {
-      const sign = Math.sign(dy) || 1;
-      a.y -= sign * overlapY * share;
-      b.y += sign * overlapY * (1 - share);
-      if ((b.vy - a.vy) * sign < 0) [a.vy, b.vy] = [aFixed ? a.vy : b.vy, bFixed ? b.vy : a.vy];
+    const axis = overlapX < overlapY ? 'x' : 'y';
+    const speed = axis === 'x' ? 'vx' : 'vy';
+    const sign = Math.sign(axis === 'x' ? dx : dy) || 1;
+    const overlap = axis === 'x' ? overlapX : overlapY;
+    a[axis] -= sign * overlap * share;
+    b[axis] += sign * overlap * (1 - share);
+    const closing = (b[speed] - a[speed]) * sign;
+    if (closing < 0) {
+      // A held card is a wall: the other one bounces straight back off it.
+      if (aFixed) b[speed] = Math.abs(b[speed]) * sign * WALL_BOUNCE;
+      else if (bFixed) a[speed] = -Math.abs(a[speed]) * sign * WALL_BOUNCE;
+      else [a[speed], b[speed]] = [b[speed], a[speed]];
+      if (!aFixed) squish(a, axis, -closing);
+      if (!bFixed) squish(b, axis, -closing);
     }
   }
 
   // Bounces a card off a fixed box (a blocker) the same way.
   function bounceOff(body, block) {
-    const halfW = body.w / 2;
-    const halfH = body.h / 2;
-    if (body.x + halfW <= block.left || body.x - halfW >= block.right || body.y + halfH <= block.top || body.y - halfH >= block.bottom) return;
+    if (!touches(body, block)) return;
     const pushes = [
-      [block.left - (body.x + halfW), 'x', -1], [block.right - (body.x - halfW), 'x', 1],
-      [block.top - (body.y + halfH), 'y', -1], [block.bottom - (body.y - halfH), 'y', 1],
+      [block.left - (body.x + halfW(body)), 'x', -1], [block.right - (body.x - halfW(body)), 'x', 1],
+      [block.top - (body.y + halfH(body)), 'y', -1], [block.bottom - (body.y - halfH(body)), 'y', 1],
     ].sort((p, q) => Math.abs(p[0]) - Math.abs(q[0]));
     const [amount, axis, direction] = pushes[0];
     body[axis] += amount;
     const speed = axis === 'x' ? 'vx' : 'vy';
-    if (body[speed] * direction < 0) body[speed] = -body[speed] * WALL_BOUNCE;
+    if (body[speed] * direction < 0) {
+      squish(body, axis, Math.abs(body[speed]));
+      body[speed] = -body[speed] * WALL_BOUNCE;
+    }
+  }
+
+  function bounceWalls(body) {
+    if (body.x - halfW(body) < walls.left) { body.x = walls.left + halfW(body); if (body.vx < 0) { squish(body, 'x', -body.vx); body.vx = -body.vx * WALL_BOUNCE; } }
+    if (body.x + halfW(body) > walls.right) { body.x = walls.right - halfW(body); if (body.vx > 0) { squish(body, 'x', body.vx); body.vx = -body.vx * WALL_BOUNCE; } }
+    if (body.y - halfH(body) < walls.top) { body.y = walls.top + halfH(body); if (body.vy < 0) { squish(body, 'y', -body.vy); body.vy = -body.vy * WALL_BOUNCE; } }
+    if (body.y + halfH(body) > walls.bottom) { body.y = walls.bottom - halfH(body); if (body.vy > 0) { squish(body, 'y', body.vy); body.vy = -body.vy * WALL_BOUNCE; } }
+  }
+
+  function stepJelly(body, dt) {
+    if (body.swelling) body.swell = Math.min(1, body.swell + dt / SWELL_SECONDS);
+    // Swelling wobbles: the two axes breathe against each other while it grows.
+    const swellScale = 1 + (SWELL_MAX - 1) * body.swell;
+    const wobble = body.swelling ? 0.035 * body.swell * Math.sin(clock * 19) : 0;
+    const goalX = body.targetX * swellScale + wobble;
+    const goalY = body.targetY * swellScale - wobble;
+    body.svx += ((goalX - body.sx) * JELLY_STIFFNESS - body.svx * JELLY_DAMPING) * dt;
+    body.svy += ((goalY - body.sy) * JELLY_STIFFNESS - body.svy * JELLY_DAMPING) * dt;
+    body.sx = Math.max(0.4, body.sx + body.svx * dt);
+    body.sy = Math.max(0.4, body.sy + body.svy * dt);
   }
 
   function step(dt) {
+    clock += dt;
     for (const body of bodies) {
-      if (body.held || body.away) continue;
+      if (body.out || body.away) continue;
+      stepJelly(body, dt);
+      if (body.held) continue;
+      if (body.leaving) {
+        body.x += body.vx * dt;
+        body.y += body.vy * dt;
+        const margin = Math.max(body.w, body.h);
+        if (body.x < walls.left - margin || body.x > walls.right + margin || body.y < walls.top - margin || body.y > walls.bottom + margin) {
+          goOut(body);
+        }
+        continue;
+      }
       // A flung card eases back down toward a gentle drift, never to a stop.
       const speed = Math.hypot(body.vx, body.vy);
       if (speed > DRIFT_SPEED) {
@@ -121,20 +215,26 @@ export function createIdeas(section, { onTap, onFling } = {}) {
       }
       body.x += body.vx * dt;
       body.y += body.vy * dt;
-      if (body.x - body.w / 2 < walls.left) { body.x = walls.left + body.w / 2; body.vx = Math.abs(body.vx) * WALL_BOUNCE; }
-      if (body.x + body.w / 2 > walls.right) { body.x = walls.right - body.w / 2; body.vx = -Math.abs(body.vx) * WALL_BOUNCE; }
-      if (body.y - body.h / 2 < walls.top) { body.y = walls.top + body.h / 2; body.vy = Math.abs(body.vy) * WALL_BOUNCE; }
-      if (body.y + body.h / 2 > walls.bottom) { body.y = walls.bottom - body.h / 2; body.vy = -Math.abs(body.vy) * WALL_BOUNCE; }
+      bounceWalls(body);
       for (const block of blockers) bounceOff(body, block);
     }
-    const active = bodies.filter((body) => !body.away);
-    for (let i = 0; i < active.length; i++) for (let j = i + 1; j < active.length; j++) separate(active[i], active[j]);
+    // Shoving two cards apart can push one into a wall or under the fixed cards, where it hides, so
+    // the walls get the last word on every pass.
+    const active = bodies.filter(inPlay);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < active.length; i++) for (let j = i + 1; j < active.length; j++) separate(active[i], active[j]);
+      for (const body of active) {
+        if (body.held) continue;
+        bounceWalls(body);
+        for (const block of blockers) bounceOff(body, block);
+      }
+    }
   }
 
   function render() {
     for (const body of bodies) {
-      if (body.away) continue;
-      body.element.style.transform = `translate(${(body.x - body.w / 2).toFixed(1)}px, ${(body.y - body.h / 2).toFixed(1)}px)`;
+      if (body.away || body.out) continue;
+      body.element.style.transform = `translate(${(body.x - body.w / 2).toFixed(1)}px, ${(body.y - body.h / 2).toFixed(1)}px) scale(${body.sx.toFixed(3)}, ${body.sy.toFixed(3)})`;
     }
   }
 
@@ -142,42 +242,157 @@ export function createIdeas(section, { onTap, onFling } = {}) {
     frame = requestAnimationFrame(loop);
     const dt = Math.min(0.05, lastTime ? (now - lastTime) / 1000 : 0);
     lastTime = now;
+    // iOS moves things without always firing resize (the toolbar sliding, the page settling after
+    // the pull back), so the walls are re-read a few times a second rather than trusted.
+    sinceMeasure += dt;
+    if (sinceMeasure > REMEASURE_SECONDS) { sinceMeasure = 0; measure(); }
     if (!reducedMotion) step(dt);
+    else clock += dt;
     render();
   }
 
-  // --- Touch: drag a card around; let go fast and it's flung; barely move and it's a tap.
+  // --- Leaving the board, and the empty board.
+  const allOut = () => bodies.every((body) => body.out);
+
+  function goOut(body) {
+    body.leaving = false;
+    body.out = true;
+    body.held = false;
+    body.element.classList.add('gone');
+    if (allOut()) cleared();
+  }
+
+  function cleared() {
+    section.classList.add('cleared');
+    sounds.onCleared?.();
+  }
+
+  // Every card pops back in where there's room, with a jelly overshoot.
+  function bringBack() {
+    section.classList.remove('cleared');
+    measure();
+    const inside = bodies.filter((body) => !body.out);
+    for (const body of bodies) {
+      if (!body.out) continue;
+      body.out = false;
+      body.leaving = false;
+      body.targetX = body.targetY = 1;
+      body.sx = body.sy = 0.4;
+      body.svx = body.svy = 2 + Math.random() * 3;
+      body.element.classList.remove('gone');
+      scatter(body, inside);
+      inside.push(body);
+    }
+    sounds.onReturn?.();
+  }
+  peekAgain?.addEventListener('click', bringBack);
+
+  // --- Touch: drag, fling, tap, hold to swell, two fingers to stretch.
   for (const body of bodies) {
     const { element } = body;
+    const fingers = new Map();
     let drag = null;
+    let pinch = null;
+    let holdTimer = 0;
+
+    const pinchSpread = () => {
+      const [a, b] = [...fingers.values()];
+      return { dx: Math.abs(a.x - b.x), dy: Math.abs(a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+    };
+
+    function endSwell() {
+      clearTimeout(holdTimer);
+      const was = body.swell;
+      body.swelling = false;
+      body.swell = 0;
+      return was;
+    }
+
     element.addEventListener('pointerdown', (event) => {
+      if (body.out || body.leaving) return;
       event.stopPropagation();
       element.setPointerCapture(event.pointerId);
-      drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, lastX: event.clientX, lastY: event.clientY, lastT: event.timeStamp, vx: 0, vy: 0, moved: false };
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       body.held = true;
+      if (fingers.size === 1) {
+        drag = { startX: event.clientX, startY: event.clientY, lastT: event.timeStamp, vx: 0, vy: 0, moved: false };
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(() => {
+          if (!drag || drag.moved || pinch) return;
+          body.swelling = true;
+          sounds.onSwell?.(body.index);
+        }, HOLD_MS);
+      } else if (fingers.size === 2) {
+        endSwell();
+        if (drag) drag.moved = true;
+        pinch = { ...pinchSpread(), fromX: body.targetX, fromY: body.targetY };
+      }
     });
+
     element.addEventListener('pointermove', (event) => {
-      if (!drag || event.pointerId !== drag.id) return;
+      const finger = fingers.get(event.pointerId);
+      if (!finger) return;
+      const lastX = finger.x;
+      const lastY = finger.y;
+      finger.x = event.clientX;
+      finger.y = event.clientY;
+      if (pinch && fingers.size >= 2) {
+        // Each axis follows how far apart the fingers are along it, padded so a nearly level pinch
+        // doesn't blow the other axis up.
+        const spread = pinchSpread();
+        body.targetX = Math.min(PINCH_MAX, Math.max(PINCH_MIN, (pinch.fromX * (spread.dx + 100)) / (pinch.dx + 100)));
+        body.targetY = Math.min(PINCH_MAX, Math.max(PINCH_MIN, (pinch.fromY * (spread.dy + 100)) / (pinch.dy + 100)));
+        body.x += spread.mx - pinch.mx;
+        body.y += spread.my - pinch.my;
+        pinch.mx = spread.mx;
+        pinch.my = spread.my;
+        sounds.onStretch?.(Math.min(1, Math.abs(body.targetX - 1) + Math.abs(body.targetY - 1)));
+        return;
+      }
+      if (!drag) return;
       const dt = Math.max(1, event.timeStamp - drag.lastT) / 1000;
-      drag.vx += ((event.clientX - drag.lastX) / dt - drag.vx) * 0.5;
-      drag.vy += ((event.clientY - drag.lastY) / dt - drag.vy) * 0.5;
-      body.x += event.clientX - drag.lastX;
-      body.y += event.clientY - drag.lastY;
-      drag.lastX = event.clientX;
-      drag.lastY = event.clientY;
+      drag.vx += ((event.clientX - lastX) / dt - drag.vx) * 0.5;
+      drag.vy += ((event.clientY - lastY) / dt - drag.vy) * 0.5;
+      body.x += event.clientX - lastX;
+      body.y += event.clientY - lastY;
       drag.lastT = event.timeStamp;
-      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > TAP_PX) drag.moved = true;
+      if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > TAP_PX) {
+        drag.moved = true;
+        if (body.swelling) endSwell();
+      }
     });
+
     const release = (event) => {
-      if (!drag || event.pointerId !== drag.id) return;
+      if (!fingers.has(event.pointerId)) return;
+      fingers.delete(event.pointerId);
+      if (pinch) {
+        if (fingers.size < 2) {
+          // Letting go of the stretch: it springs back with a slap.
+          const stretched = Math.abs(body.targetX - 1) + Math.abs(body.targetY - 1);
+          body.targetX = body.targetY = 1;
+          pinch = null;
+          sounds.onStretch?.(0);
+          if (stretched > 0.15) sounds.onSnap?.(Math.min(1, stretched), body.index);
+        }
+        if (fingers.size > 0) return;
+        body.held = false;
+        drag = null;
+        return;
+      }
+      if (fingers.size > 0) return;
       body.held = false;
-      if (!drag.moved) {
+      const swelled = endSwell();
+      if (!drag) return;
+      const { vx, vy, moved } = drag;
+      drag = null;
+      if (swelled > 0) {
+        open(body, true);
+      } else if (!moved) {
         open(body);
       } else {
-        throwBody(body, drag.vx, drag.vy);
-        onFling?.();
+        throwBody(body, vx, vy);
+        sounds.onFling?.(body.index);
       }
-      drag = null;
     };
     element.addEventListener('pointerup', release);
     element.addEventListener('pointercancel', release);
@@ -188,13 +403,19 @@ export function createIdeas(section, { onTap, onFling } = {}) {
 
   function throwBody(body, vx, vy) {
     const speed = Math.hypot(vx, vy);
+    if (speed > EXIT_SPEED) {
+      body.leaving = true;
+      body.vx = vx;
+      body.vy = vy;
+      return;
+    }
     const scale = speed > MAX_FLING_SPEED ? MAX_FLING_SPEED / speed : 1;
     body.vx = vx * scale;
     body.vy = vy * scale;
   }
 
   // --- Open: the card's point, big in the middle. Fling it, or tap outside, to send it back.
-  function open(body) {
+  function open(body, popped = false) {
     if (openBody) close(0, 0);
     openBody = body;
     body.away = true;
@@ -206,13 +427,14 @@ export function createIdeas(section, { onTap, onFling } = {}) {
       mark.textContent = body.element.dataset.source;
       openedDetail.append(mark);
     }
+    opened.classList.toggle('popped', popped);
     opened.hidden = false;
     requestAnimationFrame(() => opened.classList.add('shown'));
     section.classList.add('reading');
-    onTap?.();
+    sounds.onTap?.(body.index, popped);
   }
 
-  // The card comes back from where the open one was, carrying the throw.
+  // The card comes back from where the open one was, carrying the throw (a hard one sends it off).
   function close(vx, vy) {
     if (!openBody) return;
     const body = openBody;
@@ -222,6 +444,8 @@ export function createIdeas(section, { onTap, onFling } = {}) {
     body.x = box.left - sectionBox.left + box.width / 2;
     body.y = box.top - sectionBox.top + box.height / 2;
     body.away = false;
+    body.sx = body.sy = 1.4;
+    body.svx = body.svy = 0;
     body.element.classList.remove('gone');
     throwBody(body, vx || (Math.random() - 0.5) * 600, vy || (Math.random() - 0.5) * 600);
     opened.classList.remove('shown');
@@ -253,8 +477,9 @@ export function createIdeas(section, { onTap, onFling } = {}) {
     const { vx, vy } = openDrag;
     openDrag = null;
     if (flung) {
+      const { index } = openBody;
       close(vx, vy);
-      onFling?.();
+      sounds.onFling?.(index);
     }
     opened.style.translate = '';
   };
@@ -283,6 +508,8 @@ export function createIdeas(section, { onTap, onFling } = {}) {
       cancelAnimationFrame(frame);
       frame = 0;
       if (openBody) close(0, 0);
+      // An emptied board is full again next visit.
+      if (allOut()) setTimeout(bringBack, 600);
     },
   };
 }

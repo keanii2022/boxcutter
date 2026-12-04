@@ -76,7 +76,6 @@
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       </button>
     </header>
-    <p class="room-status" aria-hidden="true"><i></i><span class="idle">jack's on the clock</span><span class="busy">jack's thinking it over</span></p>
     <div class="log" aria-live="polite"></div>
     <div class="quick" hidden></div>
     <form class="reply" hidden autocomplete="on">
@@ -140,12 +139,31 @@
       </article>
     </div>
     <div class="ideas-field" aria-label="Tap one to read more">
-      <button type="button" class="idea" data-detail="Missed calls get picked up day and night. He gets the details and books the job.">Every call, even at 9pm</button>
+      <button type="button" class="idea big" data-detail="Missed calls get picked up day and night. He gets the details and books the job.">Every call, even at 9pm</button>
+      <button type="button" class="idea big amber" data-detail="Only 1 in 7 callers leave a voicemail. The rest just hang up. Jack picks up." data-source="1">1 in 7</button>
       <button type="button" class="idea" data-detail="Appointments booked and reminders sent. He chases the no-shows, so nobody plays phone tag.">Booked and reminded</button>
       <button type="button" class="idea" data-detail="Open quotes and leads get followed up, so work doesn't go quiet on you.">Nothing slips</button>
       <button type="button" class="idea" data-detail="Invoices, proposals and intake forms, put together from what your customers tell him.">Paperwork, handled</button>
-      <button type="button" class="idea amber" data-detail="Only 1 in 7 callers leave a voicemail. The rest just hang up. Jack picks up." data-source="1">1 in 7</button>
       <button type="button" class="idea" data-detail="He doesn't replace your people. He frees them up for the work only they can do.">Frees your people up</button>
+      <button type="button" class="idea" data-detail="Everything starts as a draft for your OK. You decide what he's allowed to send on his own.">He asks first</button>
+      <button type="button" class="idea small" data-detail="He gets the what, where and when up front, so you can quote without the back-and-forth.">Quotes, ready to go</button>
+      <button type="button" class="idea small" data-detail="One tap stops everything going out. Stopping him is never harder than starting him.">Pause in one tap</button>
+      <button type="button" class="idea small" data-detail="He speaks English or Spanish, whichever your customer writes in.">Habla español</button>
+      <button type="button" class="idea small" data-detail="Every morning he texts you what he did and what needs you.">Morning check-in</button>
+      <button type="button" class="idea small amber" data-detail="Don't need your calls answered? For $200 a month he handles your texts and email instead.">No phone calls, $200</button>
+      <button type="button" class="idea small" data-detail="Pay for the year and you pay for 10 months, not 12. Paying quarterly takes 5% off.">2 months free</button>
+      <button type="button" class="idea small" data-detail="No long contract. Give 30 days' notice and you're done.">30 days to cancel</button>
+    </div>
+    <!-- Clear every card off the board and Jack peeks up from the bottom. -->
+    <div class="ideas-peek" aria-live="polite">
+      <div class="peek-bubble">
+        <p>That's the gist. Wanna talk?</p>
+        <div class="peek-actions">
+          <button type="button" data-back>Talk to Jack</button>
+          <button type="button" data-again>bring them back</button>
+        </div>
+      </div>
+      <div class="peek-head" aria-hidden="true"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i></div>
     </div>
     <div class="idea-open" aria-live="polite" hidden>
       <p class="idea-open-title"></p>
