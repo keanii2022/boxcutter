@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // Synthesized wet, rubbery sounds for the box: droplet plips, low blorps, a rubber creak while it's
 // stretched, a band-snap when it lets go. On by default but quiet; the button mutes it for the session.
 // iOS only starts audio inside a user gesture, so the AudioContext is made on the first touch.
@@ -128,7 +129,7 @@ export function createSound(button) {
 
   function render() {
     button.setAttribute('aria-pressed', String(enabled));
-    button.setAttribute('aria-label', enabled ? 'Sound on' : 'Sound off');
+    button.setAttribute('aria-label', t(enabled ? 'sound.on' : 'sound.off'));
     button.classList.toggle('on', enabled);
   }
 

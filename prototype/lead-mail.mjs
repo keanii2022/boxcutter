@@ -61,7 +61,7 @@ function htmlOf(record) {
     .map((line) => `<p style="margin:0 0 8px"><b>${line.from === 'you' ? escape(record.plan.Name || 'Them') : 'Jack'}:</b> ${escape(line.text)}</p>`)
     .join('');
   return `<div style="font:15px/1.5 -apple-system,Helvetica,Arial,sans-serif;color:#111">
-<p style="margin:0 0 12px"><b>${readOf(record).toUpperCase()}</b> · ${record.booked ? 'booked a call' : 'no call booked yet'}</p>
+<p style="margin:0 0 12px"><b>${readOf(record).toUpperCase()}</b> · ${record.booked ? 'booked a call' : 'no call booked yet'}${record.lang === 'es' ? ' · chatted in Spanish' : ''}</p>
 <table style="border-collapse:collapse;margin:0 0 20px">${rows}</table>
 <p style="margin:0 0 8px;color:#777">The chat</p>${lines}</div>`;
 }
@@ -69,5 +69,5 @@ function htmlOf(record) {
 function textOf(record) {
   const rows = Object.entries(record.plan).map(([label, value]) => `${label}: ${value}`).join('\n');
   const lines = record.transcript.map((line) => `${line.from === 'you' ? record.plan.Name || 'Them' : 'Jack'}: ${line.text}`).join('\n');
-  return `${readOf(record).toUpperCase()} · ${record.booked ? 'booked a call' : 'no call booked yet'}\n\n${rows}\n\nThe chat\n${lines}`;
+  return `${readOf(record).toUpperCase()} · ${record.booked ? 'booked a call' : 'no call booked yet'}${record.lang === 'es' ? ' · chatted in Spanish' : ''}\n\n${rows}\n\nThe chat\n${lines}`;
 }

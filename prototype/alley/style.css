@@ -42,6 +42,54 @@ body {
   opacity: 0.6;
 }
 
+/* English / Español, beside the sound button on every screen. */
+#lang {
+  position: fixed;
+  top: calc(19px + env(safe-area-inset-top));
+  right: calc(56px + env(safe-area-inset-right));
+  z-index: 60;
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.05);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.7);
+  font: 400 11px/1 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.3s ease, color 0.3s ease;
+}
+
+#lang:hover,
+#lang:focus-visible {
+  border-color: rgba(240, 166, 64, 0.5);
+  color: #fff;
+}
+
+/* The floating cards' back pill takes the top middle, so the button moves to the free corner. */
+#ideas.open ~ #lang {
+  right: auto;
+  left: calc(14px + env(safe-area-inset-left));
+}
+
+/* The language switch: letters shuffle in amber, then each line lands with a small pop. */
+.lang-scrambling {
+  color: #f0b46a !important;
+}
+
+.lang-pop {
+  animation: lang-pop 0.42s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+/* No transform here: the floating cards are placed with transform, and a pop would yank them. */
+@keyframes lang-pop {
+  0% { text-shadow: 0 0 16px rgba(240, 166, 64, 0.9); }
+  100% { text-shadow: none; }
+}
+
 #sound .wave,
 #sound.on .mute {
   display: none;
@@ -2661,7 +2709,7 @@ body.lost #meet {
   letter-spacing: -0.01em;
 }
 
-.price-line span {
+.price-line span:not(.plain) {
   color: rgba(255, 255, 255, 0.45);
   font-weight: 500;
 }

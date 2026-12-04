@@ -10,6 +10,10 @@ import { createTaskPops } from './pops.js';
 import { createJack, jackStudioFragment } from './jack.js';
 import { createChat } from './chat.js';
 import { createIdeas } from './ideas.js';
+import { startLanguage, onLangChange, t, retext } from './i18n.js';
+
+// Before anything writes text, so a returning Spanish visitor never sees English flash first.
+startLanguage();
 
 const CAMERA_FOV = 38;
 const CAMERA_HEIGHT = 1.0;
@@ -1442,25 +1446,39 @@ const GLIMPSE_MS = 5600;
 const GLIMPSE_FADE_MS = 450;
 {
   const glimpse = yours.querySelector('.ask');
-  const glimpses = glimpse.dataset.glimpses.split('|').map((pair) => pair.split(':'));
-  // The first one matches the HTML; the rest come in a fresh order each visit.
-  for (let i = glimpses.length - 1; i > 1; i--) {
+  const glimpseWho = glimpse.querySelector('.who');
+  const glimpseWhat = glimpse.querySelector('.what');
+  // The same order in both languages, so switching keeps the business on screen. The first one
+  // matches the HTML; the rest come in a fresh order each visit.
+  const order = t('glimpses').map((_, index) => index);
+  for (let i = order.length - 1; i > 1; i--) {
     const j = 1 + Math.floor(Math.random() * i);
-    [glimpses[i], glimpses[j]] = [glimpses[j], glimpses[i]];
+    [order[i], order[j]] = [order[j], order[i]];
   }
   let glimpseIndex = 0;
-  const showGlimpse = ([who, what]) => {
-    const name = document.createElement('b');
-    name.textContent = `for ${who}`;
-    glimpse.replaceChildren(name, ` — ${what}`);
+  const glimpseText = (index) => {
+    const [who, what] = t('glimpses')[order[index]];
+    return [t('glimpse.for', { who }), what];
   };
+  const showGlimpse = (index, animate = false) => {
+    const [who, what] = glimpseText(index);
+    if (animate) {
+      retext(glimpseWho, who);
+      retext(glimpseWhat, what, 80);
+    } else {
+      glimpseWho.textContent = who;
+      glimpseWhat.textContent = what;
+    }
+  };
+  showGlimpse(0);
+  onLangChange(() => showGlimpse(glimpseIndex, true));
   if (!reducedMotion) {
     setInterval(() => {
       if (document.hidden || yours.style.opacity === '0.000') return;
       glimpse.classList.add('swap');
       setTimeout(() => {
-        glimpseIndex = (glimpseIndex + 1) % glimpses.length;
-        showGlimpse(glimpses[glimpseIndex]);
+        glimpseIndex = (glimpseIndex + 1) % order.length;
+        showGlimpse(glimpseIndex);
         glimpse.classList.remove('swap');
         tryOnShape();
       }, GLIMPSE_FADE_MS);

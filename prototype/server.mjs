@@ -32,6 +32,9 @@ const PLAN_ID = /^[a-z0-9-]{8,40}$/;
 loadEnvFile(path.join(here, '.env.local'));
 const client = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
 const SYSTEM = buildSystemPrompt();
+const SPANISH_SITE = `
+
+The visitor is on the Spanish version of the site. Reply in natural, casual Latin American Spanish (tú), like a friendly local, never stiff or machine-translated. Keep plan names (Starter, Busy, Packed, No phone calls) and prices exactly as they are.`;
 const leadMail = createLeadMail({
   apiKey: process.env.RESEND_API_KEY,
   to: process.env.LEAD_EMAIL_TO || 'keani@boxcuttersf.com',
@@ -85,7 +88,7 @@ async function handleJack(request, response) {
       model: MODEL,
       max_tokens: MAX_TOKENS,
       output_config: { effort: 'low' },
-      system: SYSTEM,
+      system: body.lang === 'es' ? SYSTEM + SPANISH_SITE : SYSTEM,
       tools: TOOLS,
       messages: conversation,
     });
@@ -156,6 +159,7 @@ async function savePlan(request, response) {
   const record = {
     savedAt: new Date().toISOString(),
     booked: Boolean(body.booked),
+    lang: body.lang === 'es' ? 'es' : 'en',
     plan: body.plan ?? {},
     facts: body.facts ?? {},
     transcript: Array.isArray(body.transcript) ? body.transcript.slice(-80) : [],
