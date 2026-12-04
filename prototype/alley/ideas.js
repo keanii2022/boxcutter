@@ -33,6 +33,13 @@ const BUMP_SOUND_SPEED = 260;
 const PINCH_MIN = 0.55;
 const PINCH_MAX = 2.2;
 const REMEASURE_SECONDS = 0.3;
+// A short phone can't hold every card above and below the middle ones without them piling up and
+// shoving each other forever. Each strip is filled to this share of its area; the cards that don't
+// fit rest offstage and take turns, one swap every ROTATE_SECONDS, so every point still shows up.
+const MAX_FILL = 0.6;
+const REFILL_FILL = 0.55;
+const ROTATE_SECONDS = 6;
+const WEDGED_SECONDS = 0.9;
 
 export function createIdeas(section, sounds = {}) {
   const field = section.querySelector('.ideas-field');
@@ -43,11 +50,14 @@ export function createIdeas(section, sounds = {}) {
   const opened = section.querySelector('.idea-open');
   const openedTitle = opened.querySelector('.idea-open-title');
   const openedDetail = opened.querySelector('.idea-open-detail');
+  const openedCorner = opened.querySelector('.idea-open-corner');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const bodies = [...field.querySelectorAll('.idea')].map((element, index) => ({
     element, index, x: 0, y: 0, vx: 0, vy: 0, w: 0, h: 0,
     // held: a finger is on it. away: it's the open card. leaving: thrown off the board. out: gone.
-    held: false, away: false, leaving: false, out: false,
+    held: false, away: false, leaving: false, out: false, resting: false, shownAt: 0, restedAt: 0,
+    // The way into the small-business corner never takes a turn offstage.
+    keep: element.hasAttribute('data-corner-card'),
     sx: 1, sy: 1, svx: 0, svy: 0, targetX: 1, targetY: 1, swell: 0, swelling: false, bumpedAt: 0,
   }));
   let frame = 0;
@@ -58,6 +68,8 @@ export function createIdeas(section, sounds = {}) {
   let walls = { left: 0, top: 0, right: 0, bottom: 0 };
   let blockers = [];
   let sinceMeasure = 0;
+  let sinceRotate = 0;
+  let strips = [];
 
   const boxOf = (element, box) => {
     const rect = element.getBoundingClientRect();
@@ -68,7 +80,24 @@ export function createIdeas(section, sounds = {}) {
     const box = section.getBoundingClientRect();
     walls = { left: 0, top: 0, right: box.width, bottom: box.height };
     // The fixed cards, the back pill and the footer are walls the floaters bounce off.
-    blockers = [center, back, foot].map((element) => boxOf(element, box));
+    // The language pill sits over the board's top corner, so it's a wall too.
+    const lang = document.getElementById('lang');
+    blockers = [center, back, foot, ...(lang ? [lang] : [])].map((element) => boxOf(element, box));
+    const [middle, , footer] = blockers;
+    strips = [
+      { left: walls.left, right: walls.right, top: walls.top, bottom: middle.top },
+      { left: walls.left, right: walls.right, top: middle.bottom, bottom: Math.min(walls.bottom, footer.top) },
+    ];
+    for (const strip of strips) {
+      const height = Math.max(0, strip.bottom - strip.top);
+      let area = (strip.right - strip.left) * height;
+      for (const block of blockers.slice(1)) {
+        const overlapW = Math.min(strip.right, block.right) - Math.max(strip.left, block.left);
+        const overlapH = Math.min(strip.bottom, block.bottom) - Math.max(strip.top, block.top);
+        if (overlapW > 0 && overlapH > 0) area -= overlapW * overlapH;
+      }
+      strip.area = Math.max(0, area);
+    }
     for (const body of bodies) {
       body.w = body.element.offsetWidth;
       body.h = body.element.offsetHeight;
@@ -78,15 +107,15 @@ export function createIdeas(section, sounds = {}) {
   // Collisions use the card's current size, so a stretched card shoves the others out of its way.
   const halfW = (body) => (body.w * body.sx) / 2;
   const halfH = (body) => (body.h * body.sy) / 2;
-  const inPlay = (body) => !body.away && !body.out && !body.leaving;
+  const inPlay = (body) => !body.away && !body.out && !body.leaving && !body.resting;
   const overlaps = (a, b) => Math.abs(a.x - b.x) < halfW(a) + halfW(b) + GAP && Math.abs(a.y - b.y) < halfH(a) + halfH(b) + GAP;
   const touches = (body, block) => body.x + halfW(body) > block.left && body.x - halfW(body) < block.right && body.y + halfH(body) > block.top && body.y - halfH(body) < block.bottom;
   const hitsBlocker = (body) => blockers.some((block) => touches(body, block));
 
-  function scatter(body, others) {
+  function scatter(body, others, strip = walls) {
     for (let attempt = 0; attempt < 300; attempt++) {
-      body.x = walls.left + body.w / 2 + Math.random() * (walls.right - walls.left - body.w);
-      body.y = walls.top + body.h / 2 + Math.random() * (walls.bottom - walls.top - body.h);
+      body.x = strip.left + body.w / 2 + Math.random() * Math.max(0, strip.right - strip.left - body.w);
+      body.y = strip.top + body.h / 2 + Math.random() * Math.max(0, strip.bottom - strip.top - body.h);
       if (!hitsBlocker(body) && !others.some((other) => overlaps(body, other))) break;
     }
     const angle = Math.random() * Math.PI * 2;
@@ -94,12 +123,110 @@ export function createIdeas(section, sounds = {}) {
     body.vy = Math.sin(angle) * DRIFT_SPEED;
   }
 
-  // Scattered in the open space, no two touching; a random slow drift each.
+  // --- Room on the board: which strip a card is in, and how full each strip is.
+  const footprint = (body) => (body.w + GAP * 2) * (body.h + GAP * 2);
+  const stripOf = (body) => (body.y < (blockers[0].top + blockers[0].bottom) / 2 ? 0 : 1);
+  const onBoard = (body) => !body.out && !body.leaving && !body.resting;
+  function fillOf(index, extra = 0) {
+    const strip = strips[index];
+    if (!strip.area) return Infinity;
+    const used = bodies.filter((body) => onBoard(body) && !body.away && stripOf(body) === index).reduce((sum, body) => sum + footprint(body), 0);
+    return (used + extra) / strip.area;
+  }
+  // A kept card always gets a strip: the biggest one, cleared of other cards until it fits.
+  function makeRoom(body) {
+    const index = strips[0].area >= strips[1].area ? 0 : 1;
+    while (fillOf(index, footprint(body)) > MAX_FILL) {
+      const leaving = bodies.filter((other) => inPlay(other) && !other.held && !other.keep && stripOf(other) === index).sort((a, b) => a.shownAt - b.shownAt)[0];
+      if (!leaving) break;
+      rest(leaving);
+    }
+    return index;
+  }
+  const roomiest = (body) => [0, 1].filter((index) => fillOf(index, footprint(body)) <= REFILL_FILL).sort((a, b) => fillOf(a) - fillOf(b))[0];
+
+  function rest(body, animate = true) {
+    body.resting = true;
+    body.restedAt = clock;
+    body.element.classList.add('gone');
+    if (animate) {
+      body.targetX = body.targetY = 0.6;
+      setTimeout(() => { if (body.resting) body.targetX = body.targetY = 1; }, 400);
+    }
+  }
+
+  // Pops a resting card into a strip with room, with the same jelly overshoot as the return.
+  function wake(body, index) {
+    body.resting = false;
+    body.shownAt = clock;
+    body.targetX = body.targetY = 1;
+    body.sx = body.sy = 0.4;
+    body.svx = body.svy = 2 + Math.random() * 3;
+    body.element.classList.remove('gone');
+    scatter(body, bodies.filter((other) => other !== body && inPlay(other)), strips[index]);
+  }
+
+  // Too full: the card that's been up longest steps out. Room again: the longest-resting comes back.
+  function balance() {
+    for (const index of [0, 1]) {
+      while (fillOf(index) > MAX_FILL) {
+        const leaving = bodies.filter((body) => inPlay(body) && !body.held && !body.keep && stripOf(body) === index).sort((a, b) => a.shownAt - b.shownAt)[0];
+        if (!leaving) break;
+        rest(leaving);
+      }
+    }
+    // Two cards can wedge into a corner (under the back pill, against a wall) where every shove
+    // just pushes them back into each other. Stuck like that for a second, one steps out and comes
+    // back somewhere with room.
+    const active = bodies.filter((body) => inPlay(body) && !body.held);
+    const wedged = new Set();
+    for (let i = 0; i < active.length; i++) {
+      for (let j = i + 1; j < active.length; j++) {
+        const [a, b] = [active[i], active[j]];
+        if (Math.abs(a.x - b.x) < halfW(a) + halfW(b) - 2 && Math.abs(a.y - b.y) < halfH(a) + halfH(b) - 2) {
+          wedged.add(a.keep ? b : b.keep ? a : a.shownAt <= b.shownAt ? a : b);
+        }
+      }
+    }
+    for (const body of bodies) {
+      body.wedgedFor = wedged.has(body) ? (body.wedgedFor || 0) + REMEASURE_SECONDS : 0;
+      if (body.wedgedFor >= WEDGED_SECONDS) {
+        body.wedgedFor = 0;
+        rest(body);
+      }
+    }
+    for (const body of bodies.filter((other) => other.resting && clock - other.restedAt > 0.5).sort((a, b) => b.keep - a.keep || a.restedAt - b.restedAt)) {
+      const index = body.keep ? makeRoom(body) : roomiest(body);
+      if (index !== undefined) wake(body, index);
+    }
+  }
+
+  function rotate() {
+    const resting = bodies.filter((body) => body.resting).sort((a, b) => a.restedAt - b.restedAt);
+    if (!resting.length || openBody) return;
+    const oldest = bodies.filter((body) => inPlay(body) && !body.held && !body.keep).sort((a, b) => a.shownAt - b.shownAt)[0];
+    if (!oldest) return;
+    const index = stripOf(oldest);
+    rest(oldest);
+    if (fillOf(index, footprint(resting[0])) <= MAX_FILL) wake(resting[0], index);
+  }
+
+  // Scattered in the open space, no two touching, as many as fit; a random slow drift each.
   function place() {
     measure();
     const done = [];
-    for (const body of bodies) {
-      scatter(body, done);
+    // Kept cards claim their room first.
+    for (const body of [...bodies].sort((a, b) => b.keep - a.keep)) {
+      body.shownAt = clock;
+      // Off the board while placing, so the fill count only sees the cards already placed.
+      body.resting = true;
+      const index = body.keep ? strips[0].area >= strips[1].area ? 0 : 1 : roomiest(body);
+      if (index === undefined) {
+        rest(body, false);
+        continue;
+      }
+      body.resting = false;
+      scatter(body, done, strips[index]);
       done.push(body);
     }
     placed = true;
@@ -192,7 +319,7 @@ export function createIdeas(section, sounds = {}) {
     for (const body of bodies) {
       if (body.out || body.away) continue;
       stepJelly(body, dt);
-      if (body.held) continue;
+      if (body.held || body.resting) continue;
       if (body.leaving) {
         body.x += body.vx * dt;
         body.y += body.vy * dt;
@@ -245,7 +372,9 @@ export function createIdeas(section, sounds = {}) {
     // iOS moves things without always firing resize (the toolbar sliding, the page settling after
     // the pull back), so the walls are re-read a few times a second rather than trusted.
     sinceMeasure += dt;
-    if (sinceMeasure > REMEASURE_SECONDS) { sinceMeasure = 0; measure(); }
+    if (sinceMeasure > REMEASURE_SECONDS) { sinceMeasure = 0; measure(); balance(); }
+    sinceRotate += dt;
+    if (sinceRotate > ROTATE_SECONDS) { sinceRotate = 0; rotate(); }
     if (!reducedMotion) step(dt);
     else clock += dt;
     render();
@@ -279,8 +408,16 @@ export function createIdeas(section, sounds = {}) {
       body.targetX = body.targetY = 1;
       body.sx = body.sy = 0.4;
       body.svx = body.svy = 2 + Math.random() * 3;
+      body.shownAt = clock;
       body.element.classList.remove('gone');
-      scatter(body, inside);
+      body.resting = true;
+      const index = roomiest(body);
+      if (index === undefined) {
+        rest(body, false);
+        continue;
+      }
+      body.resting = false;
+      scatter(body, inside, strips[index]);
       inside.push(body);
     }
     sounds.onReturn?.();
@@ -427,6 +564,8 @@ export function createIdeas(section, sounds = {}) {
       mark.textContent = body.element.dataset.source;
       openedDetail.append(mark);
     }
+    // The website card carries a way into the small-business corner.
+    openedCorner.hidden = !('cornerCard' in body.element.dataset);
     opened.classList.toggle('popped', popped);
     opened.hidden = false;
     requestAnimationFrame(() => opened.classList.add('shown'));
@@ -456,6 +595,8 @@ export function createIdeas(section, sounds = {}) {
   let openDrag = null;
   opened.addEventListener('pointerdown', (event) => {
     event.stopPropagation();
+    // Grabbing the card would capture the pointer and swallow the link's click.
+    if (event.target.closest('[data-corner]')) return;
     opened.setPointerCapture(event.pointerId);
     openDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, t: event.timeStamp, vx: 0, vy: 0, dx: 0, dy: 0 };
   });

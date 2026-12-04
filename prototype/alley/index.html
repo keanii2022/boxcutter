@@ -27,14 +27,14 @@
   <img id="poster" src="media/box-poster.jpg" alt="" loading="lazy" hidden>
   <canvas id="goo"></canvas>
   <header id="intro">
-    <h1 class="logo" aria-label="boxcutter">
+    <h1 class="logo" aria-label="boxcutter" data-t-attr="aria-label:logo.name">
       <svg class="logo-box" viewBox="0 0 64 64" aria-hidden="true">
         <path d="M14 30 L6 12 L28 12 L34 30 Z M34 30 L36 12 L58 12 L50 30 Z" fill="#26262b"/>
         <path d="M14 30 L50 30 L50 58 L14 58 Z" fill="#0e0e10"/>
         <path d="M14 30 L6 12 L28 12 L34 30 M34 30 L36 12 L58 12 L50 30 M14 30 L50 30 L50 58 L14 58 Z" fill="none" stroke="#f4f2ef" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
         <path d="M34 30 L41 37 L31 43 L43 51 L35 58" fill="none" stroke="#ff6a1f" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
       </svg>
-      <span class="logo-word" aria-hidden="true"><span>box</span><svg class="logo-crack" viewBox="0 0 10 24"><path d="M5 0 L8 6 L2 10 L9 16 L4 24" fill="none" stroke="#ff6a1f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="logo-cut">cutter</span></span>
+      <span class="logo-word" aria-hidden="true"><span data-t="logo.first">box</span><svg class="logo-crack" viewBox="0 0 10 24"><path d="M5 0 L8 6 L2 10 L9 16 L4 24" fill="none" stroke="#ff6a1f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="logo-cut" data-t="logo.second">cutter</span></span>
     </h1>
   </header>
   <p id="yours-line" data-t="yours.line">This could be yours.</p>
@@ -153,6 +153,7 @@
       <button type="button" class="idea small" data-detail="Every morning he texts you what he did and what needs you." data-t="card.morning" data-t-attr="data-detail:card.morning.d">Morning check-in</button>
       <button type="button" class="idea small amber" data-detail="Don't need your calls answered? For $200 a month he handles your texts and email instead." data-t="card.noCalls" data-t-attr="data-detail:card.noCalls.d">No phone calls, $200</button>
       <button type="button" class="idea small" data-detail="Pay for the year and you pay for 10 months, not 12. Paying quarterly takes 5% off." data-t="card.free" data-t-attr="data-detail:card.free.d">2 months free</button>
+      <button type="button" class="idea small corner-card" data-corner-card data-detail="A website like this one, business setup, custom tools. Priced for a small shop." data-t="card.corner" data-t-attr="data-detail:card.corner.d">Need something else?</button>
       <button type="button" class="idea small" data-detail="No long contract. Give 30 days' notice and you're done." data-t="card.cancel" data-t-attr="data-detail:card.cancel.d">30 days to cancel</button>
     </div>
     <!-- Clear every card off the board and Jack peeks up from the bottom. -->
@@ -169,12 +170,14 @@
     <div class="idea-open" aria-live="polite" hidden>
       <p class="idea-open-title"></p>
       <p class="idea-open-detail"></p>
+      <a class="idea-open-corner" href="#corner" data-corner hidden data-t="idea.corner">See the small-business corner &rarr;</a>
       <p class="idea-open-hint" data-t="idea.hint">fling it away when you're done</p>
     </div>
     <footer class="ideas-foot">
+      <a class="foot-else" href="#corner" data-corner data-t="foot.else">Need something else? &rarr;</a>
+      <span class="foot-break" aria-hidden="true"></span>
       <button type="button" data-back data-t="foot.talk">Talk to Jack</button>
       <a href="tel:+15109137049" data-t="foot.call">Call or text (510) 913-7049</a>
-      <a href="corner.html" data-t="foot.custom">Website or something custom &rarr;</a>
       <details class="ideas-sources">
         <summary data-t="foot.sources">sources</summary>
         <p><sup>1</sup><span data-t="foot.source1"> Quo, its own phone data on 18M+ missed calls, Jul–Sep 2026. Vendor data (Quo sells phone software).</span></p>
@@ -182,6 +185,89 @@
       </details>
     </footer>
   </section>
+  <section id="corner" aria-labelledby="corner-title" hidden>
+    <button type="button" class="back" data-corner-back data-t="corner.back" data-jelly="1.4">Back</button>
+
+    <div class="sheet">
+      <p class="brand" data-t="corner.brand">BoxCutter</p>
+      <h1 id="corner-title" data-words>The small-business corner.</h1>
+      <p class="lede" data-t="corner.lede">Jack is the main event. We still help small shops get the basics right.</p>
+
+      <div class="stack">
+        <div class="jack down" aria-hidden="true">
+          <div class="jack-pop">
+            <div class="jack-body" data-jelly="2.4">
+              <div class="head">
+                <span class="ear left"></span><span class="ear right"></span>
+                <span class="eyes"><span class="eye left"></span><span class="eye right"></span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="drop" style="--i:0"><div class="float">
+          <section class="block amber" style="--tilt:-1.4deg">
+            <h2><button class="toggle" type="button" aria-expanded="false">
+              <span data-t="corner.startup">Startup support</span><span class="plus" aria-hidden="true"></span>
+            </button></h2>
+            <p data-t="corner.startupP">Starting from nothing? We help you build the business itself, not just the site.</p>
+            <div class="more"><div>
+              <ul>
+                <li data-t="corner.startup1">Business and legal setup: LLC, contracts, compliance</li>
+                <li data-t="corner.startup2">First website, brand, and messaging</li>
+                <li data-t="corner.startup3">Picking the right tools instead of guessing</li>
+              </ul>
+            </div></div>
+          </section>
+        </div></div>
+
+        <div class="drop" style="--i:1"><div class="float">
+          <section class="block" style="--tilt:1.1deg">
+            <h2><button class="toggle" type="button" aria-expanded="false">
+              <span data-t="corner.web">Website and ads</span><span class="plus" aria-hidden="true"></span>
+            </button></h2>
+            <p data-t="corner.webP">A website like this one, and ads that bring people to it. Built and kept running every month, priced for a small business.</p>
+            <div class="more"><div>
+              <ul>
+                <li data-t="corner.web1">Website design, build, and hosting</li>
+                <li data-t="corner.web2">Ad campaigns that actually convert</li>
+                <li data-t="corner.web3">Ongoing updates, monthly</li>
+              </ul>
+            </div></div>
+          </section>
+        </div></div>
+
+        <div class="drop" style="--i:2"><div class="float">
+          <section class="block" style="--tilt:-0.8deg">
+            <h2><button class="toggle" type="button" aria-expanded="false">
+              <span data-t="corner.custom">Custom work</span><span class="plus" aria-hidden="true"></span>
+            </button></h2>
+            <p data-t="corner.customP">Something that doesn't fit a box? Tell us.</p>
+            <div class="more"><div>
+              <ul>
+                <li data-t="corner.custom1">Internal tools and automations</li>
+                <li data-t="corner.custom2">Connecting the apps you already use</li>
+                <li data-t="corner.custom3">Anything else. Just ask.</li>
+              </ul>
+            </div></div>
+          </section>
+        </div></div>
+      </div>
+
+      <div class="budget-wrap"><div class="budget-shake">
+        <p class="budget" data-t="corner.budget" data-jelly="1.2">On a budget? Tell us what's on your mind and we can go from there.</p>
+      </div></div>
+
+      <div class="contact">
+        <a class="cta" href="https://calendly.com/keani-boxcuttersf/30min" target="_blank" rel="noopener" data-t="corner.cta" data-jelly="2.4">Talk to us</a>
+        <a class="chip" href="mailto:keani@boxcuttersf.com" data-jelly="1.6">keani@boxcuttersf.com</a>
+        <a class="chip" href="tel:+15109137049" data-jelly="1.6">(510) 913-7049</a>
+      </div>
+
+      <p class="signoff" data-t="corner.signoff">The future is weird. We'll walk you in.</p>
+    </div>
+  </section>
+
   <section id="point" aria-labelledby="point-title">
     <header class="sheet-top">
       <button type="button" class="back" data-back>Back to Jack</button>

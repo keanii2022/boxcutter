@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0d">
+  <title>The small-business corner · BoxCutter (look B)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
+  <style>
+    /* Lab shell only. Everything that ports lives under #corner. */
+    html, body { margin: 0; background: #0b0b0d; color-scheme: dark; }
+
+    #corner {
+      --amber: #ffb866;
+      --amber-deep: #f0a640;
+      --amber-soft: #ffd9a8;
+      --ink: rgba(255, 255, 255, 0.86);
+      --dim: rgba(255, 255, 255, 0.62);
+      --mono: "Space Mono", ui-monospace, monospace;
+      --spring: cubic-bezier(0.3, 1.5, 0.4, 1);
+      --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      color: var(--ink);
+      font: 400 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+      background:
+        radial-gradient(ellipse 90% 60% at 50% 42%, rgba(240, 166, 64, 0.07), transparent 70%),
+        radial-gradient(ellipse 120% 80% at 50% 0%, #1b1c20, #0b0b0d 75%) fixed;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #corner *, #corner *::before, #corner *::after { box-sizing: border-box; }
+
+    #corner .back {
+      position: absolute;
+      top: calc(16px + env(safe-area-inset-top));
+      left: 16px;
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      height: 34px;
+      padding: 0 15px;
+      border: 1px solid rgba(240, 166, 64, 0.45);
+      border-radius: 17px;
+      background: rgba(240, 166, 64, 0.14);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 0 18px rgba(240, 166, 64, 0.18);
+      color: var(--amber-soft);
+      font: 400 12px/1 var(--mono);
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      transform: scale(var(--sx, 1), var(--sy, 1));
+    }
+    #corner .back::before {
+      content: "\2190";
+      display: inline-block;
+      margin-right: 7px;
+      animation: corner-nudge 2.8s ease-in-out infinite;
+    }
+    @keyframes corner-nudge {
+      0%, 70%, 100% { transform: none; }
+      80% { transform: translateX(-4px); }
+      90% { transform: translateX(1px); }
+    }
+
+    #corner .sheet {
+      position: relative;
+      max-width: 34rem;
+      margin: 0 auto;
+      padding: calc(88px + env(safe-area-inset-top)) clamp(20px, 5.5vw, 32px) calc(56px + env(safe-area-inset-bottom));
+    }
+
+    #corner .brand {
+      margin: 0 0 12px;
+      color: var(--amber-soft);
+      font: 400 12px/1 var(--mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      animation: corner-fade 0.6s ease both;
+    }
+    #corner h1 {
+      margin: 0 0 14px;
+      color: #fff;
+      font: 700 clamp(36px, 10.5vw, 50px)/1.02 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+      letter-spacing: -0.025em;
+      cursor: pointer;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    /* Each word drops in and lands with a squash. Tap the headline and they bounce again. */
+    #corner .word {
+      display: inline-block;
+      transform-origin: 50% 100%;
+      animation: corner-hop 0.8s var(--ease) both;
+      animation-delay: calc(var(--i) * 90ms + 120ms);
+    }
+    #corner h1.wave .word { animation: corner-wave 0.6s ease both; animation-delay: calc(var(--i) * 60ms); }
+    @keyframes corner-hop {
+      0% { opacity: 0; transform: translateY(-0.7em) scale(0.92, 1.1); }
+      45% { opacity: 1; transform: translateY(0) scale(1.12, 0.84); }
+      65% { transform: translateY(-0.06em) scale(0.95, 1.06); }
+      82% { transform: scale(1.02, 0.98); }
+      100% { opacity: 1; transform: none; }
+    }
+    @keyframes corner-wave {
+      0%, 100% { transform: none; }
+      30% { transform: translateY(-0.18em) scale(0.94, 1.08); }
+      60% { transform: scale(1.08, 0.9); }
+      80% { transform: scale(0.98, 1.02); }
+    }
+    #corner .lede {
+      margin: 0;
+      color: #fff;
+      font-size: 19px;
+      line-height: 1.42;
+      animation: corner-rise 0.7s var(--ease) 0.55s both;
+    }
+    @keyframes corner-fade { from { opacity: 0; } }
+    @keyframes corner-rise { from { opacity: 0; transform: translateY(14px); } }
+
+    /* The stack: three jelly blocks, a little crooked, with Jack hiding behind them. */
+    #corner .stack {
+      position: relative;
+      padding-top: 46px;
+    }
+    #corner .drop {
+      position: relative;
+      z-index: 1;
+      margin-bottom: 30px;
+      transform-origin: 50% 100%;
+      animation: corner-drop 0.9s var(--ease) both;
+      animation-delay: calc(var(--i) * 140ms + 700ms);
+    }
+    @keyframes corner-drop {
+      0% { opacity: 0; transform: translateY(-46px) scale(0.96, 1.06); }
+      40% { opacity: 1; transform: translateY(0) scale(1.06, 0.9); }
+      60% { transform: translateY(-5px) scale(0.98, 1.03); }
+      80% { transform: scale(1.01, 0.99); }
+      100% { opacity: 1; transform: none; }
+    }
+    /* Idle: each block bobs on its own beat. */
+    #corner .float { animation: corner-bob 5.6s ease-in-out infinite; animation-delay: calc(var(--i) * -1.9s); }
+    @keyframes corner-bob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    #corner .block {
+      position: relative;
+      isolation: isolate;
+      padding: 18px 18px 18px 20px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 26px;
+      background: linear-gradient(to bottom, rgba(40, 43, 50, 0.97), rgba(24, 25, 30, 0.97));
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      rotate: var(--tilt, 0deg);
+      transform: translateX(var(--tx, 0px)) scale(var(--sx, 1), var(--sy, 1));
+      transition: rotate 0.6s var(--spring), border-color 0.3s ease, box-shadow 0.3s ease;
+      touch-action: pan-y;
+      cursor: pointer;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #corner .block.amber {
+      border-color: rgba(240, 166, 64, 0.32);
+      background: linear-gradient(to bottom, rgba(56, 43, 27, 0.97), rgba(30, 24, 18, 0.97));
+    }
+    #corner .block.open {
+      rotate: 0deg;
+      border-color: rgba(240, 166, 64, 0.45);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(240, 166, 64, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    /* Warm patch under your finger while you press. */
+    #corner .block::after,
+    #corner .budget::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      background: radial-gradient(220px circle at var(--px, 50%) var(--py, 50%), rgba(240, 166, 64, 0.2), transparent 70%);
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    #corner .pressed::after { opacity: 1; transition-duration: 0.1s; }
+
+    #corner .toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: #fff;
+      font: 600 21px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+      letter-spacing: -0.01em;
+      text-align: left;
+      cursor: pointer;
+    }
+    #corner .toggle:focus-visible { outline: 2px solid var(--amber); outline-offset: 6px; border-radius: 8px; }
+    #corner h2 { margin: 0 0 6px; }
+    /* The plus: breathes while closed so it reads as tappable, turns to an x when open. */
+    #corner .plus {
+      position: relative;
+      flex: none;
+      width: 30px;
+      height: 30px;
+      border: 1px solid rgba(240, 166, 64, 0.5);
+      border-radius: 50%;
+      background: rgba(240, 166, 64, 0.1);
+      transition: transform 0.5s var(--spring), background 0.3s ease;
+      animation: corner-ping 3.4s ease-in-out infinite;
+      animation-delay: calc(var(--i) * 0.5s);
+    }
+    #corner .plus::before,
+    #corner .plus::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 12px;
+      height: 1.5px;
+      margin: -0.75px 0 0 -6px;
+      border-radius: 1px;
+      background: var(--amber-soft);
+    }
+    #corner .plus::after { transform: rotate(90deg); }
+    #corner .open .plus { transform: rotate(135deg); background: rgba(240, 166, 64, 0.22); animation: none; }
+    @keyframes corner-ping {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(240, 166, 64, 0); }
+      50% { box-shadow: 0 0 0 5px rgba(240, 166, 64, 0.1), 0 0 14px rgba(240, 166, 64, 0.25); }
+    }
+
+    #corner .block p { margin: 0; padding-right: 8px; color: var(--ink); font-size: 16px; }
+    #corner .more {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.45s var(--ease);
+    }
+    #corner .open .more { grid-template-rows: 1fr; }
+    #corner .more > div { min-height: 0; overflow: hidden; }
+    #corner .block ul {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 0;
+      padding: 16px 0 2px;
+      list-style: none;
+    }
+    #corner .block li {
+      display: flex;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.78);
+      font-size: 15px;
+      line-height: 1.35;
+      opacity: 0;
+      transform: translateY(8px) scale(0.96);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #corner .block li::before {
+      content: "";
+      flex: none;
+      width: 6px;
+      height: 6px;
+      margin-top: 0.45em;
+      border-radius: 50%;
+      background: var(--amber-deep);
+      box-shadow: 0 0 8px rgba(240, 166, 64, 0.7);
+    }
+    #corner .open li {
+      opacity: 1;
+      transform: none;
+      transition: opacity 0.35s ease, transform 0.55s var(--spring);
+      transition-delay: calc(var(--n) * 80ms + 120ms);
+    }
+
+    /* Jack sits behind whichever block is open, ears and eyes over its top edge. */
+    #corner .jack {
+      --u: 0.56;
+      position: absolute;
+      top: 0;
+      right: 22px;
+      z-index: 0;
+      height: calc(66px * var(--u) + 18px * var(--u));
+      padding-top: calc(18px * var(--u));
+    }
+    #corner .jack-pop {
+      transform: none;
+      transition: transform 0.55s var(--spring);
+    }
+    #corner .jack.down .jack-pop { transform: translateY(105%); transition: transform 0.2s ease-in; }
+    #corner .jack-body {
+      transform: scale(var(--sx, 1), var(--sy, 1));
+      transform-origin: 50% 100%;
+      cursor: pointer;
+    }
+    #corner .head {
+      position: relative;
+      width: calc(132px * var(--u));
+      height: calc(66px * var(--u));
+      border-radius: calc(66px * var(--u)) calc(66px * var(--u)) 0 0;
+      background: #050506;
+      box-shadow: 0 -2px 0 rgba(255, 255, 255, 0.07), 0 -8px 30px rgba(240, 166, 64, 0.16);
+    }
+    #corner .head .ear {
+      position: absolute;
+      top: calc(-18px * var(--u));
+      width: calc(40px * var(--u));
+      height: calc(40px * var(--u));
+      background: #050506;
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+      transform-origin: 50% 100%;
+    }
+    #corner .head .ear.left { left: calc(10px * var(--u)); transform: rotate(-16deg); }
+    #corner .head .ear.right { right: calc(10px * var(--u)); transform: rotate(16deg); animation: corner-ear 6s ease-in-out infinite; }
+    @keyframes corner-ear {
+      0%, 86%, 100% { transform: rotate(16deg); }
+      90% { transform: rotate(32deg); }
+      94% { transform: rotate(12deg); }
+    }
+    #corner .head .eyes {
+      position: absolute;
+      inset: 0;
+      transform: translate(var(--ex, 0px), var(--ey, 0px));
+      transition: transform 0.2s ease-out;
+    }
+    #corner .head .eye {
+      position: absolute;
+      top: calc(26px * var(--u));
+      width: calc(20px * var(--u));
+      height: calc(14px * var(--u));
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 45%, #ffe2b0, #f0a640 55%, #b8661a);
+      box-shadow: 0 0 12px rgba(240, 166, 64, 0.85);
+      animation: corner-blink 3.6s infinite;
+    }
+    #corner .head .eye.left { left: calc(36px * var(--u)); }
+    #corner .head .eye.right { right: calc(36px * var(--u)); }
+    @keyframes corner-blink {
+      0%, 92%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.1); }
+    }
+    #corner .happy .eye { animation: none; transform: scaleY(0.3) translateY(-30%); }
+
+    /* Budget: a warm tag that gives a little shake every few seconds. */
+    #corner .budget-wrap {
+      margin-top: 6px;
+      animation: corner-rise 0.7s var(--ease) 1.3s both;
+    }
+    #corner .budget-shake { animation: corner-shake 7s ease-in-out 3s infinite; transform-origin: 20% 50%; }
+    @keyframes corner-shake {
+      0%, 90%, 100% { transform: none; }
+      92% { transform: rotate(-2deg) scale(1.02); }
+      94% { transform: rotate(1.6deg); }
+      96% { transform: rotate(-0.8deg); }
+    }
+    #corner .budget {
+      position: relative;
+      isolation: isolate;
+      margin: 0;
+      padding: 18px 20px;
+      border: 1px solid rgba(240, 166, 64, 0.45);
+      border-radius: 22px;
+      background: linear-gradient(to bottom, rgba(240, 166, 64, 0.2), rgba(240, 140, 50, 0.08));
+      box-shadow: 0 0 26px rgba(240, 166, 64, 0.12);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 500;
+      rotate: 0.8deg;
+      transform: scale(var(--sx, 1), var(--sy, 1));
+      touch-action: pan-y;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    #corner .contact {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 30px;
+      animation: corner-rise 0.7s var(--ease) 1.45s both;
+    }
+    #corner .cta {
+      display: inline-block;
+      width: 100%;
+      margin-bottom: 4px;
+      padding: 17px 28px;
+      border-radius: 30px;
+      background: #f3efe6;
+      color: #111;
+      font-size: 18px;
+      font-weight: 650;
+      text-align: center;
+      text-decoration: none;
+      transform: scale(var(--sx, 1), var(--sy, 1));
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      transition: box-shadow 0.3s ease;
+    }
+    #corner .cta.pressed { box-shadow: 0 0 34px rgba(240, 166, 64, 0.5); }
+    #corner .chip {
+      display: inline-block;
+      padding: 10px 15px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      background: rgba(150, 165, 185, 0.12);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+      transform: scale(var(--sx, 1), var(--sy, 1));
+    }
+
+    #corner .signoff {
+      margin: 44px 0 0;
+      color: rgba(255, 255, 255, 0.45);
+      font: 400 13px/1.4 var(--mono);
+      text-align: center;
+      animation: corner-fade 1s ease 1.8s both;
+    }
+
+    @media (min-width: 720px) {
+      #corner .sheet { padding-top: calc(120px + env(safe-area-inset-top)); }
+      #corner .block { padding: 22px 24px; }
+      #corner .cta { width: auto; margin-right: 6px; margin-bottom: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #corner .back::before,
+      #corner .brand,
+      #corner .word,
+      #corner h1.wave .word,
+      #corner .lede,
+      #corner .drop,
+      #corner .float,
+      #corner .plus,
+      #corner .head .ear.right,
+      #corner .head .eye,
+      #corner .budget-wrap,
+      #corner .budget-shake,
+      #corner .contact,
+      #corner .signoff { animation: none; }
+      #corner .block,
+      #corner .more,
+      #corner .block li,
+      #corner .open li,
+      #corner .jack-pop,
+      #corner .plus { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <section id="corner">
+    <a class="back" href="../../?jack" data-t="corner.back" data-jelly="1.4">Back</a>
+
+    <main class="sheet">
+      <p class="brand">BoxCutter</p>
+      <h1 data-t="corner.h1" data-words>The small-business corner.</h1>
+      <p class="lede" data-t="corner.lede">Jack is the main event. We still help small shops get the basics right.</p>
+
+      <div class="stack">
+        <div class="jack down" aria-hidden="true">
+          <div class="jack-pop">
+            <div class="jack-body" data-jelly="2.4">
+              <div class="head">
+                <span class="ear left"></span><span class="ear right"></span>
+                <span class="eyes"><span class="eye left"></span><span class="eye right"></span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="drop" style="--i:0"><div class="float">
+          <section class="block amber" style="--tilt:-1.4deg">
+            <h2><button class="toggle" type="button" aria-expanded="false">
+              <span data-t="corner.startup">Startup support</span><span class="plus" aria-hidden="true"></span>
+            </button></h2>
+            <p data-t="corner.startupP">Starting from nothing? We help you build the business itself, not just the site.</p>
+            <div class="more"><div>
+              <ul>
+                <li data-t="corner.startup1">Business and legal setup: LLC, contracts, compliance</li>
+                <li data-t="corner.startup2">First website, brand, and messaging</li>
+                <li data-t="corner.startup3">Picking the right tools instead of guessing</li>
+              </ul>
+            </div></div>
+          </section>
+        </div></div>
+
+        <div class="drop" style="--i:1"><div class="float">
+          <section class="block" style="--tilt:1.1deg">
+            <h2><button class="toggle" type="button" aria-expanded="false">
+              <span data-t="corner.web">Website and ads</span><span class="plus" aria-hidden="true"></span>
+            </button></h2>
+            <p data-t="corner.webP">A website that works and ads that bring people to it. Built and kept running every month, priced for a small business.</p>
+            <div class="more"><div>
+              <ul>
+                <li data-t="corner.web1">Website design, build, and hosting</li>
+                <li data-t="corner.web2">Ad campaigns that actually convert</li>
+                <li data-t="corner.web3">Ongoing updates, monthly</li>
+              </ul>
+            </div></div>
+          </section>
+        </div></div>
+
+        <div class="drop" style="--i:2"><div class="float">
+          <section class="block" style="--tilt:-0.8deg">
+            <h2><button class="toggle" type="button" aria-expanded="false">
+              <span data-t="corner.custom">Custom work</span><span class="plus" aria-hidden="true"></span>
+            </button></h2>
+            <p data-t="corner.customP">Something that doesn't fit a box? Tell us.</p>
+            <div class="more"><div>
+              <ul>
+                <li data-t="corner.custom1">Internal tools and automations</li>
+                <li data-t="corner.custom2">Connecting the apps you already use</li>
+                <li data-t="corner.custom3">Anything else. Just ask.</li>
+              </ul>
+            </div></div>
+          </section>
+        </div></div>
+      </div>
+
+      <div class="budget-wrap"><div class="budget-shake">
+        <p class="budget" data-t="corner.budget" data-jelly="1.2">On a budget? Tell us what's on your mind and we can go from there.</p>
+      </div></div>
+
+      <div class="contact">
+        <a class="cta" href="https://calendly.com/keani-boxcuttersf/30min" target="_blank" rel="noopener" data-t="corner.cta" data-jelly="2.4">Talk to us</a>
+        <a class="chip" href="mailto:keani@boxcuttersf.com" data-jelly="1.6">keani@boxcuttersf.com</a>
+        <a class="chip" href="tel:+15109137049" data-jelly="1.6">(510) 913-7049</a>
+      </div>
+
+      <p class="signoff" data-t="corner.signoff">The future is weird. We'll walk you in.</p>
+    </main>
+  </section>
+
+  <script type="module">
+    const root = document.getElementById('corner');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Jelly: the same stiff, lightly damped spring the floating cards use, on scale and a sideways tug.
+    const STIFFNESS = 280;
+    const DAMPING = 9;
+    const live = new Set();
+    let frame = 0;
+    let then = 0;
+    function jelly(el) {
+      const j = { el, sx: 1, sy: 1, vx: 0, vy: 0, tx: 1, ty: 1, x: 0, vp: 0, holding: false };
+      j.to = (tx, ty) => { j.tx = tx; j.ty = ty; wake(j); };
+      j.kick = (vx, vy) => { j.vx += vx; j.vy += vy; wake(j); };
+      j.drag = (x) => { j.x = x; j.vp = 0; j.holding = true; paint(j); };
+      j.drop = () => { j.holding = false; if (reduce) { j.x = 0; paint(j); } wake(j); };
+      return j;
+    }
+    function paint(j) {
+      j.el.style.setProperty('--sx', j.sx.toFixed(4));
+      j.el.style.setProperty('--sy', j.sy.toFixed(4));
+      j.el.style.setProperty('--tx', `${j.x.toFixed(2)}px`);
+    }
+    function wake(j) {
+      if (reduce) return;
+      live.add(j);
+      if (!frame) { then = performance.now(); frame = requestAnimationFrame(tick); }
+    }
+    function tick(now) {
+      const dt = Math.min(0.033, (now - then) / 1000);
+      then = now;
+      for (const j of live) {
+        j.vx += ((j.tx - j.sx) * STIFFNESS - j.vx * DAMPING) * dt;
+        j.vy += ((j.ty - j.sy) * STIFFNESS - j.vy * DAMPING) * dt;
+        j.sx += j.vx * dt;
+        j.sy += j.vy * dt;
+        if (!j.holding) {
+          j.vp += (-j.x * STIFFNESS * 0.6 - j.vp * DAMPING * 0.8) * dt;
+          j.x += j.vp * dt;
+        }
+        const settled = Math.abs(j.tx - j.sx) + Math.abs(j.ty - j.sy) < 0.0008 && Math.abs(j.vx) + Math.abs(j.vy) < 0.01
+          && (j.holding || (Math.abs(j.x) < 0.1 && Math.abs(j.vp) < 1));
+        if (settled) {
+          j.sx = j.tx; j.sy = j.ty; j.vx = j.vy = 0;
+          if (!j.holding) { j.x = 0; j.vp = 0; }
+          live.delete(j);
+        }
+        paint(j);
+      }
+      frame = live.size ? requestAnimationFrame(tick) : 0;
+    }
+
+    // Press squashes, letting go wobbles back. Blocks can also be tugged sideways and they snap home.
+    function pressable(el, { onTap, tug = false } = {}) {
+      const j = jelly(el);
+      const k = parseFloat(el.dataset.jelly) || 1;
+      let startX = 0, startY = 0, tugging = false;
+      el.addEventListener('pointerdown', (e) => {
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--px', `${e.clientX - r.left}px`);
+        el.style.setProperty('--py', `${e.clientY - r.top}px`);
+        startX = e.clientX; startY = e.clientY; tugging = false;
+        el.classList.add('pressed');
+        j.to(1 + 0.025 * k, 1 - 0.05 * k);
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (!tug || !el.classList.contains('pressed') || reduce) return;
+        const dx = e.clientX - startX;
+        if (!tugging && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(e.clientY - startY)) {
+          tugging = true;
+          el.setPointerCapture(e.pointerId);
+        }
+        if (tugging) j.drag(Math.sign(dx) * 64 * (1 - Math.exp(-Math.abs(dx) / 140)));
+      });
+      const release = (e) => {
+        if (!el.classList.contains('pressed')) return;
+        el.classList.remove('pressed');
+        j.to(1, 1);
+        j.kick(-0.5 * k, 0.9 * k);
+        if (tugging) { j.drop(); j.kick(0.8, -0.6); j.tuggedAt = performance.now(); }
+        else if (e.type === 'pointerup') onTap?.(e);
+        tugging = false;
+      };
+      el.addEventListener('pointerup', release);
+      el.addEventListener('pointercancel', release);
+      el.addEventListener('lostpointercapture', release);
+      el.addEventListener('pointerleave', (e) => { if (!tugging) release(e); });
+      return j;
+    }
+
+    // Headline words get their own spans so they can drop in one by one.
+    const h1 = root.querySelector('[data-words]');
+    h1.innerHTML = h1.textContent.trim().split(/\s+/).map((w, i) => `<span class="word" style="--i:${i}">${w}</span>`).join(' ');
+    h1.addEventListener('click', () => {
+      if (reduce) return;
+      h1.classList.remove('wave');
+      void h1.offsetWidth;
+      h1.classList.add('wave');
+    });
+
+    root.querySelectorAll('.back, .budget, .cta, .chip').forEach((el) => pressable(el));
+
+    // Jack: hides behind the open block. Switching blocks, he ducks, runs behind, pops up at the new one.
+    const stack = root.querySelector('.stack');
+    const jack = root.querySelector('.jack');
+    const jackHead = jack.querySelector('.head');
+    const eyes = jack.querySelector('.eyes');
+    const drops = [...root.querySelectorAll('.drop')];
+    let jackAt = 0;
+    let hopTimer = 0;
+    const seat = () => {
+      jack.style.top = `${drops[jackAt].offsetTop - jack.offsetHeight + 10}px`;
+    };
+    new ResizeObserver(seat).observe(stack);
+    function hopTo(index) {
+      clearTimeout(hopTimer);
+      if (reduce) { jackAt = index; seat(); jack.classList.remove('down'); return; }
+      jack.classList.add('down');
+      hopTimer = setTimeout(() => {
+        jackAt = index;
+        seat();
+        jack.classList.remove('down');
+        jackJelly.kick(-1.2, 2.2);
+      }, 260);
+    }
+    let smileTimer = 0;
+    const jackJelly = pressable(jack.querySelector('.jack-body'), {
+      onTap: () => {
+        jackHead.classList.add('happy');
+        clearTimeout(smileTimer);
+        smileTimer = setTimeout(() => jackHead.classList.remove('happy'), 900);
+      },
+    });
+
+    // Blocks: tap anywhere to open its list. One open at a time, Jack follows it.
+    const blocks = [...root.querySelectorAll('.block')];
+    function setOpen(block, open) {
+      block.classList.toggle('open', open);
+      block.querySelector('.toggle').setAttribute('aria-expanded', String(open));
+    }
+    function choose(block) {
+      const opening = !block.classList.contains('open');
+      blocks.forEach((b) => setOpen(b, b === block && opening));
+      const j = jellies.get(block);
+      if (opening) {
+        j.kick(-0.9, 1.6);
+        hopTo(blocks.indexOf(block));
+        eyes.style.setProperty('--ex', '-4px');
+        eyes.style.setProperty('--ey', '3px');
+      } else {
+        j.kick(1.2, -1.4);
+      }
+    }
+    const jellies = new Map();
+    blocks.forEach((block, i) => {
+      block.querySelectorAll('li').forEach((li, n) => li.style.setProperty('--n', n));
+      block.querySelector('.plus').style.setProperty('--i', i);
+      block.dataset.jelly = '0.8';
+      jellies.set(block, pressable(block, { tug: true }));
+      block.addEventListener('click', () => {
+        // Touch captures the pointer on its own, so only a real sideways tug blocks the tap.
+        if (performance.now() - (jellies.get(block).tuggedAt || 0) < 250) return;
+        choose(block);
+      });
+    });
+
+    // After the blocks land, the first one opens so the pattern is obvious.
+    setTimeout(() => choose(blocks[0]), reduce ? 0 : 1500);
+
+    // Jack's eyes follow your finger whenever he's in view.
+    if (!reduce) {
+      const look = (x, y) => {
+        const r = jackHead.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight) return;
+        const dx = x - (r.left + r.width / 2);
+        const dy = y - (r.top + r.height / 2);
+        const len = Math.hypot(dx, dy) || 1;
+        const reach = Math.min(1, len / 140);
+        eyes.style.setProperty('--ex', `${(dx / len) * 4.5 * reach}px`);
+        eyes.style.setProperty('--ey', `${(dy / len) * 2.5 * reach}px`);
+      };
+      root.addEventListener('pointermove', (e) => look(e.clientX, e.clientY), { passive: true });
+      root.addEventListener('pointerdown', (e) => look(e.clientX, e.clientY), { passive: true });
+    }
+  </script>
+</body>
+</html>

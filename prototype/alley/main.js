@@ -10,6 +10,7 @@ import { createTaskPops } from './pops.js';
 import { createJack, jackStudioFragment } from './jack.js';
 import { createChat } from './chat.js';
 import { createIdeas } from './ideas.js';
+import { createCorner } from './corner.js';
 import { startLanguage, onLangChange, t, retext } from './i18n.js';
 
 // Before anything writes text, so a returning Spanish visitor never sees English flash first.
@@ -2322,6 +2323,23 @@ function closePlain() {
 }
 for (const button of below.querySelectorAll('[data-back]')) button.addEventListener('click', closePlain);
 
+// The corner opens over the floating cards; the cards rest underneath while it's up.
+const corner = createCorner(document.getElementById('corner'), {
+  onOpen: () => {
+    if (!below.classList.contains('open')) openPlain();
+    ideas?.stop();
+    sound.squish(0.45);
+  },
+  onClose: () => {
+    if (below.classList.contains('open')) ideas?.start();
+    sound.whoosh(0.35);
+  },
+  sounds: {
+    block: (index) => sound.cardNote(index),
+    jack: () => sound.squish(0.6),
+  },
+});
+
 // Pulling down at the top of the site goes back to Jack, like scrolling up past the page's start.
 const PULL_BACK_PIXELS = 90;
 let pullBack = 0;
@@ -2491,6 +2509,7 @@ tickSfClock();
 setInterval(tickSfClock, 30000);
 // Coming back from the corner page lands on the site, not the box.
 if (location.hash === '#point') openPlain();
+if (location.hash === '#corner') corner.open();
 cue.addEventListener('click', () => (atJack() ? openPlain() : play(1)));
 
 // iOS can lose the context under memory pressure and may never give it back, so don't wait:
