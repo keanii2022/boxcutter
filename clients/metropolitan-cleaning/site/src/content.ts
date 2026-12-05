@@ -99,7 +99,13 @@ export const steps = [
   { title: 'Walk it together', line: 'You check the work with us before we call it done.' },
 ]
 
-export const photoSlots = ['Crew photo coming', 'Job site video coming', 'Before and after coming']
+// Real crew media only. To fill a slot: drop the file in public/photos/ and set src (and kind: 'video' for clips).
+export type PhotoSlot = { label: string; src?: string; alt?: string; kind?: 'photo' | 'video' }
+export const photoSlots: PhotoSlot[] = [
+  { label: 'Crew photo coming' },
+  { label: 'Job site video coming', kind: 'video' },
+  { label: 'Before and after coming' },
+]
 
 // What a contractor can send so the first number comes back fast.
 export const quoteNeeds = [

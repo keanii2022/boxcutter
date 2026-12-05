@@ -316,14 +316,18 @@ def pressure():
     obj, x, y, z = coords(nt)
 
     # fresh concrete: sand-grey with mixed aggregate and pores
-    tone = noise(nt, obj, 5.0, 6, 0.6)
-    clean_col = mix_color(nt, tone, (0.16, 0.155, 0.145, 1), (0.26, 0.25, 0.235, 1))
-    agg_cell = voronoi(nt, obj, 24.0, 'Color')
-    agg_dist = voronoi(nt, obj, 24.0)
-    stones = ramp(nt, agg_dist, 0.2, 0.3, 1.0, 0.0)
-    agg_tint = mix_color(nt, out(N(nt, 'ShaderNodeSeparateColor', {0: agg_cell}), 0),
-                         (0.08, 0.077, 0.072, 1), (0.36, 0.345, 0.32, 1))
-    clean_col = mix_color(nt, math_op(nt, 'MULTIPLY', stones, 0.85), clean_col, agg_tint)
+    tone = noise(nt, obj, 3.0, 8, 0.68)
+    clean_col = mix_color(nt, tone, (0.11, 0.105, 0.1, 1), (0.3, 0.29, 0.27, 1))
+    jitter = out(N(nt, 'ShaderNodeVectorMath', {0: noise(nt, obj, 9.0, 3, key=1), 'Scale': 0.035}, operation='SCALE'))
+    warped = out(N(nt, 'ShaderNodeVectorMath', {0: obj, 1: jitter}, operation='ADD'))
+    agg_cell = voronoi(nt, warped, 24.0, 'Color')
+    agg_dist = voronoi(nt, warped, 24.0)
+    cell_rand = out(N(nt, 'ShaderNodeSeparateColor', {0: agg_cell}), 0)
+    # only some cells hold a visible stone, so the aggregate reads random instead of a dot grid
+    stones = math_op(nt, 'MULTIPLY', ramp(nt, agg_dist, 0.15, 0.42, 1.0, 0.0), ramp(nt, cell_rand, 0.5, 0.6))
+    agg_tint = mix_color(nt, out(N(nt, 'ShaderNodeSeparateColor', {0: agg_cell}), 1),
+                         (0.04, 0.038, 0.036, 1), (0.5, 0.48, 0.44, 1))
+    clean_col = mix_color(nt, stones, clean_col, agg_tint)
     pores = ramp(nt, voronoi(nt, obj, 140.0), 0.0, 0.1, 1.0, 0.0)
     pore_mask = math_op(nt, 'MULTIPLY', pores, ramp(nt, noise(nt, obj, 22.0), 0.55, 0.68))
     clean_col = mix_color(nt, math_op(nt, 'MULTIPLY', pore_mask, 0.85), clean_col, (0.06, 0.06, 0.06, 1))
@@ -340,7 +344,7 @@ def pressure():
     grime_amt = math_op(nt, 'MULTIPLY', math_op(nt, 'SUBTRACT', 1.0, lane), ramp(nt, tone, 0.2, 0.7, 0.88, 1.0))
     color = mix_color(nt, grime_amt, clean_col, grime_col)
 
-    height = math_op(nt, 'ADD', math_op(nt, 'MULTIPLY', stones, 0.4),
+    height = math_op(nt, 'ADD', math_op(nt, 'MULTIPLY', stones, 0.15),
                      math_op(nt, 'ADD', math_op(nt, 'MULTIPLY', pore_mask, -0.35),
                              math_op(nt, 'MULTIPLY', noise(nt, obj, 60.0, 6, 0.7), 0.5)))
     bump = N(nt, 'ShaderNodeBump', {'Strength': 0.8, 'Distance': 0.008, 'Height': height})
@@ -350,7 +354,7 @@ def pressure():
         nt.links.new(v, bsdf.inputs[k])
     bsdf.inputs['Coat Roughness'].default_value = 0.35
     # rough concrete reads blown-out under the shared rig, so this one sits a stop lower
-    bpy.context.scene.view_settings.exposure = -0.9
+    bpy.context.scene.view_settings.exposure = -0.5
 
     slab = rounded_slab('Sidewalk', 2.6, 1.7, 0.24, 0.07, 0.018, mat)
     slab.location.z = -0.12

@@ -17,7 +17,8 @@ export default function ServiceSheet({ service, onClose, onQuote }: Props) {
       {s && (
         <>
           <div className="sheet-body">
-            <div className="grid gap-6 px-5 pb-8 pt-6">
+            <img className="sheet-art" src={s.art} alt="" width={1280} height={800} />
+            <div className="relative grid gap-6 px-5 pb-8 pt-2">
               <div className="grid gap-3">
                 <h3 className="h2" style={{ fontSize: 'clamp(28px, 6vw, 36px)' }}>
                   {s.detail.heading}

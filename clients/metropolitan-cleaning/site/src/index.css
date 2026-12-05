@@ -239,7 +239,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sheet-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 
 /* ---------- chat ---------- */
+/* Like a texting app: the conversation sits at the bottom, next to the thumb. */
+.chat-body { display: flex; flex-direction: column; }
+.chat-body > .log { margin-top: auto; }
 .log { padding: 20px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+.sheet-art { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; -webkit-mask-image: linear-gradient(#000 65%, transparent); mask-image: linear-gradient(#000 65%, transparent); margin-bottom: -28px; }
 .bubble {
   max-width: 82%; padding: 10px 14px; border-radius: 18px; font-size: 16px; line-height: 1.4;
   animation: bubble-in 0.3s var(--ease) both;
@@ -288,7 +292,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   background: radial-gradient(55% 50% at 50% 48%, rgba(var(--navy), 0.9), rgba(var(--navy), 0.25) 45%, transparent 70%);
 }
 .logo-stage > * { position: absolute; inset: 0; }
-.logo-fallback { width: 100%; height: 100%; object-fit: contain; transition: opacity 0.6s ease; }
+/* The still was rendered from further back than the live camera; scale it to line up for the crossfade. */
+.logo-fallback { width: 100%; height: 100%; object-fit: contain; transition: opacity 0.6s ease; transform: scale(1.22); }
 
 @media (prefers-reduced-motion: reduce) {
   .reveal, .reveal.in { opacity: 1; transform: none; transition: none; }
@@ -305,7 +310,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .hero-copy > :nth-child(4) { animation-delay: 180ms; }
 .hero-copy > :nth-child(5) { animation-delay: 240ms; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-.status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 14px; color: var(--ink); }
 
 /* ---------- carousel dots ---------- */
 .dots { display: flex; justify-content: center; gap: 4px; margin-top: -8px; }

@@ -199,7 +199,7 @@ export default function Chat({ open, onClose, presetJob }: Props) {
 
   return (
     <Sheet open={open} onClose={onClose} id="quote" title="Get a quote" sub="Takes about a minute" pinToKeyboard>
-      <div className="sheet-body" ref={bodyRef}>
+      <div className="sheet-body chat-body" ref={bodyRef}>
         <div className="log" role="log" aria-live="polite">
           {msgs.map((m, i) => (
             <div key={i} className={`bubble ${m.from}`}>

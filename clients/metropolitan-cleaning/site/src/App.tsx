@@ -120,9 +120,9 @@ export default function App() {
 
         <main id="top">
           {/* ---------- hero ---------- */}
-          <section className="wrap grid items-center gap-2 pb-12 pt-4 md:min-h-[min(88svh,820px)] md:grid-cols-12 md:gap-10 md:pb-16 md:pt-10">
+          <section className="wrap grid items-center gap-1 pb-12 pt-2 md:min-h-[min(88svh,820px)] md:grid-cols-12 md:gap-10 md:pb-16 md:pt-10">
             <div className="md:order-2 md:col-span-5">
-              <div className="mx-auto w-[72vw] max-w-[300px] md:w-full md:max-w-[420px]">
+              <div className="mx-auto w-[66vw] max-w-[280px] md:w-full md:max-w-[420px]">
                 <LogoStage paused={!!sheet} />
               </div>
             </div>
@@ -148,11 +148,13 @@ export default function App() {
                   <span className="hidden md:inline">{business.phoneDisplay}</span>
                 </a>
               </div>
-              <p className="status m-0">
-                <i className="status-dot" style={{ background: status.open ? '#34c759' : 'rgba(255,255,255,.4)' }} />
-                {status.text}
-                {!status.open && <span className="muted"> · Quote requests still go through</span>}
-              </p>
+              <div className="status">
+                <span className="inline-flex items-center gap-2">
+                  <i className="status-dot" style={{ background: status.open ? '#34c759' : 'rgba(255,255,255,.4)' }} />
+                  {status.text}
+                </span>
+                {!status.open && <span className="muted">Quote requests still go through.</span>}
+              </div>
             </div>
           </section>
 
@@ -278,12 +280,16 @@ export default function App() {
                 <p className="lede">Real photos only. They’re on the way.</p>
               </div>
               <div className="slots reveal">
-                {photoSlots.map((label) => (
-                  <div key={label} className="slot">
-                    <span className="slot-label">
-                      <CameraIcon size={24} />
-                      {label}
-                    </span>
+                {photoSlots.map((slot) => (
+                  <div key={slot.label} className="slot" style={slot.src ? { borderStyle: 'solid' } : undefined}>
+                    {slot.src && slot.kind === 'video' && <video src={slot.src} muted playsInline loop autoPlay preload="metadata" />}
+                    {slot.src && slot.kind !== 'video' && <img src={slot.src} alt={slot.alt ?? ''} loading="lazy" />}
+                    {!slot.src && (
+                      <span className="slot-label">
+                        <CameraIcon size={24} />
+                        {slot.label}
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>

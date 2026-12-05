@@ -1,19 +1,41 @@
-import { Environment, Lightformer, useGLTF } from '@react-three/drei'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useRef, type RefObject } from 'react'
-import type { Group } from 'three'
+import { PMREMGenerator, type Group } from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 const MODEL = '/models/logo.glb'
-// The model is Draco-compressed; the decoder is served from this site, not Google's CDN.
-useGLTF.setDecoderPath('/draco/')
 const TURN_SECONDS = 24
 const BASE_SPEED = (Math.PI * 2) / TURN_SECONDS
 
+// The model is Draco-compressed; the decoder is served from this site, not a third-party CDN.
+const draco = new DRACOLoader()
+draco.setDecoderPath('/draco/')
+
 export type SpinState = { velocity: number; dragging: boolean }
+
+// Soft studio reflections generated on the device: no HDR file to download.
+function StudioLight() {
+  const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
+  useEffect(() => {
+    const pmrem = new PMREMGenerator(gl)
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    scene.environment = env
+    scene.environmentIntensity = 0.55
+    return () => {
+      scene.environment = null
+      env.dispose()
+      pmrem.dispose()
+    }
+  }, [gl, scene])
+  return null
+}
 
 function Logo({ spin, still, onReady }: { spin: RefObject<SpinState>; still: boolean; onReady: () => void }) {
   const group = useRef<Group>(null)
-  const { scene } = useGLTF(MODEL)
+  const { scene } = useLoader(GLTFLoader, MODEL, (loader) => loader.setDRACOLoader(draco))
   const invalidate = useThree((s) => s.invalidate)
 
   useEffect(() => {
@@ -50,24 +72,16 @@ export default function LogoCanvas({ active, still, spin, onReady }: Props) {
     <Canvas
       dpr={[1, 2]}
       frameloop={active ? 'always' : 'never'}
-      camera={{ position: [0, 0.1, 5.0], fov: 30 }}
+      camera={{ position: [0, 0.05, 4.3], fov: 30 }}
       gl={{ antialias: true, alpha: true, powerPreference: 'low-power' }}
       style={{ touchAction: 'pan-y' }}
     >
+      <StudioLight />
+      <directionalLight position={[2, 3, 5]} intensity={1.6} />
+      <directionalLight position={[-3, 1, 4]} intensity={0.5} />
       <Suspense fallback={null}>
-        {/* Lightformer rig, no remote HDR: named drei presets fetch from a third-party CDN. */}
-        <Environment resolution={256}>
-          <Lightformer intensity={1.6} position={[0, 4, 4]} scale={[10, 3, 1]} />
-          <Lightformer intensity={1.1} position={[-5, 1, 3]} rotation-y={Math.PI / 3} scale={[5, 4, 1]} />
-          <Lightformer intensity={0.8} position={[5, 0, 3]} rotation-y={-Math.PI / 3} scale={[5, 4, 1]} />
-          <Lightformer intensity={0.9} position={[0, 2, -5]} scale={[10, 4, 1]} />
-        </Environment>
-        <ambientLight intensity={0.25} />
-        <directionalLight position={[2, 3, 5]} intensity={1.4} />
         <Logo spin={spin} still={still} onReady={onReady} />
       </Suspense>
     </Canvas>
   )
 }
-
-useGLTF.preload(MODEL)
