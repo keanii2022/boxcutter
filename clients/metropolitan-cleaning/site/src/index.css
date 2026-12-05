@@ -303,6 +303,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   html { scroll-behavior: auto; }
 }
 
+/* Phones: the art drifts a little as its card is swiped through. Browsers without scroll timelines just show it still. */
+@supports (animation-timeline: view()) {
+  @media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+    .card-art img { animation: art-drift linear both; animation-timeline: view(inline); }
+  }
+}
+@keyframes art-drift { from { transform: scale(1.12) translateX(7%); } to { transform: scale(1.12) translateX(-7%); } }
+
 /* ---------- hero load-in ---------- */
 .hero-copy > * { animation: rise 0.55s var(--ease) both; }
 .hero-copy > :nth-child(2) { animation-delay: 60ms; }

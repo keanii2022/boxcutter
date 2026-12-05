@@ -1,27 +1,37 @@
 # Metropolitan Commercial Cleaning — new site
 
-Black, glass, one red accent. A GC on a job site with a phone should see what we do and call or get a quote in seconds.
-Research lives in `research/` (site.md facts, market.md trade + SF rules, design.md spec). Private owner notes in `private/` (gitignored).
+Black, glass, one red accent. Phone first: a GC on a job site should see what we do and call or get a quote in seconds.
+Research lives in `research/` (site.md facts, market.md trade + SF rules, design.md spec, mobile.md phone patterns, critique.md punch list). Private owner notes in `private/` (gitignored).
 
-Stack: Vite + React + TS + Tailwind v4 + R3F, in `site/`. Run: `cd site && npm run dev`.
+Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
+
+- Run: `cd site && npm run dev -- --port 5180` → http://127.0.0.1:5180/
+- Tests: `cd site && npm test`
+- Screenshots + console check (dev server must be up): `node clients/metropolitan-cleaning/lab/shots.cjs` from the repo root → `screenshots/`
+- 3D: `brand/3d/` holds the Blender logo (trace.py → build.py → logo.glb) and `brand/3d/art/` the service-card renders.
 
 ## Rules
-- Real facts only: phone 415-678-6348, San Francisco, Mon–Fri 8–5, 25+ years (from the current site). No testimonials, stats, certifications or client names.
-- No stock photos. Marked slots for real crew photos/video.
+- Real facts only: phone 415-678-6348, San Francisco, Mon–Fri 8–5, 25+ years, up to 100 miles around SF (all from the current site). No testimonials, stats, certifications or client names.
+- No stock photos. Marked slots wait for real crew photos/video (`photoSlots` in `site/src/content.ts`).
 - No "AI" in copy. The quote chat has no name.
+- All copy lives in `site/src/content.ts`, `site/src/business.ts` and `site/src/chat/flow.ts`.
 
 ## Steps
-- [x] 1. Research: current site, market, design spec (from BoxCutter logic), 3D logo in Blender
-- [ ] 2. Scaffold + tokens: glass recipe, type, motion, reduced motion
-- [ ] 3. Page: top bar, hero, services, how a job runs, photo slots, contact/hours, footer
-- [ ] 4. Service detail sheets (what each phase includes) that hand off to the quote chat
-- [ ] 5. Quote chat sheet: scripted offline flow (job → detail → size → where → when → walkthrough or call), sends by text message or call
-- [ ] 6. 3D logo on the landing page (Blender .glb, slow spin, pauses off screen, static fallback)
-- [ ] 7. Check: console clean, 390px + desktop screenshots
+- [x] 1. Research: current site, market, design spec (from BoxCutter logic), phone-first patterns, 3D logo in Blender
+- [x] 2. Scaffold + tokens: glass recipe, type, motion, reduced motion
+- [x] 3. Page: top bar, hero, services, contractor checklist, how a job runs, photo slots, contact/hours, footer, phone dock
+- [x] 4. Service detail sheets (what each phase includes) that hand off to the quote chat
+- [x] 5. Quote chat sheet: scripted offline flow (job → detail → size → where → when → walkthrough or call), sends by text message or call
+- [x] 6. 3D logo on the landing page (Blender .glb, slow spin, drag to turn, pauses off screen, still fallback) + Blender art on the service cards
+- [x] 7. Check: tests pass, console clean, 390px + desktop screenshots
+- [ ] 8. Owner answers (below), then real photos, then a real place for booking requests to land
+- [ ] 9. Deploy (domain, hosting) — Keani's call
 
 ## Waiting on the owner
-- Which name is current: socials/directories say "Curbside Solutions"
-- Licensed / insured / bonded? COI on request? (only show if true)
-- Real crew photos and video for the marked slots
-- Where booking requests should go (email endpoint); until then the chat sends by text message
-- Email to show (current site has two, one looks like another business)
+- Which name is current: socials/directories say "Curbside Solutions". Socials are left off the site until this is settled.
+- Licensed / insured / bonded? CSLB C-61/D-63 number? COI on request? GCs ask for these first; show them only if true.
+- Confirm the service lists in `content.ts` (commercial: floors, restrooms, glass, trash; pressure: sidewalks, storefronts, garages, exteriors) and the storm-drain line.
+- "25+ years": the old site also says "over two decades". Which is right?
+- Real crew photos and video for the marked slots (before/after pairs are the most useful).
+- Where booking requests should go (email endpoint). Until then the chat hands the request to the visitor's own text message app or a call, and says so.
+- Email to show (the old site has two; one looks like another business). None shown for now.
