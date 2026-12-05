@@ -100,7 +100,6 @@ if (CHAT_ROOM) document.body.classList.add('chat-room');
 const boxOnly = params.has('box') && !startWithJack;
 
 const canvas = document.getElementById('goo');
-const hint = document.getElementById('hint');
 // Faint fingertips that act out a stretch and a hold on the box until the first touch.
 const ghost = document.getElementById('ghost');
 const sound = createSound(document.getElementById('sound'));
@@ -703,7 +702,6 @@ function setPointerNdc(x, y) {
 function markInteracted() {
   if (interacted) return;
   interacted = true;
-  hint.classList.add('gone');
   ghost.classList.add('gone');
 }
 
@@ -1396,7 +1394,7 @@ const POUR_SECONDS = reducedMotion ? 1.2 : SHATTER ? SHATTER_POUR_SECONDS : 3.4;
 const JACK_STOP_MS = 800;
 // Wheel events further apart than this start a new burst (trackpad momentum arrives in a stream).
 const WHEEL_BURST_GAP_MS = 250;
-// Untouched, the scroll cue takes over from the touch hint after this long.
+// Untouched, the scroll cue shows up after this long.
 const CUE_AFTER_SECONDS = 9;
 const SCROLL_GLIDE = 4.5;
 // Until Jack's model is in, the pour waits short of the puddle.
@@ -1442,23 +1440,40 @@ function placeYoursLine() {
   ghost.style.top = `${(((1 - boxTop.y) / 2) * window.innerHeight).toFixed(1)}px`;
 }
 // Under "This could be yours.": quick glimpses of what it does for different people, so anyone can
-// see themselves in it. With reduced motion the first one stays.
+// see themselves in it. Mostly businesses, with every third one someone who hasn't started yet
+// (good at something, or holding an idea). The line above takes turns with "For businesses and
+// individuals." Everything fades through. With reduced motion the first ones stay.
 const GLIMPSE_MS = 5600;
 const GLIMPSE_FADE_MS = 450;
+const STARTER_EVERY = 3;
+const YOURS_LINE_MS = 5000;
+const YOURS_LINE_FADE_MS = 280;
 {
   const glimpse = yours.querySelector('.ask');
   const glimpseWho = glimpse.querySelector('.who');
   const glimpseWhat = glimpse.querySelector('.what');
-  // The same order in both languages, so switching keeps the business on screen. The first one
+  // Same order in both languages, so switching keeps the same person on screen. The first one
   // matches the HTML; the rest come in a fresh order each visit.
-  const order = t('glimpses').map((_, index) => index);
-  for (let i = order.length - 1; i > 1; i--) {
-    const j = 1 + Math.floor(Math.random() * i);
-    [order[i], order[j]] = [order[j], order[i]];
+  const shuffled = (length, keepFirst) => {
+    const order = Array.from({ length }, (_, index) => index);
+    const from = keepFirst ? 1 : 0;
+    for (let i = length - 1; i > from; i--) {
+      const j = from + Math.floor(Math.random() * (i - from + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    return order;
+  };
+  const business = shuffled(t('glimpses').length, true);
+  const starters = shuffled(t('glimpsesYou').length, false);
+  const order = [];
+  for (let b = 0, s = 0; b < business.length; ) {
+    if (order.length % STARTER_EVERY === STARTER_EVERY - 1) order.push(['glimpsesYou', starters[s++ % starters.length]]);
+    else order.push(['glimpses', business[b++]]);
   }
   let glimpseIndex = 0;
   const glimpseText = (index) => {
-    const [who, what] = t('glimpses')[order[index]];
+    const [list, at] = order[index];
+    const [who, what] = t(list)[at];
     return [t('glimpse.for', { who }), what];
   };
   const showGlimpse = (index, animate = false) => {
@@ -1484,6 +1499,19 @@ const GLIMPSE_FADE_MS = 450;
         tryOnShape();
       }, GLIMPSE_FADE_MS);
     }, GLIMPSE_MS);
+    // Swapping the data-t key keeps a language switch mid-turn on whichever line is showing.
+    setInterval(() => {
+      if (document.hidden || yoursLine.style.opacity === '0.000') return;
+      // Quick both ways; the slower default is for the line fading as you scroll away.
+      yoursLine.style.transitionDuration = `${YOURS_LINE_FADE_MS}ms`;
+      yoursLine.classList.add('swap');
+      setTimeout(() => {
+        yoursLine.dataset.t = yoursLine.dataset.t === 'yours.line' ? 'yours.who' : 'yours.line';
+        yoursLine.textContent = t(yoursLine.dataset.t);
+        yoursLine.classList.remove('swap');
+        setTimeout(() => { yoursLine.style.transitionDuration = ''; }, YOURS_LINE_FADE_MS);
+      }, YOURS_LINE_FADE_MS);
+    }, YOURS_LINE_MS);
   }
 }
 const cue = document.getElementById('cue');
@@ -1702,7 +1730,6 @@ function updatePour(now, dt) {
   }
   meet.inert = pourP < POUR.card;
   const cueReady = interacted || now > CUE_AFTER_SECONDS;
-  if (cueReady) hint.classList.add('gone');
   if (pourP > 0.02) ghost.classList.add('gone');
   cue.classList.toggle('shown', cueReady && (pourP < 0.02 || pourP >= POUR.card));
   cue.classList.toggle('more', pourP >= POUR.card);
@@ -1961,9 +1988,8 @@ function tapJack(x, y, now) {
   haptic(8);
 }
 
-// --- Hint after a quiet start; the scroll cue follows (see updatePour).
+// --- Ghost finger after a quiet start; the scroll cue follows (see updatePour).
 setTimeout(() => {
-  if (!interacted) hint.classList.add('shown');
   if (!interacted) ghost.classList.add('shown');
 }, HINT_DELAY_MS);
 

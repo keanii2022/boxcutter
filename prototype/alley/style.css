@@ -138,25 +138,6 @@ body {
   border-color: rgba(255, 255, 255, 0.15);
 }
 
-#hint {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(68px + env(safe-area-inset-bottom));
-  text-align: center;
-  font: 400 10px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
-  letter-spacing: 0.18em;
-  text-transform: lowercase;
-  color: #fff;
-  opacity: 0;
-  transition: opacity 2.4s ease;
-  pointer-events: none;
-}
-
-#hint.shown {
-  opacity: 0.4;
-}
-
 #ghost {
   position: fixed;
   left: 50%;
@@ -217,11 +198,6 @@ body {
   #ghost {
     display: none;
   }
-}
-
-#hint.gone {
-  opacity: 0;
-  transition-duration: 0.4s;
 }
 
 [hidden] {
@@ -328,6 +304,11 @@ body {
 
 #yours .ask.swap {
   opacity: 0;
+}
+
+/* "This could be yours." and "For businesses and individuals." take turns, fading through. */
+#yours-line.swap {
+  opacity: 0 !important;
 }
 
 /* Where the pluck snapped: a quick ring and sparks. */
@@ -654,8 +635,33 @@ body {
   background: #fff;
 }
 
+/* Dark bar over the calendar: the iframe can't hold our controls, and it eats touches on a phone. */
+.calendly-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: #101116;
+  color: #f3efe6;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  z-index: 1;
+}
+
+.calendly-back::before {
+  content: "←";
+  color: #f0b46a;
+}
+
 .calendly-embed {
-  height: 100%;
+  height: calc(100% - 44px);
   opacity: 0;
   transition: opacity 0.4s ease;
 }
@@ -890,7 +896,6 @@ body {
 }
 
 body.lost #goo,
-body.lost #hint,
 body.lost #cue,
 body.lost #meet {
   display: none;
@@ -2150,15 +2155,9 @@ body.lost #meet {
 }
 
 .chat-room.chatting #meet,
-.chat-room.chatting #cue,
-.chat-room.chatting #hint {
+.chat-room.chatting #cue {
   opacity: 0;
   pointer-events: none;
-}
-
-/* Past the box, its touch hint has nothing to point at. */
-.poured #hint {
-  visibility: hidden;
 }
 
 /* --- Floating talk (chat.js arrangeFloating): the cards drift around Jack like ideas in a
@@ -2732,18 +2731,21 @@ body.lost #meet {
   pointer-events: none;
 }
 
+/* Each point gets its own tint (--tint, set per card below) so no two read alike. Amber stays
+   with the fixed price card. */
 .idea {
+  --tint: 150, 165, 185;
   position: absolute;
   left: 0;
   top: 0;
   padding: 8px 13px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(var(--tint), 0.32);
   border-radius: 18px;
-  background: rgba(150, 165, 185, 0.13);
+  background: rgba(var(--tint), 0.16);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  color: #fff;
+  color: color-mix(in srgb, rgb(var(--tint)) 30%, #fff);
   font: inherit;
   font-size: 13.5px;
   transform-origin: 50% 50%;
@@ -2775,11 +2777,32 @@ body.lost #meet {
   padding: 6px 11px;
   border-radius: 15px;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.85);
 }
 
-.idea.small.amber {
-  color: #ffd9a8;
+.idea[data-t="card.grow"] { --tint: 140, 205, 150; }
+.idea[data-t="card.oneIn7"] { --tint: 240, 130, 150; }
+.idea[data-t="card.writes"] { --tint: 175, 155, 235; }
+.idea[data-t="card.market"] { --tint: 100, 195, 205; }
+.idea[data-t="card.slips"] { --tint: 120, 160, 235; }
+.idea[data-t="card.calls"] { --tint: 245, 150, 110; }
+.idea[data-t="card.booked"] { --tint: 215, 140, 205; }
+.idea[data-t="card.people"] { --tint: 205, 190, 160; }
+.idea[data-t="card.asks"] { --tint: 120, 215, 185; }
+.idea[data-t="card.pause"] { --tint: 165, 175, 190; }
+.idea[data-t="card.spanish"] { --tint: 235, 115, 95; }
+.idea[data-t="card.morning"] { --tint: 235, 220, 140; }
+.idea[data-t="card.free"] { --tint: 175, 215, 110; }
+.idea[data-t="card.cancel"] { --tint: 150, 160, 200; }
+
+/* Jack or Jacques: the one solid card in the glass field, so the choice of hire can't blend in. */
+.idea.two-card {
+  border-color: transparent;
+  background: #f3efe6;
+  color: #14151b;
+  font-weight: 600;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), 0 0 18px rgba(243, 239, 230, 0.25);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .idea.gone {
@@ -2978,11 +3001,17 @@ body.lost #meet {
   font: 400 11px/1 "Space Mono", ui-monospace, monospace;
 }
 
-/* The website card: dashed, so it reads as a side door rather than one of Jack's points. */
+/* The website card: dashed with a plus, so it reads as a side door rather than one of Jack's points. */
 .idea.corner-card {
+  --tint: 110, 225, 235;
   border-style: dashed;
-  border-color: rgba(240, 166, 64, 0.45);
-  color: #ffd9a8;
+  border-color: rgba(var(--tint), 0.6);
+  background: rgba(var(--tint), 0.08);
+}
+
+.idea.corner-card::before {
+  content: "+ ";
+  font-weight: 600;
 }
 
 .idea-open-corner {
@@ -3545,4 +3574,14 @@ body.lost #meet {
   #corner .open li,
   #corner .jack-pop,
   #corner .plus { transition: none; }
+}
+
+/* Locked chat (two strikes): the bar goes quiet so it reads as closed, not broken. */
+#chat .reply:has(input:disabled) {
+  opacity: 0.55;
+}
+
+#chat .reply:has(input:disabled) button {
+  pointer-events: none;
+  opacity: 0.4;
 }

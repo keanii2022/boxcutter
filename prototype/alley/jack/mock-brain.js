@@ -3,7 +3,7 @@
 // model changes how well he talks, not what he says. He understands English and Spanish, and every
 // reply carries `say`, which rebuilds it in whichever language is showing, so switching language
 // mid-chat retells his lines. Chips are string keys (strings.js).
-import { SETUP_FROM, MESSAGE_CAP } from './facts.js';
+import { MESSAGE_CAP, STARTER_MESSAGE_CAP } from './facts.js';
 import { estimate, moneyRange } from './estimate.js';
 import { t } from '../i18n.js';
 
@@ -20,8 +20,10 @@ const KINDS = [
   [/\b(office|oficina)\b/i, 'office'],
 ];
 
-// What's slowing them down → what Jack leads with, so he talks about their problem, not his pitch.
+// What they need most → what Jack leads with, so he talks about their problem, not his pitch.
+// Growth goes first: "more customers" also mentions leads, which would otherwise read as follow-ups.
 const TOPICS = [
+  { id: 'growth', test: /\b(more (customers|clients|work|jobs|sales|business)|new (customers|clients)|get (customers|clients)|find (customers|clients)|grow\w*|marketing|outreach|advertis\w*|ads|sales|slow (season|month|week)|m[aá]s (clientes|trabajo|ventas)|clientes nuevos|crecer|publicidad|anuncios|ventas)\b/i },
   { id: 'calls', test: /\b(miss\w*|calls?|phones?|voicemail|answer\w*|llamad\w*|tel[eé]fono\w*|perdid\w*|contest\w*)\b/i },
   { id: 'scheduling', test: /\b(schedul\w*|book\w*|appointment\w*|calendar|no.?show\w*|reminder\w*|agenda\w*|citas?|calendario|recordatorio\w*)\b/i },
   { id: 'followups', test: /\b(follow\w*|chas\w*|leads?|seguimiento|clientes interesados)\b/i },
@@ -53,7 +55,16 @@ const ASKS = {
   adminHoursPerWeek: ['chip.aFew', 'chip.about5', 'chip.10plus'],
 };
 const BUSINESS_CHIPS = ['chip.trades', 'chip.cleaning', 'chip.clinic', 'chip.salon'];
-const PROBLEM_CHIPS = ['chip.missedCalls', 'chip.scheduling', 'chip.invoices'];
+const PROBLEM_CHIPS = ['chip.moreCustomers', 'chip.keepingUp', 'chip.missedCalls'];
+
+// For someone thinking about starting: what's held them back, and the lift Jack gives for each.
+const BLOCKERS = [
+  ['money', /\b(money|cash|afford|broke|cost|savings?|dinero|lana|pagar|costo)\b/i],
+  ['time', /\b(time|busy|work all|full.?time|hours|kids|tiempo|ocupad\w*|trabajo todo)\b/i],
+  ['where', /\b(where|how to start|don'?t know how|steps?|first|d[oó]nde|c[oó]mo empezar|no s[eé] c[oó]mo|primer)\b/i],
+  ['nerve', /\b(nerve|scared|afraid|fear|confiden\w*|fail\w*|doubt|nervous|miedo|confianza|fracas\w*|duda\w*|nervios\w*)\b/i],
+];
+const BLOCKER_CHIPS = ['chip.money', 'chip.time', 'chip.whereStart', 'chip.nerve'];
 
 // A reply whose text is built now and can be built again later in another language.
 const line = (build, extra = {}) => ({ text: build(), say: build, ...extra });
@@ -69,12 +80,15 @@ export function createMockBrain() {
   let offeredBooking = false;
   let pitched = false;
   let shownEstimate = false;
+  let starting = false;
+  let starterStep = 0;
 
   // How he names their business; takes the kind at the moment he said it, so a retold line matches.
   const business = (kind, forLang) => (kind ? t('jack.yourBiz', { kind: t(`kind.${kind}`, {}, forLang) }, forLang) : t('jack.aBiz', {}, forLang));
 
   function reply(text) {
     turns += 1;
+    if (starting) return starterReply(text);
     if (turns > MESSAGE_CAP) return line(() => t('jack.long'), { book: true });
 
     const answeredQuestion = fillSlots(text);
@@ -114,6 +128,36 @@ export function createMockBrain() {
     return line(() => t('jack.offTopic'), { chips: PROBLEM_CHIPS });
   }
 
+  // Not running a business yet: warm, specific, one small step at a time, never pushy. It walks
+  // what they're good at -> what's held them back -> a lift for that -> a no-pressure call.
+  function starterReply(text) {
+    if (turns > STARTER_MESSAGE_CAP) return line(() => t('start.long'), { book: true, summary: summary() });
+    const intent = INTENTS.find((candidate) => candidate.test.test(text))?.id ?? null;
+    if (intent === 'human') return line(() => t('jack.human'), { chips: ['chip.book'] });
+    if (intent === 'book' || (intent === 'yes' && offeredBooking)) return bookingReply();
+    if (intent === 'no' && offeredBooking) {
+      offeredBooking = false;
+      return line(() => t('start.noRush'), { chips: ['chip.howWork'] });
+    }
+    if (intent === 'how' || intent === 'what' || intent === 'price') {
+      return line(() => t('start.how'), { chips: ['chip.book', 'chip.notYet'] });
+    }
+    starterStep += 1;
+    if (starterStep === 1) return line(() => t('start.heard'), { chips: ['chip.friendsAsk', 'chip.years', 'chip.justIdea'] });
+    if (starterStep === 2) return line(() => t('start.blocker'), { chips: BLOCKER_CHIPS });
+    if (starterStep === 3) {
+      const blocker = BLOCKERS.find(([, test]) => test.test(text))?.[0] ?? 'nerve';
+      slots.problem = t(`chip.${blocker === 'where' ? 'whereStart' : blocker}`, {}, 'en');
+      return line(() => t(`start.${blocker}`) + t('start.help'), { chips: ['chip.howWork', 'chip.book'] });
+    }
+    // Every few messages after that, a gentle nudge toward Keani; in between, keep them dreaming small.
+    if (starterStep % 3 === 1) {
+      offeredBooking = true;
+      return line(() => t('start.ready'), { chips: ['chip.book', 'chip.notYet'] });
+    }
+    return line(() => t(starterStep % 3 === 2 ? 'start.firstVersion' : 'start.firstCustomer'));
+  }
+
   function heardProblem(problem) {
     slots.problem = problem.trim().slice(0, 80);
     slots.topic = TOPICS.find((topic) => topic.test.test(problem)) ?? null;
@@ -133,6 +177,8 @@ export function createMockBrain() {
     const paperwork = slots.topic?.id === 'paperwork';
     let needed = ['callsPerDay'];
     if (target === 'save') needed = paperwork ? ['callsPerDay', 'adminHoursPerWeek'] : ['callsPerDay', 'missedCallsPerWeek', 'avgJobValue'];
+    // Finding customers doesn't hinge on the phone, so the price comes straight away.
+    if (slots.topic?.id === 'growth') needed = [];
     if (slots.phone === false) needed = needed.filter((name) => name !== 'callsPerDay' && name !== 'missedCallsPerWeek' && name !== 'avgJobValue');
     const missing = needed.find((name) => slots[name] === null);
     if (missing) {
@@ -144,8 +190,14 @@ export function createMockBrain() {
     const kind = slots.kind;
     const firstEstimate = !shownEstimate;
     const say = () => {
-      let text = t('jack.estimate', { biz: business(kind), plan: result.plan, monthly: moneyRange(result.monthly), yearly: moneyRange(result.yearlyMonthly), setup: `$${SETUP_FROM.toLocaleString('en-US')}` });
-      if (result.stepUp) text += t('jack.stepUp', { plan: result.stepUp.plan, monthly: moneyRange(result.stepUp.monthly) });
+      const setup = `$${result.setupFrom.toLocaleString('en-US')}`;
+      const role = t(`role.${result.planId}`);
+      let text = result.custom
+        ? t('jack.estimateCustom', { biz: business(kind), calls: result.maxCallsPerDay, monthly: moneyRange(result.monthly), setup })
+        : t('jack.estimate', { biz: business(kind), plan: result.plan, role, monthly: moneyRange(result.monthly), yearly: moneyRange(result.yearlyMonthly), setup });
+      if (!result.custom && !result.quietPhone) text += t(result.planId === 'jack' ? 'jack.altUp' : 'jack.altDown', { monthly: moneyRange(result.alternative.monthly) });
+      if (result.nearCap) text += t('jack.nearCap', { calls: result.maxCallsPerDay });
+      if (result.quietPhone) text += t('jack.quietPhone');
       if (result.recoveredMonthly) text += t('jack.winBack', { amount: moneyRange(result.recoveredMonthly) });
       else if (result.hoursBackMonthly) text += t('jack.hoursBack', { hours: result.hoursBackMonthly });
       if (firstEstimate) text += t('jack.confirm');
@@ -181,11 +233,13 @@ export function createMockBrain() {
 
   // For Keani (Calendly and the plan email), always in English.
   function summary() {
-    return [slots.kind && t(`kind.${slots.kind}`, {}, 'en'), slots.problem].filter(Boolean).join(' · ') || t('jack.wantsToTalk', {}, 'en');
+    const lead = starting ? t('who.starting', {}, 'en') : slots.kind && t(`kind.${slots.kind}`, {}, 'en');
+    return [lead, slots.problem].filter(Boolean).join(' · ') || t('jack.wantsToTalk', {}, 'en');
   }
 
   return {
     reply,
+    startingOut() { starting = true; },
     // The card's quick answer arrives as the first message; it's the problem, not a question.
     seedProblem(problem) {
       turns += 1;

@@ -15,12 +15,39 @@ const CALENDLY_SCRIPT = 'https://assets.calendly.com/assets/external/widget.js';
 const WORD_MS = 38;
 // Saved to the server this long after the last change, so a burst of answers is one save.
 const PLAN_SAVE_DELAY_MS = 1500;
-const FIRST_CHIPS = ['chip.missedCalls', 'chip.scheduling', 'chip.followUps'];
+const FIRST_CHIPS = ['chip.moreCustomers', 'chip.keepingUp', 'chip.missedCalls'];
+const STARTER_CHIPS = ['chip.haveIdea', 'chip.goodAt', 'chip.notSure'];
+const WHO_CHIPS = ['chip.whoBiz', 'chip.whoStart'];
+// Free-typed answers to "run one, or thinking about starting?" that mean not started yet.
+const STARTING = /\b(start|starting|thinking|idea|plan(ning)?|not yet|someday|one day|side|empez|pensando|idea|todav[ií]a no|planeando)/i;
 // The mock answers instantly; a short beat of dots keeps it feeling like someone typing.
 const MIN_TYPING_MS = 650;
 const LIVE_TIMEOUT_MS = 20000;
+const CHAT_ID_KEY = 'bc-chat';
+
+// One id per device per day, so the server's strikes (and a closed chat) survive a reload.
+function chatId() {
+  const day = new Date().toISOString().slice(0, 10);
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHAT_ID_KEY) || 'null');
+    if (saved?.day === day) return saved.id;
+    const id = crypto.randomUUID();
+    localStorage.setItem(CHAT_ID_KEY, JSON.stringify({ day, id }));
+    return id;
+  } catch {
+    return undefined;
+  }
+}
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE = /^[+()\d\s.-]{7,}$/;
+// A full number: 10 digits (US), 11 starting with 1, or +country code and 8-15 digits.
+// Seven digits or 5555555555 can't reach anyone, so the plan would go nowhere.
+function isPhone(text) {
+  if (!/^\+?[()\d\s.-]+$/.test(text)) return false;
+  const digits = text.replace(/\D/g, '');
+  if (/^(\d)\1+$/.test(digits)) return false;
+  if (text.trim().startsWith('+')) return digits.length >= 8 && digits.length <= 15;
+  return digits.length === 10 || (digits.length === 11 && digits[0] === '1');
+}
 const CALENDLY_HEIGHT = { min: 460, max: 760 };
 // If Calendly never reports in (slow network, changed events), show the frame anyway.
 const CALENDLY_READY_FALLBACK_MS = 9000;
@@ -196,6 +223,8 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     // The calendar, once it's up, takes the stage: a big card over the room with Jack behind it.
     const calendar = present.at(-1)?.classList.contains('calendly') ? present.at(-1) : null;
     if (calendar) {
+      // It also counts as Jack's latest card above, which capped it to the narrow talk column.
+      calendar.style.maxWidth = 'none';
       calendar.style.width = `${width - FLOAT_MARGIN * 2}px`;
       calendar.style.height = `${Math.max(320, floor - top)}px`;
       placeFloating(calendar, FLOAT_MARGIN, top, 1, 1, 0);
@@ -361,8 +390,8 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
 
   // --- The plan: everything they tell Jack lands on one card, with the numbers he worked out. It
   // goes to Keani whether or not they book: a warm follow-up, or the prep sheet for the call.
-  const PLAN_LINES = ['name', 'contact', 'kind', 'problem', 'callsPerDay', 'missedCallsPerWeek', 'avgJobValue', 'adminHoursPerWeek'];
-  const plan = { id: planId(), name: '', contact: '', booked: false, estimate: null };
+  const PLAN_LINES = ['name', 'contact', 'who', 'idea', 'kind', 'problem', 'callsPerDay', 'missedCallsPerWeek', 'avgJobValue', 'adminHoursPerWeek'];
+  const plan = { id: planId(), name: '', contact: '', who: '', idea: '', booked: false, estimate: null };
   const planUi = room ? createPlanCard() : null;
   let planSaveTimer = 0;
 
@@ -399,24 +428,27 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   // The plan's lines in the visitor's language for the card; Keani's copy is always English.
   function planRows(forLang = currentLang()) {
     const say = (key, vars) => t(key, vars, forLang);
-    const facts = { ...mock.slots, name: plan.name, contact: plan.contact };
+    const facts = { ...mock.slots, name: plan.name, contact: plan.contact, who: plan.who, idea: plan.idea };
     const rows = [];
     for (const key of PLAN_LINES) {
       const value = facts[key];
       if (value === null || value === undefined || value === '') continue;
-      const label = say(`plan.${key}`);
+      // For someone starting out, the problem line is what's held them back.
+      const label = say(key === 'problem' && plan.who === 'starting' ? 'plan.blocker' : `plan.${key}`);
       if (key === 'avgJobValue') rows.push([label, say('money.about', { amount: moneyRange([value, value]) })]);
       else if (key === 'adminHoursPerWeek') rows.push([label, say('money.hours', { hours: value })]);
       else if (key === 'kind') rows.push([label, say(`kind.${value}`)]);
+      else if (key === 'who') rows.push([label, say(`who.${value}`)]);
       else rows.push([label, String(value)]);
     }
     if (facts.phone === false) rows.push([say('plan.phone'), say('plan.phoneNone')]);
     const result = plan.estimate;
     if (result) {
-      rows.push([say('plan.plan'), `${result.plan} · ${say('money.perMonth', { amount: moneyRange(result.monthly) })}`]);
-      rows.push([say('plan.paidAhead'), say('money.ahead', { quarterly: moneyRange(result.quarterlyMonthly), yearly: moneyRange(result.yearlyMonthly) })]);
+      if (result.custom) rows.push([say('plan.plan'), say('est.customLine', { amount: moneyRange(result.monthly) })]);
+      else rows.push([say('plan.plan'), `${result.plan}, ${say(`role.${result.planId}`)} · ${say('money.perMonth', { amount: moneyRange(result.monthly) })}`]);
+      if (!result.custom) rows.push([say('plan.paidAhead'), say('money.ahead', { quarterly: moneyRange(result.quarterlyMonthly), yearly: moneyRange(result.yearlyMonthly) })]);
       rows.push([say('plan.setup'), say('money.setup', { amount: moneyRange([result.setupFrom, result.setupFrom]) })]);
-      if (result.stepUp) rows.push([say('plan.stepUp'), `${result.stepUp.plan} · ${say('money.perMonth', { amount: moneyRange(result.stepUp.monthly) })}`]);
+      if (result.nearCap) rows.push([say('plan.stepUp'), say('est.pastCap', { calls: result.maxCallsPerDay })]);
       if (result.recoveredMonthly) rows.push([say('plan.winBack'), say('money.rough', { amount: moneyRange(result.recoveredMonthly) })]);
       if (result.hoursBackMonthly) rows.push([say('plan.timeBack'), say('money.hoursMonth', { hours: result.hoursBackMonthly })]);
     }
@@ -515,12 +547,21 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       stage = 'contact';
       const first = plan.name.split(' ')[0];
       reply = () => t('chat.askContact', { first });
-    } else if (EMAIL.test(text) || PHONE.test(text)) {
+    } else if (EMAIL.test(text) || isPhone(text)) {
       plan.contact = text;
       addToPlan(yours, `${t('plan.contact').toLowerCase()} · ${text}`);
+      stage = 'who';
+      reply = () => t('chat.askWho');
+    } else if (stage === 'who') {
+      // The chip text in either language, or their own words. Running one solo still counts as running one.
+      const starting = text === t('chip.whoStart', {}, 'en') || text === t('chip.whoStart', {}, 'es')
+        || (text !== t('chip.whoBiz', {}, 'en') && text !== t('chip.whoBiz', {}, 'es') && STARTING.test(text));
+      plan.who = starting ? 'starting' : 'business';
+      if (starting) mock.startingOut();
+      addToPlan(yours, `${t('plan.who').toLowerCase()} · ${t(`who.${plan.who}`)}`);
       stage = 'chat';
       const first = plan.name.split(' ')[0];
-      reply = () => t('chat.askProblem', { first });
+      reply = () => t(starting ? 'chat.askIdea' : 'chat.askProblem', { first });
     } else {
       reply = () => t('chat.contactAgain');
     }
@@ -530,13 +571,14 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     bubble(reply(), 'jack', reply);
     busy = false;
     setReplyField();
-    if (stage === 'chat') showChips(FIRST_CHIPS);
+    if (stage === 'who') showChips(WHO_CHIPS);
+    if (stage === 'chat') showChips(plan.who === 'starting' ? STARTER_CHIPS : FIRST_CHIPS);
   }
 
   // The reply card's hint and autofill follow what Jack just asked for.
   function setReplyField() {
     // A plain text field with the email keyboard: a type="email" field would refuse a phone number.
-    const asks = { name: ['field.name', 'given-name', 'text'], contact: ['field.contact', 'email', 'email'], chat: ['field.chat', 'off', 'text'] }[stage];
+    const asks = { name: ['field.name', 'given-name', 'text'], contact: ['field.contact', 'email', 'email'], who: ['field.chat', 'off', 'text'], chat: ['field.chat', 'off', 'text'] }[stage];
     mainField.placeholder = t(asks[0]);
     mainField.autocomplete = asks[1];
     mainField.inputMode = asks[2];
@@ -582,12 +624,13 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     // Only real plan prices, and comparisons stated as facts rather than promised savings.
     const rows = () => {
       const list = [
-        [t('plan.plan'), result.plan],
-        [t('est.monthly'), moneyRange(result.monthly)],
+        [t('plan.plan'), result.custom ? t('est.custom') : `${result.plan}, ${t(`role.${result.planId}`)}`],
+        [t('est.monthly'), result.custom ? t('est.from', { amount: moneyRange(result.monthly) }) : moneyRange(result.monthly)],
         [t('est.yearly'), t('money.perMonth', { amount: moneyRange(result.yearlyMonthly) })],
         [t('plan.setup'), t('money.setup', { amount: moneyRange([result.setupFrom, result.setupFrom]) })],
-      ];
-      if (result.stepUp) list.push([t('plan.stepUp'), `${result.stepUp.plan} · ${moneyRange(result.stepUp.monthly)}`]);
+      ].filter(([label]) => !(result.custom && label === t('est.yearly')));
+      if (result.nearCap) list.push([t('plan.stepUp'), t('est.pastCap', { calls: result.maxCallsPerDay })]);
+      if (!result.custom) list.push([t('est.or'), `${result.alternative.plan}, ${t(`role.${result.alternative.id}`)} · ${moneyRange(result.alternative.monthly)}`]);
       if (result.recoveredMonthly) list.push([t('plan.winBack'), t('money.rough', { amount: moneyRange(result.recoveredMonthly) })]);
       if (result.hoursBackMonthly) list.push([t('est.paperwork'), t('money.hoursMonth', { hours: result.hoursBackMonthly })]);
       if (result.vsCurrentHelp) list.push([t('est.helpNow'), t('money.perMonth', { amount: moneyRange([result.vsCurrentHelp.currentMonthly, result.vsCurrentHelp.currentMonthly]) })]);
@@ -627,7 +670,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
         const response = await fetch('/api/jack', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: history, lang: currentLang() }),
+          body: JSON.stringify({ messages: history, lang: currentLang(), chatId: chatId(), who: plan.who || 'business', name: plan.name }),
           signal: controller.signal,
         });
         clearTimeout(timer);
@@ -643,13 +686,19 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     return isFirstAnswer ? mock.seedProblem(text) : mock.reply(text);
   }
 
+  let locked = false;
+
   async function send(raw, isFirstAnswer = false) {
     const text = raw.trim().slice(0, MAX_MESSAGE_CHARS);
-    if (busy || booking || !text) return;
+    if (busy || booking || locked || !text) return;
     if (stage !== 'chat') return introduce(text);
     busy = true;
     const slotsBefore = mock.slots;
     const yours = isFirstAnswer ? null : bubble(text, 'you');
+    if (plan.who === 'starting' && !plan.idea) {
+      plan.idea = text.slice(0, 80);
+      addToPlan(yours, `${t('plan.idea').toLowerCase()} · ${plan.idea}`);
+    }
     history.push({ role: 'user', content: text });
     showChips();
     mainField.value = '';
@@ -670,12 +719,48 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       addToPlan(null);
     }
     busy = false;
+    // Two strikes: the chat is done for today. Only the call button stays.
+    if (reply.locked) {
+      lockChat();
+      return;
+    }
     if (reply.book) {
       startBooking(reply.summary || mock.summary);
       return;
     }
     showChips(reply.chips);
     mainField.focus({ preventScroll: true });
+  }
+
+  function lockChat() {
+    locked = true;
+    window.bcTrack('chat_locked');
+    mainField.value = '';
+    mainField.disabled = true;
+    mainField.placeholder = t('field.locked');
+    // Jack's last line points to a call, so that stays open: a real customer he misread isn't stuck.
+    offerBooking(mock.summary);
+  }
+
+  // A lone "Book a call" chip that opens the calendar straight away (send() is shut while locked).
+  function offerBooking(summary) {
+    showChips();
+    const book = document.createElement('button');
+    book.type = 'button';
+    book.dataset.key = 'chip.book';
+    book.textContent = t('chip.book');
+    book.addEventListener('click', () => startBooking(summary));
+    quick.append(book);
+    quick.hidden = false;
+  }
+
+  // The calendar's iframe swallows every touch on a phone, so its own bar is the only way out.
+  function closeCalendar(frame) {
+    frame.remove();
+    const summary = booking?.summary || mock.summary;
+    booking = null;
+    if (!locked) showTextReply();
+    offerBooking(summary);
   }
 
   function startBooking(summary) {
@@ -727,7 +812,14 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     loading.textContent = t('chat.calendarLoading');
     const embed = document.createElement('div');
     embed.className = 'calendly-embed';
-    frame.append(loading, embed);
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'calendly-back';
+    back.dataset.key = 'chat.calendarBack';
+    back.textContent = t('chat.calendarBack');
+    back.addEventListener('click', () => closeCalendar(frame));
+    frame.append(back, loading, embed);
+    frame.retell = () => { back.textContent = t('chat.calendarBack'); };
     log.append(frame);
     // The rest of the screen under Jack's last line, so the calendar scrolls inside its card and the
     // chat doesn't scroll around it.
@@ -780,7 +872,8 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       item.retell?.();
     }
     for (const chip of quick.children) retext(chip, t(chip.dataset.key), staggerFor(chip));
-    if (!form.hidden && !booking) setReplyField();
+    if (locked) mainField.placeholder = t('field.locked');
+    else if (!form.hidden && !booking) setReplyField();
     else if (booking) {
       mainField.placeholder = t('field.name');
       secondField.placeholder = t('field.contact');
@@ -807,7 +900,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       mainField.focus();
       return;
     }
-    if (!EMAIL.test(contact) && !PHONE.test(contact)) {
+    if (!EMAIL.test(contact) && !isPhone(contact)) {
       secondField.focus();
       secondField.setCustomValidity(t('chat.contactInvalid'));
       secondField.reportValidity();

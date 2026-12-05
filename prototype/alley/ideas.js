@@ -57,7 +57,7 @@ export function createIdeas(section, sounds = {}) {
     // held: a finger is on it. away: it's the open card. leaving: thrown off the board. out: gone.
     held: false, away: false, leaving: false, out: false, resting: false, shownAt: 0, restedAt: 0,
     // The way into the small-business corner never takes a turn offstage.
-    keep: element.hasAttribute('data-corner-card'),
+    keep: element.hasAttribute('data-corner-card') || element.hasAttribute('data-keep'),
     sx: 1, sy: 1, svx: 0, svy: 0, targetX: 1, targetY: 1, swell: 0, swelling: false, bumpedAt: 0,
   }));
   let frame = 0;
