@@ -202,7 +202,7 @@ def post_construction():
 
     # dust: pale, matte, uneven, with specks
     dust_noise = noise(nt, obj, 14.0, 8, 0.7)
-    dust_col = mix_color(nt, dust_noise, (0.48, 0.46, 0.42, 1), (0.7, 0.68, 0.63, 1))
+    dust_col = mix_color(nt, dust_noise, (0.4, 0.38, 0.345, 1), (0.6, 0.58, 0.53, 1))
     specks = ramp(nt, voronoi(nt, obj, 260.0), 0.0, 0.05, 1.0, 0.0)
     dust_col = mix_color(nt, math_op(nt, 'MULTIPLY', specks, 0.6), dust_col, (0.22, 0.21, 0.2, 1))
     dust_bump = N(nt, 'ShaderNodeBump', {'Strength': 0.12, 'Distance': 0.006,
@@ -214,7 +214,7 @@ def post_construction():
     diag = math_op(nt, 'ADD', math_op(nt, 'MULTIPLY', x, 0.62), math_op(nt, 'MULTIPLY', y, -0.78))
     wobble = math_op(nt, 'MULTIPLY', math_op(nt, 'SUBTRACT', noise(nt, obj, 9.0, 3), 0.5), 0.05)
     side = ramp(nt, math_op(nt, 'ADD', diag, wobble), -0.012, 0.012)
-    thickness = ramp(nt, dust_noise, 0.25, 0.6, 0.72, 1.0)
+    thickness = ramp(nt, dust_noise, 0.25, 0.6, 0.9, 1.0)
     geo_n = N(nt, 'ShaderNodeSeparateXYZ', {0: out(N(nt, 'ShaderNodeNewGeometry'), 'Normal')})
     on_top = ramp(nt, out(geo_n, 'Z'), 0.3, 0.9, 0.25, 1.0)
     cover = math_op(nt, 'MULTIPLY', math_op(nt, 'MULTIPLY', side, thickness), on_top)
@@ -317,16 +317,16 @@ def pressure():
 
     # fresh concrete: sand-grey with mixed aggregate and pores
     tone = noise(nt, obj, 3.0, 8, 0.68)
-    clean_col = mix_color(nt, tone, (0.11, 0.105, 0.1, 1), (0.3, 0.29, 0.27, 1))
+    clean_col = mix_color(nt, tone, (0.14, 0.13, 0.115, 1), (0.34, 0.32, 0.285, 1))
     jitter = out(N(nt, 'ShaderNodeVectorMath', {0: noise(nt, obj, 9.0, 3, key=1), 'Scale': 0.035}, operation='SCALE'))
     warped = out(N(nt, 'ShaderNodeVectorMath', {0: obj, 1: jitter}, operation='ADD'))
     agg_cell = voronoi(nt, warped, 24.0, 'Color')
     agg_dist = voronoi(nt, warped, 24.0)
     cell_rand = out(N(nt, 'ShaderNodeSeparateColor', {0: agg_cell}), 0)
     # only some cells hold a visible stone, so the aggregate reads random instead of a dot grid
-    stones = math_op(nt, 'MULTIPLY', ramp(nt, agg_dist, 0.15, 0.42, 1.0, 0.0), ramp(nt, cell_rand, 0.5, 0.6))
+    stones = math_op(nt, 'MULTIPLY', ramp(nt, agg_dist, 0.15, 0.42, 1.0, 0.0), ramp(nt, cell_rand, 0.3, 0.4))
     agg_tint = mix_color(nt, out(N(nt, 'ShaderNodeSeparateColor', {0: agg_cell}), 1),
-                         (0.04, 0.038, 0.036, 1), (0.5, 0.48, 0.44, 1))
+                         (0.08, 0.076, 0.07, 1), (0.34, 0.33, 0.3, 1))
     clean_col = mix_color(nt, stones, clean_col, agg_tint)
     pores = ramp(nt, voronoi(nt, obj, 140.0), 0.0, 0.1, 1.0, 0.0)
     pore_mask = math_op(nt, 'MULTIPLY', pores, ramp(nt, noise(nt, obj, 22.0), 0.55, 0.68))
@@ -347,14 +347,14 @@ def pressure():
     height = math_op(nt, 'ADD', math_op(nt, 'MULTIPLY', stones, 0.15),
                      math_op(nt, 'ADD', math_op(nt, 'MULTIPLY', pore_mask, -0.35),
                              math_op(nt, 'MULTIPLY', noise(nt, obj, 60.0, 6, 0.7), 0.5)))
-    bump = N(nt, 'ShaderNodeBump', {'Strength': 0.8, 'Distance': 0.008, 'Height': height})
+    bump = N(nt, 'ShaderNodeBump', {'Strength': 0.6, 'Distance': 0.006, 'Height': height})
     for k, v in (('Base Color', color), ('Normal', out(bump)), ('Coat Normal', out(bump)),
                  ('Roughness', ramp(nt, lane, 0.0, 1.0, 0.9, 0.5)),
                  ('Coat Weight', math_op(nt, 'MULTIPLY', lane, 0.3))):
         nt.links.new(v, bsdf.inputs[k])
     bsdf.inputs['Coat Roughness'].default_value = 0.35
     # rough concrete reads blown-out under the shared rig, so this one sits a stop lower
-    bpy.context.scene.view_settings.exposure = -0.5
+    bpy.context.scene.view_settings.exposure = -0.4
 
     slab = rounded_slab('Sidewalk', 2.6, 1.7, 0.24, 0.07, 0.018, mat)
     slab.location.z = -0.12

@@ -57,17 +57,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
     await chip('In the next 2 weeks')
     await wait(900)
     await page.screenshot({ path: `${OUT}/${name}-6-chat-mid.png` })
-    await chip('Book a walkthrough')
+    await chip('Pick a time')
     await page.locator('.sheet.open .chip').first().click(); await wait(1700)
     await chip('8–10am')
-    await type('Test Contractor')
-    await type('415 555 0123')
+    await type('Sam, Test Builders')
+    // Phones skip the phone-number step (a text already carries it); desktops ask.
+    if (await page.locator('.sheet.open .composer input[type="tel"]').count()) await type('415 555 0123')
     await wait(600)
     await page.screenshot({ path: `${OUT}/${name}-7-chat-done.png` })
     const smsLink = page.locator('.sheet.open a[href^="sms:"]')
     if (await smsLink.count()) {
       const sms = await smsLink.first().getAttribute('href')
-      console.log(`[${name}] sms link ok: ${sms && sms.includes('Walkthrough') ? 'yes' : 'NO'}`)
+      console.log(`[${name}] sms link ok: ${sms && sms.includes('Preferred') ? 'yes' : 'NO'}`)
     } else console.log(`[${name}] no sms button (expected on desktop)`)
 
     // Back button closes the sheet

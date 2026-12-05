@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { business, isOpenNow } from '../business'
 import {
+  PICK_TIME,
   applyAnswer,
   nextId,
   phoneLooksValid,
@@ -154,11 +155,11 @@ export default function Chat({ open, onClose, presetJob }: Props) {
     }
 
     const a = applyAnswer(step, clean, answers)
-    const id = nextId(step, a)
+    const id = nextId(step, a, !canText)
     setAnswers(a)
     let lines = [...stepFor(id, a).say]
     // A laptop can't hand off to the Messages app the way a phone does.
-    if (id === 'done' && !canText) lines = [`Here’s your request. Call or text it to ${business.phoneDisplay} and we’ll confirm the time.`]
+    if (id === 'done' && !canText) lines = [`Not sent yet. Call or text this to ${business.phoneDisplay} and we’ll confirm the time.`]
     if (id === 'call' && !isOpenNow()) {
       lines.push(`We’re closed right now. Hours are ${business.hoursLabel}. Text it and we’ll call you back.`)
     }
@@ -195,11 +196,20 @@ export default function Chat({ open, onClose, presetJob }: Props) {
   }
 
   const smsHref = `${business.smsHref}?&body=${encodeURIComponent(summaryText(answers))}`
-  const placeholder = finished ? 'All set' : (current.input?.placeholder ?? 'Or type it')
+  const placeholder = current.input?.placeholder ?? 'Or type it'
 
   return (
     <Sheet open={open} onClose={onClose} id="quote" title="Get a quote" sub="Takes about a minute" pinToKeyboard>
       <div className="sheet-body chat-body" ref={bodyRef}>
+        <div className="chat-intro">
+          <img src="/logo-mark.webp" alt="" width={44} height={44} />
+          <p>
+            {business.name}
+            <span>
+              {business.city} · {business.hoursLabel}
+            </span>
+          </p>
+        </div>
         <div className="log" role="log" aria-live="polite">
           {msgs.map((m, i) => (
             <div key={i} className={`bubble ${m.from}`}>
@@ -216,8 +226,8 @@ export default function Chat({ open, onClose, presetJob }: Props) {
           {finished && ready && (
             <div className="summary glass">
               <dl>
-                {summaryLines(answers).map(([k, v]) => (
-                  <div key={k} className="contents">
+                {summaryLines(answers).map(([k, v], i) => (
+                  <div key={k} className="row" style={{ ['--d' as string]: `${i * 50}ms` }}>
                     <dt>{k}</dt>
                     <dd>{v}</dd>
                   </div>
@@ -257,7 +267,7 @@ export default function Chat({ open, onClose, presetJob }: Props) {
             {current.chips.map((c, i) => (
               <button
                 key={c}
-                className={`chip ${picked === c ? 'picked' : ''} ${c === 'Book a walkthrough' ? 'primary' : ''}`}
+                className={`chip ${picked === c ? 'picked' : ''} ${c === PICK_TIME ? 'primary' : ''}`}
                 style={{ ['--d' as string]: `${i * 40}ms` }}
                 onClick={() => void answer(c, true)}
               >
@@ -274,23 +284,24 @@ export default function Chat({ open, onClose, presetJob }: Props) {
           </div>
         )}
       </div>
-      <form className="composer" onSubmit={onSubmit}>
-        <input
-          ref={inputRef}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          type={current.input?.type ?? 'text'}
-          autoComplete={current.input?.autoComplete ?? 'off'}
-          enterKeyHint="send"
-          disabled={finished}
-          data-autofocus={window.matchMedia('(pointer: fine)').matches ? '' : undefined}
-        />
-        <button className="send" type="submit" disabled={!draft.trim() || finished} aria-label="Send">
-          <ArrowUp size={20} />
-        </button>
-      </form>
+      {!finished && (
+        <form className="composer" onSubmit={onSubmit}>
+          <input
+            ref={inputRef}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={placeholder}
+            aria-label={placeholder}
+            type={current.input?.type ?? 'text'}
+            autoComplete={current.input?.autoComplete ?? 'off'}
+            enterKeyHint="send"
+                        data-autofocus={window.matchMedia('(pointer: fine)').matches ? '' : undefined}
+          />
+          <button className="send" type="submit" disabled={!draft.trim()} aria-label="Send">
+            <ArrowUp size={20} />
+          </button>
+        </form>
+      )}
     </Sheet>
   )
 }

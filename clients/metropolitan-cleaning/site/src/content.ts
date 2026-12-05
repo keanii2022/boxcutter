@@ -93,7 +93,7 @@ export const services: Service[] = [
 ]
 
 export const steps = [
-  { title: 'Tell us the job', line: 'Type, size and date. Two minutes in the quote chat, or call.' },
+  { title: 'Tell us the job', line: 'Type, size, place and date. About a minute in the quote chat, or call.' },
   { title: 'Walkthrough', line: 'We see the site and give you a price.' },
   { title: 'We clean', line: 'The crew shows up on the day and works the list.' },
   { title: 'Walk it together', line: 'You check the work with us before we call it done.' },
@@ -109,8 +109,8 @@ export const photoSlots: PhotoSlot[] = [
 
 // What a contractor can send so the first number comes back fast.
 export const quoteNeeds = [
-  { title: 'Address', line: 'Where the job is.' },
-  { title: 'Square footage', line: 'A rough number is fine.' },
   { title: 'Phase', line: 'Rough, final or touch-up.' },
+  { title: 'Square footage', line: 'A rough number is fine.' },
+  { title: 'Address', line: 'Where the job is.' },
   { title: 'Target date', line: 'Walkthrough or move-in day.' },
 ]

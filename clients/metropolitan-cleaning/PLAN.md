@@ -28,6 +28,8 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 - [ ] 9. Deploy (domain, hosting) — Keani's call
 
 ## Waiting on the owner
+- Can 415-678-6348 receive text messages? The chat's main button sends the request as a text from the visitor's phone. If it's a landline, make Call the main button instead (`Chat.tsx`).
+- Yes/no on four process lines we wrote: "timed to your schedule", "quote after a walkthrough", "you check the work with us before we call it done", and the storm-drain line.
 - Which name is current: socials/directories say "Curbside Solutions". Socials are left off the site until this is settled.
 - Licensed / insured / bonded? CSLB C-61/D-63 number? COI on request? GCs ask for these first; show them only if true.
 - Confirm the service lists in `content.ts` (commercial: floors, restrooms, glass, trash; pressure: sidewalks, storefronts, garages, exteriors) and the storm-drain line.

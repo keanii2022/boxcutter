@@ -25,8 +25,6 @@ export default function App() {
   const contactRef = useRef<HTMLElement>(null)
   const contactOnScreen = useOnScreen(contactRef, '-30% 0px')
   const status = useMemo(() => statusLine(), [])
-  const cardsRef = useRef<HTMLDivElement>(null)
-  const [cardIndex, setCardIndex] = useState(0)
   useReveal()
 
   // Sheets live in browser history so the phone's back button closes them.
@@ -55,25 +53,6 @@ export default function App() {
   useEffect(() => {
     document.body.classList.toggle('locked', !!sheet)
   }, [sheet])
-
-  // Phones: the dots under the service cards follow the swipe.
-  useEffect(() => {
-    const el = cardsRef.current
-    if (!el) return
-    const onScroll = () => {
-      const first = el.firstElementChild as HTMLElement | null
-      if (!first) return
-      const stride = first.offsetWidth + 12
-      setCardIndex(Math.max(0, Math.min(services.length - 1, Math.round(el.scrollLeft / stride))))
-    }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => el.removeEventListener('scroll', onScroll)
-  }, [])
-  const goToCard = (i: number) => {
-    const el = cardsRef.current
-    const card = el?.children[i] as HTMLElement | undefined
-    if (el && card) el.scrollTo({ left: card.offsetLeft - 20, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
-  }
 
   const jump = (e: MouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault()
@@ -109,10 +88,11 @@ export default function App() {
                 {business.phoneDisplay}
               </a>
             </nav>
-            <a href={business.phoneHref} className="icon-btn glass ml-auto md:hidden" aria-label={`Call ${business.phoneDisplay}`}>
-              <PhoneIcon size={19} />
+            <a href={business.phoneHref} className="bar-phone tnum ml-auto md:hidden" aria-label={`Call ${business.phoneDisplay}`}>
+              <PhoneIcon size={17} />
+              {business.phoneDisplay}
             </a>
-            <button className="btn btn-red pill" onClick={() => quote()}>
+            <button className="btn btn-red pill hidden md:inline-flex" onClick={() => quote()}>
               Get a quote
             </button>
           </div>
@@ -120,9 +100,9 @@ export default function App() {
 
         <main id="top">
           {/* ---------- hero ---------- */}
-          <section className="wrap grid items-center gap-1 pb-12 pt-2 md:min-h-[min(88svh,820px)] md:grid-cols-12 md:gap-10 md:pb-16 md:pt-10">
+          <section className="wrap grid items-center gap-1 pb-4 pt-1 md:min-h-[min(74svh,680px)] md:grid-cols-12 md:gap-10 md:pb-4 md:pt-10">
             <div className="md:order-2 md:col-span-5">
-              <div className="mx-auto w-[66vw] max-w-[280px] md:w-full md:max-w-[420px]">
+              <div className="mx-auto w-[58vw] max-w-[250px] md:w-full md:max-w-[420px]">
                 <LogoStage paused={!!sheet} />
               </div>
             </div>
@@ -153,7 +133,7 @@ export default function App() {
                   <i className="status-dot" style={{ background: status.open ? '#34c759' : 'rgba(255,255,255,.4)' }} />
                   {status.text}
                 </span>
-                {!status.open && <span className="muted">Quote requests still go through.</span>}
+                {!status.open && <span className="muted">Text a quote request any time.</span>}
               </div>
             </div>
           </section>
@@ -164,11 +144,11 @@ export default function App() {
               <div className="reveal mb-7 grid gap-3 md:mb-10">
                 <p className="eyebrow">Services</p>
                 <h2 id="services-title" className="h2">
-                  Three things, done right.
+                  What we clean.
                 </h2>
               </div>
             </div>
-            <div className="cards" ref={cardsRef}>
+            <div className="cards">
               {services.map((s, i) => (
                 <button
                   key={s.id}
@@ -203,18 +183,6 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <div className="dots md:hidden" role="tablist" aria-label="Services">
-              {services.map((s, i) => (
-                <button
-                  key={s.id}
-                  role="tab"
-                  aria-selected={cardIndex === i}
-                  aria-label={s.title}
-                  className={cardIndex === i ? 'on' : ''}
-                  onClick={() => goToCard(i)}
-                />
-              ))}
-            </div>
           </section>
 
           {/* ---------- contractors: what to send ---------- */}
@@ -224,9 +192,9 @@ export default function App() {
                 <div className="grid content-start gap-4">
                   <p className="tag">Contractors</p>
                   <h2 id="gc-title" className="h2">
-                    Four things and we can quote it.
+                    Send four things. Get a quote.
                   </h2>
-                  <p className="lede">Send these and we can price it or set the walkthrough. Plans help if you have them.</p>
+                  <p className="lede">Plans help if you have them.</p>
                   <button className="btn btn-red mt-1 md:justify-self-start" onClick={() => quote('post')}>
                     Start a post-construction quote
                   </button>
@@ -323,23 +291,12 @@ export default function App() {
                     <span>{business.hoursLabel}</span>
                   </div>
                   <div>
-                    <span className="muted">Right now</span>
-                    <span className="inline-flex items-center gap-2">
-                      <i className="status-dot" style={{ background: status.open ? '#34c759' : 'rgba(255,255,255,.35)' }} />
-                      {status.open ? 'Open' : 'Closed'}
-                    </span>
-                  </div>
-                  <div>
                     <span className="muted">Based in</span>
                     <span>{business.city}, CA</span>
                   </div>
                   <div>
                     <span className="muted">Service area</span>
                     <span>{business.area}</span>
-                  </div>
-                  <div>
-                    <span className="muted">In business</span>
-                    <span>{business.years} years</span>
                   </div>
                 </div>
               </div>

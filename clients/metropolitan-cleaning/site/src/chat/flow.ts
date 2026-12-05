@@ -38,6 +38,9 @@ export type Step = {
   input?: { placeholder: string; type?: 'text' | 'tel'; autoComplete?: string }
 }
 
+// The walkthrough is a request, not a confirmed booking: the wording must never say booked.
+export const PICK_TIME = 'Pick a time'
+
 const JOBS: { label: string; value: JobType }[] = [
   { label: 'Post-construction cleanup', value: 'post' },
   { label: 'Commercial cleaning', value: 'commercial' },
@@ -135,34 +138,35 @@ export function stepFor(id: StepId, a: Answers): Step {
       return {
         id,
         say: ['When do you need it done?'],
-        chips: ['This week', 'In the next 2 weeks', 'This month', 'Just planning'],
+        chips: ['This week', 'In the next 2 weeks', 'This month', a.job === 'post' ? 'Just bidding' : 'Just planning'],
       }
     case 'route':
       return {
         id,
-        say: ['Got it. Best next step is a quick walkthrough so the quote is exact.', 'Book one, or talk now?'],
-        chips: ['Book a walkthrough', 'Call instead'],
+        say: ['Got it. We price after a quick look at the site.', 'Pick a time for that, or call?'],
+        chips: [PICK_TIME, 'Call now'],
       }
     case 'day':
       return { id, say: ['Pick a day.'], chips: nextWeekdays() }
     case 'time':
-      return { id, say: ['Morning or afternoon?'], chips: ['8–10am', '10am–12pm', '1–3pm', '3–5pm'] }
+      return { id, say: ['What time works?'], chips: ['8–10am', '10am–12pm', '1–3pm', '3–5pm'] }
     case 'name':
-      return { id, say: ['Your name?'], input: { placeholder: 'Name', autoComplete: 'name' } }
+      return { id, say: ['Your name and company?'], input: { placeholder: 'Name, company', autoComplete: 'name' } }
     case 'phone':
       return {
         id,
-        say: ['Best number to confirm?'],
+        say: ['Best number to call you back?'],
         input: { placeholder: '(415) 555-0123', type: 'tel', autoComplete: 'tel' },
       }
     case 'done':
-      return { id, say: ['Here’s your request. Send it and we’ll call to confirm the time.'] }
+      return { id, say: ['Not sent yet. Tap Send by text and it goes from your phone to ours.'] }
     case 'call':
       return { id, say: ['Here’s what to mention when you call.'] }
   }
 }
 
-export function nextId(current: StepId, a: Answers): StepId {
+// A request sent by text already carries the sender's number, so phones skip the phone step.
+export function nextId(current: StepId, a: Answers, askPhone = true): StepId {
   switch (current) {
     case 'job':
       return 'detail'
@@ -181,7 +185,7 @@ export function nextId(current: StepId, a: Answers): StepId {
     case 'time':
       return 'name'
     case 'name':
-      return 'phone'
+      return askPhone ? 'phone' : 'done'
     default:
       return 'done'
   }
@@ -236,7 +240,7 @@ export function summaryLines(a: Answers): [string, string][] {
   if (a.size) rows.push(['Size', a.size])
   if (a.where) rows.push(['Where', a.where])
   if (a.when) rows.push(['When', a.when])
-  if (a.route === 'walkthrough' && a.day) rows.push(['Walkthrough', `${a.day}, ${a.time ?? ''}`.trim()])
+  if (a.route === 'walkthrough' && a.day) rows.push(['Preferred time', `${a.day}, ${a.time ?? ''}`.trim()])
   if (a.name) rows.push(['Name', a.name])
   if (a.phone) rows.push(['Phone', a.phone])
   return rows

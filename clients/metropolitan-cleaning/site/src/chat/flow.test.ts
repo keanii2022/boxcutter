@@ -18,7 +18,7 @@ describe('job detection', () => {
 })
 
 describe('conversation order', () => {
-  const walk = (route: string): StepId[] => {
+  const walk = (route: string, askPhone = true): StepId[] => {
     let a: Answers = {}
     let id: StepId = 'job'
     const seen: StepId[] = [id]
@@ -36,16 +36,26 @@ describe('conversation order', () => {
     }
     while (id !== 'done' && id !== 'call') {
       a = applyAnswer(id, replies[id]!, a)
-      id = nextId(id, a)
+      id = nextId(id, a, askPhone)
       seen.push(id)
     }
     return seen
   }
   it('books a walkthrough, contact details last', () => {
-    expect(walk('Book a walkthrough')).toEqual(['job', 'detail', 'size', 'where', 'when', 'route', 'day', 'time', 'name', 'phone', 'done'])
+    expect(walk('Pick a time')).toEqual(['job', 'detail', 'size', 'where', 'when', 'route', 'day', 'time', 'name', 'phone', 'done'])
+  })
+  it('skips the phone number when the request goes by text', () => {
+    expect(walk('Pick a time', false)).toEqual(['job', 'detail', 'size', 'where', 'when', 'route', 'day', 'time', 'name', 'done'])
+  })
+  it('never says a walkthrough is booked', () => {
+    const ids: StepId[] = ['route', 'day', 'time', 'name', 'phone', 'done', 'call']
+    for (const id of ids) {
+      const step = stepFor(id, { job: 'post', route: 'walkthrough' })
+      expect([...step.say, ...(step.chips ?? [])].join(' ')).not.toMatch(/book/i)
+    }
   })
   it('goes straight to the phone when asked', () => {
-    expect(walk('Call instead')).toEqual(['job', 'detail', 'size', 'where', 'when', 'route', 'call'])
+    expect(walk('Call now')).toEqual(['job', 'detail', 'size', 'where', 'when', 'route', 'call'])
   })
   it('asks one thing per step and always offers a way to answer', () => {
     const ids: StepId[] = ['job', 'detail', 'size', 'where', 'when', 'route', 'day', 'time', 'name', 'phone']
@@ -82,7 +92,7 @@ describe('details', () => {
     })
     expect(text.split('\n')[0]).toBe('Walkthrough request')
     expect(text).toContain('Phase: Final clean')
-    expect(text).toContain('Walkthrough: Mon, Dec 7, 8–10am')
+    expect(text).toContain('Preferred time: Mon, Dec 7, 8–10am')
   })
 })
 

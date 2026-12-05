@@ -105,6 +105,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .bar-in { height: var(--bar-h); display: flex; align-items: center; gap: 10px; }
 .bar-links a { color: var(--ink-2); font-size: 15px; transition: color 200ms var(--ease); }
 .bar-links a:hover, .bar-links a.current { color: var(--ink); }
+.bar-phone { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; font-weight: 600; font-size: 16px; }
 .icon-btn {
   width: 44px; height: 44px; border-radius: 999px; display: inline-grid; place-items: center; flex: none;
   transition: transform 120ms var(--ease), border-color 200ms var(--ease);
@@ -124,7 +125,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .dock.show { transform: none; }
 
 /* ---------- sections ---------- */
-.section { padding: 72px 0; }
+.section { padding: 56px 0; }
 @media (min-width: 900px) { .section { padding: 112px 0; } }
 .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); margin: 0; }
 .h1 { font-size: clamp(40px, 6vw + 16px, 72px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; margin: 0; }
@@ -150,27 +151,17 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .card:hover .card-more { color: var(--ink); }
   .card:hover .card-more svg { transform: translateX(3px); }
 }
-.cards { display: grid; gap: 12px; }
-/* Phones: swipe through the services, next card peeking in. */
-@media (max-width: 899px) {
-  .cards {
-    grid-auto-flow: column; grid-auto-columns: 84%; overflow-x: auto; scroll-snap-type: x mandatory;
-    padding: 4px var(--gutter) 28px; scroll-padding-inline: var(--gutter); scrollbar-width: none;
-    overscroll-behavior-x: contain;
-  }
-  .cards::-webkit-scrollbar { display: none; }
-  .cards > * { scroll-snap-align: start; }
-}
+.cards { display: grid; gap: 16px; padding: 0 var(--gutter); }
 @media (min-width: 900px) {
-  .cards { grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gutter); }
+  .cards { grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: var(--maxw); margin: 0 auto; }
 }
-.card-art { display: block; margin: -24px -24px 6px; aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--r-lg) var(--r-lg) 0 0; background: #000; }
-@media (min-width: 900px) { .card-art { margin: -28px -28px 6px; } }
+.card-art { display: block; margin: -24px -24px 2px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+@media (min-width: 900px) { .card-art { margin: -28px -28px 2px; aspect-ratio: 16 / 10; } }
 .card-art img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
-.dot-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; color: var(--ink-2); font-size: 15px; }
+.dot-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; color: var(--ink-2); font-size: 16px; }
 .dot-list li { display: flex; align-items: baseline; gap: 10px; }
 .dot-list li::before { content: ""; width: 5px; height: 5px; border-radius: 99px; background: var(--red); flex: none; transform: translateY(-2px); }
-.card-more { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--ink-2); transition: color 200ms var(--ease); }
+.card-more { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600; color: var(--ink-2); transition: color 200ms var(--ease); }
 .card-more svg { transition: transform 200ms var(--ease); }
 .tag { display: inline-flex; align-self: flex-start; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--red-text); }
 
@@ -186,6 +177,21 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .step-n { justify-self: start; padding: 0 14px 0 0; }
 }
 
+/* The red line fills in as the steps scroll past. Without scroll timelines it just stays grey. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .steps::after {
+      content: ""; position: absolute; left: 9px; top: 34px; bottom: 30px; width: 1px; background: var(--red-text);
+      transform-origin: top; animation: fill-y linear both; animation-timeline: view(); animation-range: entry 35% cover 65%;
+    }
+    @media (min-width: 900px) {
+      .steps::after { left: 0; right: 0; top: 14px; bottom: auto; width: auto; height: 1px; transform-origin: left; animation-name: fill-x; animation-range: entry 20% cover 45%; }
+    }
+  }
+}
+@keyframes fill-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes fill-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
 /* ---------- photo slots ---------- */
 .slot {
   position: relative; border-radius: var(--r-lg); overflow: hidden;
@@ -198,10 +204,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @media (max-width: 899px) {
   .slots { grid-auto-flow: column; grid-auto-columns: 85%; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 var(--gutter) 4px; margin: 0 calc(var(--gutter) * -1); scrollbar-width: none; }
   .slots::-webkit-scrollbar { display: none; }
-  .slots > * { scroll-snap-align: center; aspect-ratio: 4 / 5; }
+  .slots > * { scroll-snap-align: center; aspect-ratio: 4 / 3; }
 }
 @media (min-width: 900px) {
-  .slots { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; height: 520px; gap: 16px; }
+  .slots { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; height: 380px; gap: 16px; }
   .slots > :first-child { grid-row: span 2; }
 }
 
@@ -220,8 +226,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .scrim.open { opacity: 1; visibility: visible; transition: opacity 300ms ease; }
 .sheet {
   position: fixed; z-index: 70; inset: 0;
-  background: rgba(8, 8, 14, 0.96);
-  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  background: #08080d;
   display: flex; flex-direction: column;
   opacity: 0; transform: translateY(24px); visibility: hidden;
   transition: opacity 0.4s ease, transform 0.4s var(--ease-open), visibility 0s 0.4s;
@@ -242,6 +247,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Like a texting app: the conversation sits at the bottom, next to the thumb. */
 .chat-body { display: flex; flex-direction: column; }
 .chat-body > .log { margin-top: auto; }
+.chat-intro { display: grid; justify-items: center; gap: 10px; padding: 28px 24px 8px; text-align: center; }
+.chat-intro img { width: 44px; height: 44px; object-fit: contain; }
+.chat-intro p { margin: 0; font-size: 14px; font-weight: 600; display: grid; gap: 2px; }
+.chat-intro span { font-weight: 400; color: var(--ink-3); font-size: 13px; }
 .log { padding: 20px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
 .sheet-art { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; -webkit-mask-image: linear-gradient(#000 65%, transparent); mask-image: linear-gradient(#000 65%, transparent); margin-bottom: -28px; }
 .bubble {
@@ -277,11 +286,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   color: var(--ink); background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1); outline: none;
 }
 .composer input:focus { border-color: rgba(255, 255, 255, 0.32); }
-.send { width: 44px; height: 44px; border-radius: 99px; background: var(--red); display: grid; place-items: center; flex: none; transition: opacity 200ms, transform 120ms var(--ease); }
-.send:disabled { opacity: 0.35; cursor: default; }
+.send { width: 44px; height: 44px; border-radius: 99px; background: var(--red); display: grid; place-items: center; flex: none; transition: background-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease); }
+.send:disabled { background: rgba(255, 255, 255, 0.08); color: var(--ink-3); cursor: default; }
 .send:active:not(:disabled) { transform: scale(0.94); }
 .summary { align-self: stretch; padding: 16px 18px; margin-top: 6px; animation: bubble-in 0.3s var(--ease) both; }
-.summary dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 15px; }
+.summary dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; font-size: 16px; }
+.summary .row { display: contents; }
+.summary .row > * { animation: bubble-in 0.3s var(--ease) both; animation-delay: var(--d, 0ms); }
 .summary dt { color: var(--ink-3); }
 .summary dd { margin: 0; }
 
@@ -303,13 +314,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   html { scroll-behavior: auto; }
 }
 
-/* Phones: the art drifts a little as its card is swiped through. Browsers without scroll timelines just show it still. */
+/* Phones: the art drifts a little as its card scrolls by. Browsers without scroll timelines just show it still. */
 @supports (animation-timeline: view()) {
   @media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
-    .card-art img { animation: art-drift linear both; animation-timeline: view(inline); }
+    .card-art img { animation: art-drift linear both; animation-timeline: view(); }
   }
 }
-@keyframes art-drift { from { transform: scale(1.12) translateX(7%); } to { transform: scale(1.12) translateX(-7%); } }
+@keyframes art-drift { from { transform: scale(1.14) translateY(6%); } to { transform: scale(1.14) translateY(-6%); } }
 
 /* ---------- hero load-in ---------- */
 .hero-copy > * { animation: rise 0.55s var(--ease) both; }
@@ -319,12 +330,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .hero-copy > :nth-child(5) { animation-delay: 240ms; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 14px; color: var(--ink); }
-
-/* ---------- carousel dots ---------- */
-.dots { display: flex; justify-content: center; gap: 4px; margin-top: -8px; }
-.dots button { width: 28px; height: 28px; display: grid; place-items: center; }
-.dots button::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.28); transition: width 200ms var(--ease), background-color 200ms var(--ease); }
-.dots button.on::before { width: 18px; background: #fff; }
 
 /* ---------- contractor checklist ---------- */
 .needs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
