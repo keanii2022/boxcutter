@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { business } from '../business'
 import type { Service } from '../content'
 import { PhoneIcon } from './Icons'
+import { themedArt, useTheme } from '../theme'
 import Sheet from './Sheet'
 
 type Props = { service: Service | null; onClose: () => void; onQuote: (s: Service) => void }
@@ -11,13 +12,14 @@ export default function ServiceSheet({ service, onClose, onQuote }: Props) {
   const shown = useRef<Service | null>(null)
   if (service) shown.current = service
   const s = shown.current
+  const theme = useTheme()
 
   return (
     <Sheet open={!!service} onClose={onClose} id="service" title={s?.title ?? ''} wide>
       {s && (
         <>
           <div className="sheet-body">
-            <img className="sheet-art" src={s.art} alt="" width={1280} height={800} />
+            <img className="sheet-art" src={themedArt(s.art, theme)} alt="" width={1280} height={800} />
             <div className="relative grid gap-6 px-5 pb-8 pt-2">
               <div className="grid gap-3">
                 <h3 className="h2" style={{ fontSize: 'clamp(28px, 6vw, 36px)' }}>

@@ -1,6 +1,6 @@
 # Metropolitan Commercial Cleaning — new site
 
-Black, glass, one red accent. Phone first: a GC on a job site should see what we do and call or get a quote in seconds.
+Light and welcoming by default: white page, navy ink from the logo, one red accent, like the cleaning sites people already trust. A switch in the top bar (and footer) flips to the black glass look. Phone first: a GC on a job site should see what we do and call or get a quote in seconds.
 Research lives in `research/` (site.md facts, market.md trade + SF rules, design.md spec, mobile.md phone patterns, critique.md punch list). Private owner notes in `private/` (gitignored).
 
 Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
@@ -8,7 +8,8 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 - Run: `cd site && npm run dev -- --port 5180` → http://127.0.0.1:5180/
 - Tests: `cd site && npm test`
 - Screenshots + console check (dev server must be up): `node clients/metropolitan-cleaning/lab/shots.cjs` from the repo root → `screenshots/`
-- 3D: `brand/3d/` holds the Blender logo (trace.py → build.py → logo.glb) and `brand/3d/art/` the service-card renders.
+- 3D: `brand/3d/` holds the Blender logo (trace.py → build.py → logo.glb) and `brand/3d/art/` the service-card renders. Each card has two renders: `<name>.webp` on black for dark, `<name>-light.webp` on a clear background for light (`products.py <name> light`).
+- Theme: colours are tokens at the top of `site/src/index.css` (`:root` = light, `[data-theme="dark"]` = dark); the switch lives in `site/src/theme.ts`.
 
 ## Rules
 - Real facts only: phone 415-678-6348, San Francisco, Mon–Fri 8–5, 25+ years, up to 100 miles around SF (all from the current site). No testimonials, stats, certifications or client names.
@@ -25,6 +26,7 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 - [x] 5. Quote chat sheet: scripted offline flow (job → detail → size → where → when → walkthrough or call), sends by text message or call
 - [x] 6. 3D logo on the landing page (Blender .glb, slow spin, drag to turn, pauses off screen, still fallback) + Blender art on the service cards
 - [x] 7. Check: tests pass, console clean, 390px + desktop screenshots
+- [x] 7.1 Light theme as the default (Keani: dark is for tech, not a cleaning company), dark kept behind a switch, service art re-rendered in Blender for light
 - [ ] 8. Owner answers (below), then real photos, then a real place for booking requests to land
 - [ ] 9. Deploy (domain, hosting) — Keani's call
 

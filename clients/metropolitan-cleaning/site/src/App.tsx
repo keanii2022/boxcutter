@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { business, statusLine } from './business'
 import Chat from './components/Chat'
-import { ArrowRight, CameraIcon, PhoneIcon } from './components/Icons'
+import { ArrowRight, CameraIcon, MoonIcon, PhoneIcon, SunIcon } from './components/Icons'
 import LogoStage from './components/LogoStage'
 import ServiceSheet from './components/ServiceSheet'
 import { photoSlots, quoteNeeds, services, steps, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
+import { setTheme, themedArt, useTheme } from './theme'
 
 type SheetState = { kind: 'service'; slug: string } | { kind: 'chat'; job: Service['id'] | null } | null
 
@@ -25,6 +26,9 @@ export default function App() {
   const contactRef = useRef<HTMLElement>(null)
   const contactOnScreen = useOnScreen(contactRef, '-30% 0px')
   const status = useMemo(() => statusLine(), [])
+  const theme = useTheme()
+  const otherTheme = theme === 'light' ? 'dark' : 'light'
+  const ThemeIcon = theme === 'light' ? MoonIcon : SunIcon
   useReveal()
 
   // Sheets live in browser history so the phone's back button closes them.
@@ -95,6 +99,9 @@ export default function App() {
             <button className="btn btn-red pill hidden md:inline-flex" onClick={() => quote()}>
               Get a quote
             </button>
+            <button className="icon-btn theme-btn" onClick={() => setTheme(otherTheme)} aria-label={`Switch to ${otherTheme} mode`}>
+              <ThemeIcon size={19} />
+            </button>
           </div>
         </header>
 
@@ -130,7 +137,7 @@ export default function App() {
               </div>
               <div className="status">
                 <span className="inline-flex items-center gap-2">
-                  <i className="status-dot" style={{ background: status.open ? '#34c759' : 'rgba(255,255,255,.4)' }} />
+                  <i className="status-dot" style={{ background: status.open ? '#34c759' : 'var(--ink-3)' }} />
                   {status.text}
                 </span>
                 {!status.open && <span className="muted">Text a quote request any time.</span>}
@@ -159,7 +166,7 @@ export default function App() {
                 >
                   <span className="card-art">
                     <img
-                      src={s.art}
+                      src={themedArt(s.art, theme)}
                       alt=""
                       loading="lazy"
                       width={640}
@@ -304,8 +311,13 @@ export default function App() {
           </section>
         </main>
 
-        <footer className="wrap pb-28 pt-2 text-[13px] text-[color:var(--ink-3)] md:pb-12">
-          © {new Date().getFullYear()} {business.name} · {business.city}, CA
+        <footer className="wrap flex flex-wrap items-center justify-between gap-x-6 pb-28 pt-2 text-[13px] text-[color:var(--ink-3)] md:pb-12">
+          <span>
+            © {new Date().getFullYear()} {business.name} · {business.city}, CA
+          </span>
+          <button className="foot-link" onClick={() => setTheme(otherTheme)}>
+            <ThemeIcon size={16} /> {otherTheme === 'dark' ? 'Dark mode' : 'Light mode'}
+          </button>
         </footer>
 
         {/* Phones: call + quote stay in thumb reach once the hero buttons scroll away. */}

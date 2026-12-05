@@ -3,7 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Light is the default; a visitor's own choice is restored before the first paint.
+      try {
+        if (localStorage.getItem('mcc-theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+          document.querySelector('meta[name="theme-color"]').content = '#000000'
+        }
+      } catch (e) {}
+    </script>
     <title>Metropolitan Commercial Cleaning INC | San Francisco</title>
     <meta
       name="description"

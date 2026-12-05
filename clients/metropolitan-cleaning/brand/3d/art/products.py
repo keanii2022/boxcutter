@@ -1,7 +1,9 @@
-"""Product renders for the three service cards: one object on pure black, shared camera and light rig.
+"""Product renders for the three service cards: one object, shared camera and light rig.
 
-blender -b -P products.py -- post|commercial|pressure [preview]
-Writes ../../../site/public/art/<name>.webp (preview: <name>-preview.webp next to this script).
+blender -b -P products.py -- post|commercial|pressure [light] [preview]
+Dark theme: object on pure black -> ../../../site/public/art/<name>.webp
+Light theme (`light`): bright studio, transparent background with a soft ground shadow -> <name>-light.webp
+Preview: <name>[-light]-preview.webp next to this script.
 """
 import math
 import os
@@ -18,6 +20,7 @@ OUT_DIR = os.path.normpath(os.path.join(HERE, '..', '..', '..', 'site', 'public'
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 SUBJECT = args[0] if args else 'post'
 PREVIEW = 'preview' in args
+LIGHT = 'light' in args
 
 NAVY_RIM = (0.08, 0.12, 1.0)
 
@@ -139,9 +142,25 @@ def setup_scene():
     scene.view_settings.look = 'AgX - Medium High Contrast'
     world = bpy.data.worlds.new('Black')
     world.use_nodes = True
-    world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.0
+    bg = world.node_tree.nodes['Background']
+    bg.inputs['Strength'].default_value = 0.0
+    if LIGHT:
+        # daylight-white room: the object sits on the page's own background, so the film is transparent
+        bg.inputs['Color'].default_value = (0.86, 0.92, 1.0, 1)
+        bg.inputs['Strength'].default_value = 0.9
+        scene.render.film_transparent = True
+        scene.cycles.film_transparent_glass = True
+        scene.view_settings.look = 'AgX - Base Contrast'
     scene.world = world
     return scene
+
+
+def ground(z):
+    """Light theme only: an invisible floor that keeps just the object's soft shadow."""
+    if not LIGHT:
+        return
+    bpy.ops.mesh.primitive_plane_add(size=40.0, location=(0, 0, z))
+    bpy.context.active_object.is_shadow_catcher = True
 
 
 def aim(ob, target):
@@ -181,8 +200,10 @@ def studio(elev_deg, strip_target=(0, 0, 0)):
     area('Fill', (3.8, -3.0, 1.6), 25, 4.0, (0.92, 0.95, 1.0))
     e = math.radians(elev_deg)
     area('Strip', (0.4, 6.0 * math.cos(e), 6.0 * math.sin(e)), 260, 7.0, size_y=0.45, target=strip_target)
-    area('RimNavy', (3.4, 3.2, 0.9), 160, 2.5, NAVY_RIM)
-    area('RimNavyL', (-3.6, 2.8, 0.6), 80, 2.5, NAVY_RIM)
+    rim = (0.75, 0.86, 1.0) if LIGHT else NAVY_RIM
+    k = 0.35 if LIGHT else 1.0
+    area('RimNavy', (3.4, 3.2, 0.9), 160 * k, 2.5, rim)
+    area('RimNavyL', (-3.6, 2.8, 0.6), 80 * k, 2.5, rim)
 
 
 # ---------- subjects ----------
@@ -254,6 +275,7 @@ def post_construction():
         chip.rotation_euler = (0, 0, rng.uniform(0, math.pi))
         placed += 1
 
+    ground(-0.28)
     camera(32, 6.2)
     studio(32)
 
@@ -274,7 +296,7 @@ def commercial():
     pane.location = (0, 0, 0.95 + 0.06)
 
     base_mat, bnt, bb = new_material('GlossBlack')
-    bb.inputs['Base Color'].default_value = (0.006, 0.006, 0.008, 1)
+    bb.inputs['Base Color'].default_value = (0.004, 0.006, 0.09, 1) if LIGHT else (0.006, 0.006, 0.008, 1)
     bb.inputs['Roughness'].default_value = 0.12
     bb.inputs['Coat Weight'].default_value = 1.0
     bb.inputs['Coat Roughness'].default_value = 0.02
@@ -307,6 +329,7 @@ def commercial():
     em.visible_camera = False
     em.visible_diffuse = False
 
+    ground(-0.14)
     studio(16, strip_target=(0, 0, 0.9))
     area('EdgeTop', (0.0, -0.4, 4.2), 260, 1.4, target=(0, 0, 1.0))
 
@@ -333,7 +356,9 @@ def pressure():
     clean_col = mix_color(nt, math_op(nt, 'MULTIPLY', pore_mask, 0.85), clean_col, (0.06, 0.06, 0.06, 1))
 
     # grime: near-black, mottled, a hint of brown
-    grime_col = mix_color(nt, ramp(nt, noise(nt, obj, 2.2, 8, 0.72), 0.3, 0.7), (0.008, 0.007, 0.006, 1), (0.07, 0.06, 0.045, 1))
+    # in the bright studio near-black grime reads as a hole in the page, so it sits a few stops up
+    grime_lo, grime_hi = ((0.035, 0.03, 0.024, 1), (0.15, 0.125, 0.095, 1)) if LIGHT else ((0.008, 0.007, 0.006, 1), (0.07, 0.06, 0.045, 1))
+    grime_col = mix_color(nt, ramp(nt, noise(nt, obj, 2.2, 8, 0.72), 0.3, 0.7), grime_lo, grime_hi)
     grime_col = mix_color(nt, math_op(nt, 'MULTIPLY', stones, 0.25), grime_col, (0.1, 0.095, 0.085, 1))
 
     # one straight washed lane along X, edges streaked like a surface cleaner pass
@@ -354,7 +379,7 @@ def pressure():
         nt.links.new(v, bsdf.inputs[k])
     bsdf.inputs['Coat Roughness'].default_value = 0.35
     # rough concrete reads blown-out under the shared rig, so this one sits a stop lower
-    bpy.context.scene.view_settings.exposure = -0.4
+    bpy.context.scene.view_settings.exposure = -0.1 if LIGHT else -0.4
 
     slab = rounded_slab('Sidewalk', 2.6, 1.7, 0.24, 0.07, 0.018, mat)
     slab.location.z = -0.12
@@ -375,6 +400,7 @@ def pressure():
     boolean.object = cutter
     slab.rotation_euler.z = math.radians(-18)
 
+    ground(-0.24)
     camera(32, 6.2)
     studio(32)
 
@@ -384,9 +410,10 @@ def main():
     {'post': post_construction, 'commercial': commercial, 'pressure': pressure}[SUBJECT]()
     s = scene.render.image_settings
     s.file_format = 'WEBP'
-    s.color_mode = 'RGB'
+    s.color_mode = 'RGBA' if LIGHT else 'RGB'
     s.quality = 82
-    path = os.path.join(HERE, f'{SUBJECT}-preview.webp') if PREVIEW else os.path.join(OUT_DIR, f'{SUBJECT}.webp')
+    name = f'{SUBJECT}-light' if LIGHT else SUBJECT
+    path = os.path.join(HERE, f'{name}-preview.webp') if PREVIEW else os.path.join(OUT_DIR, f'{name}.webp')
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
     print(f'WROTE {path}')
