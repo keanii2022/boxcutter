@@ -6,6 +6,7 @@ export const business = {
   phoneHref: 'tel:+14156786348',
   smsHref: 'sms:+14156786348',
   city: 'San Francisco',
+  area: 'Up to 100 miles around SF',
   hoursLabel: 'Mon–Fri, 8am–5pm',
   years: '25+',
 }

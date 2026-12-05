@@ -1,0 +1,80 @@
+// Screenshots + console check in headless system Chrome.
+// Run from the repo root: node clients/metropolitan-cleaning/lab/shots.cjs
+const path = require('path')
+const { chromium } = require(path.resolve(__dirname, '../../../node_modules/playwright-core'))
+
+const URL = process.env.SITE_URL || 'http://127.0.0.1:5180/'
+const OUT = path.resolve(__dirname, '../screenshots')
+const VIEWS = [
+  { name: 'phone', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  { name: 'desktop', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
+]
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
+;(async () => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+  let problems = 0
+  for (const v of VIEWS) {
+    const { name, ...opts } = v
+    const ctx = await browser.newContext(opts)
+    const page = await ctx.newPage()
+    page.on('console', (m) => {
+      if (m.type() === 'error' || m.type() === 'warning') {
+        problems++
+        console.log(`[${name}] console.${m.type()}: ${m.text()}`)
+      }
+    })
+    page.on('pageerror', (e) => { problems++; console.log(`[${name}] pageerror: ${e.message}`) })
+    page.on('requestfailed', (r) => { problems++; console.log(`[${name}] failed: ${r.url()}`) })
+    page.on('response', (r) => { if (r.status() >= 400) { problems++; console.log(`[${name}] ${r.status()}: ${r.url()}`) } })
+
+    await page.goto(URL, { waitUntil: 'networkidle' })
+    await wait(2500)
+    await page.screenshot({ path: `${OUT}/${name}-1-hero.png` })
+
+    // Scroll through so every section reveals, then take the whole page.
+    const h = await page.evaluate(() => document.documentElement.scrollHeight)
+    for (let y = 0; y < h; y += 500) { await page.evaluate((yy) => window.scrollTo(0, yy), y); await wait(180) }
+    await page.evaluate(() => window.scrollTo(0, 0)); await wait(400)
+    await page.screenshot({ path: `${OUT}/${name}-2-full.png`, fullPage: true })
+
+    await page.locator('#services').scrollIntoViewIfNeeded(); await wait(500)
+    await page.evaluate(() => document.getElementById('services').scrollIntoView({ block: 'start' })); await wait(500)
+    await page.screenshot({ path: `${OUT}/${name}-3-services.png` })
+
+    // Service detail sheet
+    await page.locator('.card').first().click(); await wait(700)
+    await page.screenshot({ path: `${OUT}/${name}-4-service-sheet.png` })
+    // Hand off to the quote chat with the job filled in
+    await page.locator('.sheet.open .btn-red').click(); await wait(900)
+    await page.screenshot({ path: `${OUT}/${name}-5-chat-start.png` })
+
+    const chip = async (text) => { await page.locator('.sheet.open .chip', { hasText: text }).first().click(); await wait(1700) }
+    const type = async (text) => { await page.locator('.sheet.open .composer input').fill(text); await page.keyboard.press('Enter'); await wait(1700) }
+    await chip('Final clean')
+    await chip('2,000–10,000')
+    await type('SoMa, 4th and Folsom')
+    await chip('In the next 2 weeks')
+    await wait(900)
+    await page.screenshot({ path: `${OUT}/${name}-6-chat-mid.png` })
+    await chip('Book a walkthrough')
+    await page.locator('.sheet.open .chip').first().click(); await wait(1700)
+    await chip('8–10am')
+    await type('Test Contractor')
+    await type('415 555 0123')
+    await wait(600)
+    await page.screenshot({ path: `${OUT}/${name}-7-chat-done.png` })
+    const sms = await page.locator('.sheet.open a[href^="sms:"]').first().getAttribute('href')
+    console.log(`[${name}] sms link ok: ${sms && sms.includes('Walkthrough') ? 'yes' : 'NO'}`)
+
+    // Back button closes the sheet
+    await page.goBack(); await wait(700)
+    const stillOpen = await page.locator('.sheet.open').count()
+    console.log(`[${name}] back closes sheet: ${stillOpen === 0 ? 'yes' : 'NO'}`)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    console.log(`[${name}] horizontal overflow: ${overflow ? 'YES' : 'no'}`)
+    await ctx.close()
+  }
+  await browser.close()
+  console.log(problems ? `${problems} console/network problems` : 'console clean')
+})()
