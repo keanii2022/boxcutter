@@ -13,6 +13,7 @@ import {
   type StepId,
 } from '../chat/flow'
 import { prefersReducedMotion } from '../hooks'
+import { sound } from '../sound'
 import { ArrowUp, CheckIcon, CopyIcon, MessageIcon, PhoneIcon } from './Icons'
 import Sheet from './Sheet'
 
@@ -67,6 +68,7 @@ export default function Chat({ open, onClose, presetJob }: Props) {
         setTyping(true)
         await wait(beat())
         setTyping(false)
+        sound.reply()
       }
       setMsgs((m) => [...m, { from: 'us', text }])
       instant = false
@@ -167,6 +169,7 @@ export default function Chat({ open, onClose, presetJob }: Props) {
     setStep(id)
     setReady(true)
     busy.current = false
+    if (id === 'done' || id === 'call') sound.shine()
     // Don't pop the phone keyboard for chip-only steps.
     if (stepFor(id, a).input && window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus({ preventScroll: true })
   }

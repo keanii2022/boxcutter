@@ -5,7 +5,7 @@ Research lives in `research/` (site.md facts, market.md trade + SF rules, design
 
 Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 
-- Run: `cd site && npm run dev -- --port 5180` → http://127.0.0.1:5180/
+- Run: `cd site && npm run dev -- --port 5180` → http://127.0.0.1:5180/ (add `--host 0.0.0.0` to open it from a phone on the same network)
 - Tests: `cd site && npm test`
 - Screenshots + console check (dev server must be up): `node clients/metropolitan-cleaning/lab/shots.cjs` from the repo root → `screenshots/`
 - 3D: `brand/3d/` holds the Blender logo (trace.py → build.py → logo.glb) and `brand/3d/art/` the service-card renders. Each card has two renders: `<name>.webp` on black for dark, `<name>-light.webp` on a clear background for light (`products.py <name> light`).
@@ -27,6 +27,7 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 - [x] 6. 3D logo on the landing page (Blender .glb, slow spin, drag to turn, pauses off screen, still fallback) + Blender art on the service cards
 - [x] 7. Check: tests pass, console clean, 390px + desktop screenshots
 - [x] 7.1 Light theme as the default (Keani: dark is for tech, not a cleaning company), dark kept behind a switch, service art re-rendered in Blender for light
+- [x] 7.2 Soft interface sounds made in the browser (tap, cloth wipe on sheets, spray on the theme switch, glass chime when a request is ready), Sound on/off in the footer, one glint on the hero button (`site/src/sound.ts`)
 - [ ] 8. Owner answers (below), then real photos, then a real place for booking requests to land
 - [ ] 9. Deploy (domain, hosting) — Keani's call
 

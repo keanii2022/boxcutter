@@ -6,6 +6,7 @@ import LogoStage from './components/LogoStage'
 import ServiceSheet from './components/ServiceSheet'
 import { photoSlots, quoteNeeds, services, steps, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
+import { setSound, sound, useSound } from './sound'
 import { setTheme, themedArt, useTheme } from './theme'
 
 type SheetState = { kind: 'service'; slug: string } | { kind: 'chat'; job: Service['id'] | null } | null
@@ -29,6 +30,7 @@ export default function App() {
   const theme = useTheme()
   const otherTheme = theme === 'light' ? 'dark' : 'light'
   const ThemeIcon = theme === 'light' ? MoonIcon : SunIcon
+  const soundOn = useSound()
   useReveal()
 
   // Sheets live in browser history so the phone's back button closes them.
@@ -37,6 +39,7 @@ export default function App() {
     if (history.state?.sheet) history.replaceState({ sheet: next }, '', hash)
     else history.pushState({ sheet: next }, '', hash)
     setSheet(next)
+    sound.wipe()
   }, [])
   const closeSheet = useCallback(() => {
     if (history.state?.sheet) history.back()
@@ -99,7 +102,7 @@ export default function App() {
             <button className="btn btn-red pill hidden md:inline-flex" onClick={() => quote()}>
               Get a quote
             </button>
-            <button className="icon-btn theme-btn" onClick={() => setTheme(otherTheme)} aria-label={`Switch to ${otherTheme} mode`}>
+            <button className="icon-btn theme-btn" data-sound="spray" onClick={() => setTheme(otherTheme)} aria-label={`Switch to ${otherTheme} mode`}>
               <ThemeIcon size={19} />
             </button>
           </div>
@@ -126,7 +129,7 @@ export default function App() {
                 Post-construction cleanup, commercial cleaning and pressure washing for contractors and building owners.
               </p>
               <div ref={heroCta} className="mt-1 grid grid-cols-[1fr_auto] gap-3 md:flex">
-                <button className="btn btn-red md:min-w-[190px]" onClick={() => quote()}>
+                <button className="btn btn-red glint md:min-w-[190px]" onClick={() => quote()}>
                   Get a quote
                 </button>
                 <a className="btn glass tnum" href={business.phoneHref} aria-label={`Call ${business.phoneDisplay}`}>
@@ -315,9 +318,14 @@ export default function App() {
           <span>
             © {new Date().getFullYear()} {business.name} · {business.city}, CA
           </span>
-          <button className="foot-link" onClick={() => setTheme(otherTheme)}>
-            <ThemeIcon size={16} /> {otherTheme === 'dark' ? 'Dark mode' : 'Light mode'}
-          </button>
+          <span className="flex gap-5">
+            <button className="foot-link" data-sound="none" onClick={() => setSound(!soundOn)} aria-pressed={soundOn}>
+              {soundOn ? 'Sound on' : 'Sound off'}
+            </button>
+            <button className="foot-link" data-sound="spray" onClick={() => setTheme(otherTheme)}>
+              <ThemeIcon size={16} /> {otherTheme === 'dark' ? 'Dark mode' : 'Light mode'}
+            </button>
+          </span>
         </footer>
 
         {/* Phones: call + quote stay in thumb reach once the hero buttons scroll away. */}

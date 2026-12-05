@@ -1,0 +1,130 @@
+// Small interface sounds, made in the browser (no audio files): a soft tap, a cloth wipe,
+// a spray, a clean-glass chime. Quiet on purpose. Phones on silent stay silent.
+import { useSyncExternalStore } from 'react'
+
+const KEY = 'mcc-sound'
+const listeners = new Set<() => void>()
+let enabled = true
+try {
+  enabled = localStorage.getItem(KEY) !== 'off'
+} catch {
+  /* private mode: sound stays on for this visit */
+}
+
+let ctx: AudioContext | null = null
+let noise: AudioBuffer | null = null
+
+// Browsers only allow audio after a tap, so the context is made on the first one.
+function audio(): AudioContext | null {
+  if (!enabled) return null
+  try {
+    if (!ctx) {
+      const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (!Ctor) return null
+      ctx = new Ctor()
+    }
+    if (ctx.state === 'suspended') void ctx.resume()
+    return ctx
+  } catch {
+    return null
+  }
+}
+
+function noiseBuffer(c: AudioContext): AudioBuffer {
+  if (!noise) {
+    noise = c.createBuffer(1, c.sampleRate * 0.5, c.sampleRate)
+    const data = noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  }
+  return noise
+}
+
+function tone(from: number, to: number, ms: number, gain: number, delay = 0) {
+  const c = audio()
+  if (!c) return
+  const t = c.currentTime + delay
+  const osc = c.createOscillator()
+  const g = c.createGain()
+  osc.type = 'sine'
+  osc.frequency.setValueAtTime(from, t)
+  osc.frequency.exponentialRampToValueAtTime(to, t + ms / 1000)
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.008)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000)
+  osc.connect(g).connect(c.destination)
+  osc.start(t)
+  osc.stop(t + ms / 1000 + 0.02)
+}
+
+function hiss(type: BiquadFilterType, from: number, to: number, ms: number, gain: number, q = 1) {
+  const c = audio()
+  if (!c) return
+  const t = c.currentTime
+  const src = c.createBufferSource()
+  src.buffer = noiseBuffer(c)
+  const filter = c.createBiquadFilter()
+  filter.type = type
+  filter.Q.value = q
+  filter.frequency.setValueAtTime(from, t)
+  filter.frequency.exponentialRampToValueAtTime(to, t + ms / 1000)
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(gain, t + ms / 3000)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000)
+  src.connect(filter).connect(g).connect(c.destination)
+  src.start(t)
+  src.stop(t + ms / 1000 + 0.02)
+}
+
+export const sound = {
+  /** Any button: a soft water-drop tap. */
+  tap: () => tone(420, 640, 70, 0.07),
+  /** Picking an answer chip: a slightly brighter bubble. */
+  pop: () => tone(620, 1040, 60, 0.06),
+  /** A sheet sliding in: one pass of a cloth. */
+  wipe: () => hiss('bandpass', 700, 2600, 260, 0.07, 1.1),
+  /** Light/dark switch: a short spray. */
+  spray: () => hiss('highpass', 3200, 5200, 130, 0.045),
+  /** A reply arriving in the chat. */
+  reply: () => tone(700, 880, 90, 0.035),
+  /** The request is ready: three notes of clean glass. */
+  shine: () => [1568, 2093, 2637].forEach((f, i) => tone(f, f, 520, 0.045, i * 0.075)),
+}
+
+export function setSound(on: boolean) {
+  enabled = on
+  try {
+    localStorage.setItem(KEY, on ? 'on' : 'off')
+  } catch {
+    /* ignore */
+  }
+  listeners.forEach((fn) => fn())
+  if (on) sound.tap()
+}
+
+export function useSound(): boolean {
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+    () => enabled,
+    () => true,
+  )
+}
+
+// One listener covers every button on the page. Sheets and the chat add their own sounds on top.
+export function wireTapSounds() {
+  document.addEventListener(
+    'click',
+    (e) => {
+      const el = (e.target as Element | null)?.closest?.('button, a.btn, a.bar-phone')
+      if (!el || (el as HTMLButtonElement).disabled) return
+      if (el.matches('[data-sound="spray"]')) sound.spray()
+      else if (el.matches('[data-sound="none"]')) return
+      else if (el.matches('.chip')) sound.pop()
+      else sound.tap()
+    },
+    true,
+  )
+}

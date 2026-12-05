@@ -139,6 +139,16 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .btn-red:hover { background: #e8352a; }
   .btn.glass:hover { border-color: var(--line-strong); }
 }
+/* One slow glint across the main button after the page settles, like light on clean glass. */
+.glint { position: relative; overflow: hidden; }
+.glint::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+  transform: translateX(-120%) skewX(-12deg);
+  animation: glint 1.1s var(--ease) 1.4s 1 both;
+}
+@keyframes glint { to { transform: translateX(340%) skewX(-12deg); } }
+@media (prefers-reduced-motion: reduce) { .glint::before { display: none; } }
 .pill { min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 15px; position: relative; }
 /* Visual pill is 40px; the hit area is padded out to 44px. */
 .pill::after { content: ""; position: absolute; inset: -2px; }
