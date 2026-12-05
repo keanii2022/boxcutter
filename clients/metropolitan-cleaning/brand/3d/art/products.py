@@ -132,7 +132,7 @@ def setup_scene():
     prefs.get_devices()
     for dev in prefs.devices:
         dev.use = True
-    scene.cycles.samples = 24 if PREVIEW else 144
+    scene.cycles.samples = 24 if PREVIEW else 320
     scene.cycles.use_denoising = True
     scene.cycles.max_bounces = 16
     scene.cycles.transmission_bounces = 16
@@ -197,7 +197,8 @@ def camera(elev_deg, dist, target=(0, 0, 0), lens=60):
 def studio(elev_deg, strip_target=(0, 0, 0)):
     """Shared rig: big soft key, long strip mirrored behind the subject (so flat gloss shows a light bar), navy rim."""
     area('Key', (-3.2, -2.6, 4.2), 140, 3.2)
-    area('Fill', (3.8, -3.0, 1.6), 25, 4.0, (0.92, 0.95, 1.0))
+    area('Fill', (3.8, -3.0, 1.6), 25 if LIGHT else 55, 4.0, (0.92, 0.95, 1.0))
+    area('Front', (0.0, -6.0, 0.5), 0 if LIGHT else 40, 5.0, (0.9, 0.94, 1.0))
     e = math.radians(elev_deg)
     area('Strip', (0.4, 6.0 * math.cos(e), 6.0 * math.sin(e)), 260, 7.0, size_y=0.45, target=strip_target)
     rim = (0.75, 0.86, 1.0) if LIGHT else NAVY_RIM
@@ -223,19 +224,19 @@ def post_construction():
 
     # dust: pale, matte, uneven, with specks
     dust_noise = noise(nt, obj, 14.0, 8, 0.7)
-    dust_col = mix_color(nt, dust_noise, (0.4, 0.38, 0.345, 1), (0.6, 0.58, 0.53, 1))
+    dust_col = mix_color(nt, dust_noise, (0.47, 0.45, 0.415, 1), (0.56, 0.54, 0.5, 1))
     specks = ramp(nt, voronoi(nt, obj, 260.0), 0.0, 0.05, 1.0, 0.0)
-    dust_col = mix_color(nt, math_op(nt, 'MULTIPLY', specks, 0.6), dust_col, (0.22, 0.21, 0.2, 1))
-    dust_bump = N(nt, 'ShaderNodeBump', {'Strength': 0.12, 'Distance': 0.006,
+    dust_col = mix_color(nt, math_op(nt, 'MULTIPLY', specks, 0.18), dust_col, (0.3, 0.29, 0.27, 1))
+    dust_bump = N(nt, 'ShaderNodeBump', {'Strength': 0.05, 'Distance': 0.004,
                                         'Height': noise(nt, obj, 120.0, 6, 0.65)})
     dust = N(nt, 'ShaderNodeBsdfPrincipled', {'Base Color': dust_col, 'Roughness': 0.95,
                                              'Specular IOR Level': 0.2, 'Normal': out(dust_bump)})
 
     # clean diagonal split with a slightly irregular wiped edge
     diag = math_op(nt, 'ADD', math_op(nt, 'MULTIPLY', x, 0.62), math_op(nt, 'MULTIPLY', y, -0.78))
-    wobble = math_op(nt, 'MULTIPLY', math_op(nt, 'SUBTRACT', noise(nt, obj, 9.0, 3), 0.5), 0.05)
-    side = ramp(nt, math_op(nt, 'ADD', diag, wobble), -0.012, 0.012)
-    thickness = ramp(nt, dust_noise, 0.25, 0.6, 0.9, 1.0)
+    wobble = math_op(nt, 'MULTIPLY', math_op(nt, 'SUBTRACT', noise(nt, obj, 9.0, 3), 0.5), 0.012)
+    side = ramp(nt, math_op(nt, 'ADD', diag, wobble), -0.004, 0.004)
+    thickness = ramp(nt, dust_noise, 0.25, 0.6, 0.97, 1.0)
     geo_n = N(nt, 'ShaderNodeSeparateXYZ', {0: out(N(nt, 'ShaderNodeNewGeometry'), 'Normal')})
     on_top = ramp(nt, out(geo_n, 'Z'), 0.3, 0.9, 0.25, 1.0)
     cover = math_op(nt, 'MULTIPLY', math_op(nt, 'MULTIPLY', side, thickness), on_top)
@@ -255,11 +256,11 @@ def post_construction():
     rng = random.Random(7)
     rot = Matrix.Rotation(slab.rotation_euler.z, 4, 'Z')
     placed = 0
-    while placed < 28:
+    while placed < 9:
         px, py = rng.uniform(-1.15, 1.15), rng.uniform(-0.72, 0.72)
         if 0.62 * px - 0.78 * py < 0.08:
             continue
-        s = rng.uniform(0.006, 0.016)
+        s = rng.uniform(0.014, 0.026)
         me = bpy.data.meshes.new('chip')
         bm = bmesh.new()
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
@@ -340,7 +341,7 @@ def pressure():
 
     # fresh concrete: sand-grey with mixed aggregate and pores
     tone = noise(nt, obj, 3.0, 8, 0.68)
-    clean_col = mix_color(nt, tone, (0.14, 0.13, 0.115, 1), (0.34, 0.32, 0.285, 1))
+    clean_col = mix_color(nt, tone, (0.24, 0.225, 0.2, 1), (0.33, 0.31, 0.28, 1))
     jitter = out(N(nt, 'ShaderNodeVectorMath', {0: noise(nt, obj, 9.0, 3, key=1), 'Scale': 0.035}, operation='SCALE'))
     warped = out(N(nt, 'ShaderNodeVectorMath', {0: obj, 1: jitter}, operation='ADD'))
     agg_cell = voronoi(nt, warped, 24.0, 'Color')
@@ -353,26 +354,26 @@ def pressure():
     clean_col = mix_color(nt, stones, clean_col, agg_tint)
     pores = ramp(nt, voronoi(nt, obj, 140.0), 0.0, 0.1, 1.0, 0.0)
     pore_mask = math_op(nt, 'MULTIPLY', pores, ramp(nt, noise(nt, obj, 22.0), 0.55, 0.68))
-    clean_col = mix_color(nt, math_op(nt, 'MULTIPLY', pore_mask, 0.85), clean_col, (0.06, 0.06, 0.06, 1))
+    clean_col = mix_color(nt, math_op(nt, 'MULTIPLY', pore_mask, 0.4), clean_col, (0.1, 0.1, 0.1, 1))
 
     # grime: near-black, mottled, a hint of brown
     # in the bright studio near-black grime reads as a hole in the page, so it sits a few stops up
-    grime_lo, grime_hi = ((0.035, 0.03, 0.024, 1), (0.15, 0.125, 0.095, 1)) if LIGHT else ((0.008, 0.007, 0.006, 1), (0.07, 0.06, 0.045, 1))
+    grime_lo, grime_hi = ((0.06, 0.052, 0.042, 1), (0.105, 0.09, 0.07, 1)) if LIGHT else ((0.02, 0.018, 0.015, 1), (0.045, 0.039, 0.03, 1))
     grime_col = mix_color(nt, ramp(nt, noise(nt, obj, 2.2, 8, 0.72), 0.3, 0.7), grime_lo, grime_hi)
     grime_col = mix_color(nt, math_op(nt, 'MULTIPLY', stones, 0.25), grime_col, (0.1, 0.095, 0.085, 1))
 
     # one straight washed lane along X, edges streaked like a surface cleaner pass
     streak = noise(nt, out(N(nt, 'ShaderNodeMapping', {'Vector': obj, 'Scale': (2.0, 40.0, 1.0)})), 1.0, 3)
     edge = math_op(nt, 'ADD', math_op(nt, 'ABSOLUTE', math_op(nt, 'SUBTRACT', y, 0.02)),
-                   math_op(nt, 'MULTIPLY', math_op(nt, 'SUBTRACT', streak, 0.5), 0.07))
-    lane = ramp(nt, edge, 0.27, 0.3, 1.0, 0.0)
+                   math_op(nt, 'MULTIPLY', math_op(nt, 'SUBTRACT', streak, 0.5), 0.02))
+    lane = ramp(nt, edge, 0.288, 0.296, 1.0, 0.0)
     grime_amt = math_op(nt, 'MULTIPLY', math_op(nt, 'SUBTRACT', 1.0, lane), ramp(nt, tone, 0.2, 0.7, 0.88, 1.0))
     color = mix_color(nt, grime_amt, clean_col, grime_col)
 
     height = math_op(nt, 'ADD', math_op(nt, 'MULTIPLY', stones, 0.15),
                      math_op(nt, 'ADD', math_op(nt, 'MULTIPLY', pore_mask, -0.35),
                              math_op(nt, 'MULTIPLY', noise(nt, obj, 60.0, 6, 0.7), 0.5)))
-    bump = N(nt, 'ShaderNodeBump', {'Strength': 0.6, 'Distance': 0.006, 'Height': height})
+    bump = N(nt, 'ShaderNodeBump', {'Strength': 0.3, 'Distance': 0.005, 'Height': height})
     for k, v in (('Base Color', color), ('Normal', out(bump)), ('Coat Normal', out(bump)),
                  ('Roughness', ramp(nt, lane, 0.0, 1.0, 0.9, 0.5)),
                  ('Coat Weight', math_op(nt, 'MULTIPLY', lane, 0.3))):
@@ -411,7 +412,7 @@ def main():
     s = scene.render.image_settings
     s.file_format = 'WEBP'
     s.color_mode = 'RGBA' if LIGHT else 'RGB'
-    s.quality = 82
+    s.quality = 82 if PREVIEW else 93
     name = f'{SUBJECT}-light' if LIGHT else SUBJECT
     path = os.path.join(HERE, f'{name}-preview.webp') if PREVIEW else os.path.join(OUT_DIR, f'{name}.webp')
     scene.render.filepath = path

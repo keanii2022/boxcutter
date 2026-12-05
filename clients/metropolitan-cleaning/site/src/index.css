@@ -222,9 +222,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @media (min-width: 900px) {
   .cards { grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: var(--maxw); margin: 0 auto; }
 }
-.card-art { display: block; margin: -24px -24px 2px; aspect-ratio: 16 / 9; overflow: hidden; background: var(--art-bg); border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.card-art { display: block; margin: -24px -24px 2px; aspect-ratio: 16 / 10; overflow: hidden; background: var(--art-bg); border-radius: var(--r-lg) var(--r-lg) 0 0; }
 @media (min-width: 900px) { .card-art { margin: -28px -28px 2px; aspect-ratio: 16 / 10; } }
-.card-art img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.card-art img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
 .dot-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; color: var(--ink-2); font-size: 16px; }
 .dot-list li { display: flex; align-items: baseline; gap: 10px; }
 .dot-list li::before { content: ""; width: 5px; height: 5px; border-radius: 99px; background: var(--red); flex: none; transform: translateY(-2px); }
@@ -319,7 +319,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .chat-intro p { margin: 0; font-size: 14px; font-weight: 600; display: grid; gap: 2px; }
 .chat-intro span { font-weight: 400; color: var(--ink-3); font-size: 13px; }
 .log { padding: 20px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
-.sheet-art { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--art-bg); -webkit-mask-image: linear-gradient(#000 65%, transparent); mask-image: linear-gradient(#000 65%, transparent); margin-bottom: -28px; }
+.sheet-art { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--art-bg); -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); margin-bottom: -8px; }
 .bubble {
   max-width: 82%; padding: 10px 14px; border-radius: 18px; font-size: 16px; line-height: 1.4;
   animation: bubble-in 0.3s var(--ease) both;
@@ -387,7 +387,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
     .card-art img { animation: art-drift linear both; animation-timeline: view(); }
   }
 }
-@keyframes art-drift { from { transform: scale(1.14) translateY(6%); } to { transform: scale(1.14) translateY(-6%); } }
+@keyframes art-drift { from { transform: scale(1.06) translateY(2.5%); } to { transform: scale(1.06) translateY(-2.5%); } }
 
 /* ---------- hero load-in ---------- */
 .hero-copy > * { animation: rise 0.55s var(--ease) both; }
