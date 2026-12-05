@@ -31,6 +31,8 @@
   }
 }
 
+/* Everything below sits in the components layer so Tailwind utilities (hidden, md:flex…) can override it. */
+@layer components {
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar-h) + 12px); }
 html, body, #root { background: var(--bg); color: var(--ink); }
@@ -174,7 +176,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* ---------- steps ---------- */
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; position: relative; }
-.step { display: grid; grid-template-columns: 44px 1fr; gap: 14px; position: relative; }
+.step { display: grid; grid-template-columns: 44px 1fr; gap: 14px; position: relative; align-content: start; }
 .step-n { font-size: 28px; font-weight: 700; color: var(--red-text); line-height: 1; font-variant-numeric: tabular-nums; position: relative; z-index: 1; background: var(--bg); padding-bottom: 6px; }
 .steps::before { content: ""; position: absolute; left: 9px; top: 34px; bottom: 30px; width: 1px; background: var(--hairline); }
 @media (min-width: 900px) {
@@ -294,4 +296,31 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .bubble, .chip, .summary { animation: none; }
   .dock { transition: none; }
   html { scroll-behavior: auto; }
+}
+
+/* ---------- hero load-in ---------- */
+.hero-copy > * { animation: rise 0.55s var(--ease) both; }
+.hero-copy > :nth-child(2) { animation-delay: 60ms; }
+.hero-copy > :nth-child(3) { animation-delay: 120ms; }
+.hero-copy > :nth-child(4) { animation-delay: 180ms; }
+.hero-copy > :nth-child(5) { animation-delay: 240ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); }
+
+/* ---------- carousel dots ---------- */
+.dots { display: flex; justify-content: center; gap: 4px; margin-top: -8px; }
+.dots button { width: 28px; height: 28px; display: grid; place-items: center; }
+.dots button::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.28); transition: width 200ms var(--ease), background-color 200ms var(--ease); }
+.dots button.on::before { width: 18px; background: #fff; }
+
+/* ---------- contractor checklist ---------- */
+.needs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.needs li { display: grid; grid-template-columns: 32px 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--hairline); align-items: baseline; }
+.needs li:last-child { border-bottom: 0; }
+.needs li > span { color: var(--red-text); font-weight: 700; font-size: 20px; }
+@media (min-width: 900px) { .needs { grid-template-columns: 1fr 1fr; column-gap: 32px; } .needs li:nth-last-child(2) { border-bottom: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy > * { animation: none; }
+}
 }

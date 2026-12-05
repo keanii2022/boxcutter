@@ -25,6 +25,9 @@ const JOB_LABEL: Record<Exclude<JobType, 'other'>, string> = {
   pressure: 'Pressure washing',
 }
 
+// Phones and tablets can open their texting app with the request filled in.
+const canText = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+
 const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms))
 // The pause is the "someone's there" beat; shorter when the visitor asked for less motion.
 const beat = () => (prefersReducedMotion() ? 300 : 650)
@@ -153,7 +156,9 @@ export default function Chat({ open, onClose, presetJob }: Props) {
     const a = applyAnswer(step, clean, answers)
     const id = nextId(step, a)
     setAnswers(a)
-    const lines = [...stepFor(id, a).say]
+    let lines = [...stepFor(id, a).say]
+    // A laptop can't hand off to the Messages app the way a phone does.
+    if (id === 'done' && !canText) lines = [`Here’s your request. Call or text it to ${business.phoneDisplay} and we’ll confirm the time.`]
     if (id === 'call' && !isOpenNow()) {
       lines.push(`We’re closed right now. Hours are ${business.hoursLabel}. Text it and we’ll call you back.`)
     }
@@ -219,7 +224,7 @@ export default function Chat({ open, onClose, presetJob }: Props) {
                 ))}
               </dl>
               <div className="mt-4 grid gap-2">
-                {step === 'done' ? (
+                {step === 'done' && canText ? (
                   <>
                     <a className="btn btn-red" href={smsHref} data-autofocus>
                       <MessageIcon /> Send by text
@@ -233,9 +238,11 @@ export default function Chat({ open, onClose, presetJob }: Props) {
                     <a className="btn btn-red tnum" href={business.phoneHref} data-autofocus>
                       <PhoneIcon /> Call {business.phoneDisplay}
                     </a>
-                    <a className="btn glass" href={smsHref}>
-                      <MessageIcon /> Send by text
-                    </a>
+                    {canText && (
+                      <a className="btn glass" href={smsHref}>
+                        <MessageIcon /> Send by text
+                      </a>
+                    )}
                   </>
                 )}
                 <button className="btn glass" onClick={copy}>

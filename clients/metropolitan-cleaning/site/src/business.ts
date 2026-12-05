@@ -24,3 +24,20 @@ export function isOpenNow(now = new Date()): boolean {
   const weekend = weekday === 'Sat' || weekday === 'Sun'
   return !weekend && hour >= 8 && hour < 17
 }
+
+// Short status line for the hero and contact block, in San Francisco time.
+export function statusLine(now = new Date()): { open: boolean; text: string } {
+  if (isOpenNow(now)) return { open: true, text: 'Open now until 5pm' }
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles',
+    weekday: 'short',
+    hour: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(now)
+  const weekday = parts.find((p) => p.type === 'weekday')?.value ?? ''
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0)
+  const beforeOpening = hour < 8 && weekday !== 'Sat' && weekday !== 'Sun'
+  const nextIsMonday = weekday === 'Sat' || weekday === 'Sun' || (weekday === 'Fri' && !beforeOpening)
+  const when = beforeOpening ? 'today at 8am' : nextIsMonday ? 'Monday at 8am' : 'tomorrow at 8am'
+  return { open: false, text: `Closed now. Opens ${when}` }
+}

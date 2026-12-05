@@ -100,3 +100,11 @@ export const steps = [
 ]
 
 export const photoSlots = ['Crew photo coming', 'Job site video coming', 'Before and after coming']
+
+// What a contractor can send so the first number comes back fast.
+export const quoteNeeds = [
+  { title: 'Address', line: 'Where the job is.' },
+  { title: 'Square footage', line: 'A rough number is fine.' },
+  { title: 'Phase', line: 'Rough, final or touch-up.' },
+  { title: 'Target date', line: 'Walkthrough or move-in day.' },
+]

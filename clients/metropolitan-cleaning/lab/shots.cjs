@@ -64,8 +64,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
     await type('415 555 0123')
     await wait(600)
     await page.screenshot({ path: `${OUT}/${name}-7-chat-done.png` })
-    const sms = await page.locator('.sheet.open a[href^="sms:"]').first().getAttribute('href')
-    console.log(`[${name}] sms link ok: ${sms && sms.includes('Walkthrough') ? 'yes' : 'NO'}`)
+    const smsLink = page.locator('.sheet.open a[href^="sms:"]')
+    if (await smsLink.count()) {
+      const sms = await smsLink.first().getAttribute('href')
+      console.log(`[${name}] sms link ok: ${sms && sms.includes('Walkthrough') ? 'yes' : 'NO'}`)
+    } else console.log(`[${name}] no sms button (expected on desktop)`)
 
     // Back button closes the sheet
     await page.goBack(); await wait(700)

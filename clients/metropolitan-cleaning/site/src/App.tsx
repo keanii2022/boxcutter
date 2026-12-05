@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { business, isOpenNow } from './business'
+import { business, statusLine } from './business'
 import Chat from './components/Chat'
 import { ArrowRight, CameraIcon, PhoneIcon } from './components/Icons'
 import LogoStage from './components/LogoStage'
 import ServiceSheet from './components/ServiceSheet'
-import { photoSlots, services, steps, type Service } from './content'
+import { photoSlots, quoteNeeds, services, steps, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
 
 type SheetState = { kind: 'service'; slug: string } | { kind: 'chat'; job: Service['id'] | null } | null
@@ -24,7 +24,9 @@ export default function App() {
   const heroCtaOnScreen = useOnScreen(heroCta)
   const contactRef = useRef<HTMLElement>(null)
   const contactOnScreen = useOnScreen(contactRef, '-30% 0px')
-  const open = useMemo(() => isOpenNow(), [])
+  const status = useMemo(() => statusLine(), [])
+  const cardsRef = useRef<HTMLDivElement>(null)
+  const [cardIndex, setCardIndex] = useState(0)
   useReveal()
 
   // Sheets live in browser history so the phone's back button closes them.
@@ -53,6 +55,25 @@ export default function App() {
   useEffect(() => {
     document.body.classList.toggle('locked', !!sheet)
   }, [sheet])
+
+  // Phones: the dots under the service cards follow the swipe.
+  useEffect(() => {
+    const el = cardsRef.current
+    if (!el) return
+    const onScroll = () => {
+      const first = el.firstElementChild as HTMLElement | null
+      if (!first) return
+      const stride = first.offsetWidth + 12
+      setCardIndex(Math.max(0, Math.min(services.length - 1, Math.round(el.scrollLeft / stride))))
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [])
+  const goToCard = (i: number) => {
+    const el = cardsRef.current
+    const card = el?.children[i] as HTMLElement | undefined
+    if (el && card) el.scrollTo({ left: card.offsetLeft - 20, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }
 
   const jump = (e: MouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault()
@@ -105,7 +126,7 @@ export default function App() {
                 <LogoStage paused={!!sheet} />
               </div>
             </div>
-            <div className="grid gap-5 md:order-1 md:col-span-7 md:gap-7">
+            <div className="hero-copy grid gap-5 md:order-1 md:col-span-7 md:gap-7">
               <p className="eyebrow">
                 {business.city} · {business.years} years
               </p>
@@ -127,6 +148,11 @@ export default function App() {
                   <span className="hidden md:inline">{business.phoneDisplay}</span>
                 </a>
               </div>
+              <p className="status m-0">
+                <i className="status-dot" style={{ background: status.open ? '#34c759' : 'rgba(255,255,255,.4)' }} />
+                {status.text}
+                {!status.open && <span className="muted"> · Quote requests still go through</span>}
+              </p>
             </div>
           </section>
 
@@ -140,7 +166,7 @@ export default function App() {
                 </h2>
               </div>
             </div>
-            <div className="cards">
+            <div className="cards" ref={cardsRef}>
               {services.map((s, i) => (
                 <button
                   key={s.id}
@@ -174,6 +200,47 @@ export default function App() {
                   </span>
                 </button>
               ))}
+            </div>
+            <div className="dots md:hidden" role="tablist" aria-label="Services">
+              {services.map((s, i) => (
+                <button
+                  key={s.id}
+                  role="tab"
+                  aria-selected={cardIndex === i}
+                  aria-label={s.title}
+                  className={cardIndex === i ? 'on' : ''}
+                  onClick={() => goToCard(i)}
+                />
+              ))}
+            </div>
+          </section>
+
+          {/* ---------- contractors: what to send ---------- */}
+          <section className="section !pt-0" aria-labelledby="gc-title">
+            <div className="wrap">
+              <div className="glass reveal grid gap-7 p-6 md:grid-cols-[1fr_1.2fr] md:items-center md:gap-12 md:p-10">
+                <div className="grid content-start gap-4">
+                  <p className="tag">Contractors</p>
+                  <h2 id="gc-title" className="h2">
+                    Four things and we can quote it.
+                  </h2>
+                  <p className="lede">Send these and we can price it or set the walkthrough. Plans help if you have them.</p>
+                  <button className="btn btn-red mt-1 md:justify-self-start" onClick={() => quote('post')}>
+                    Start a post-construction quote
+                  </button>
+                </div>
+                <ol className="needs">
+                  {quoteNeeds.map((n, i) => (
+                    <li key={n.title}>
+                      <span className="tnum">{i + 1}</span>
+                      <div>
+                        <p className="m-0 font-semibold">{n.title}</p>
+                        <p className="muted m-0 text-[15px]">{n.line}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             </div>
           </section>
 
@@ -252,8 +319,8 @@ export default function App() {
                   <div>
                     <span className="muted">Right now</span>
                     <span className="inline-flex items-center gap-2">
-                      <i className="status-dot" style={{ background: open ? '#34c759' : 'rgba(255,255,255,.35)' }} />
-                      {open ? 'Open' : 'Closed'}
+                      <i className="status-dot" style={{ background: status.open ? '#34c759' : 'rgba(255,255,255,.35)' }} />
+                      {status.open ? 'Open' : 'Closed'}
                     </span>
                   </div>
                   <div>
