@@ -7,6 +7,7 @@ import {
   phoneLooksValid,
   stepFor,
   summaryLines,
+  summarySubject,
   summaryText,
   type Answers,
   type JobType,
@@ -14,7 +15,7 @@ import {
 } from '../chat/flow'
 import { prefersReducedMotion } from '../hooks'
 import { sound } from '../sound'
-import { ArrowUp, CheckIcon, CopyIcon, MessageIcon, PhoneIcon } from './Icons'
+import { ArrowUp, CheckIcon, CopyIcon, MailIcon, MessageIcon, PhoneIcon } from './Icons'
 import Sheet from './Sheet'
 
 type Msg = { from: 'us' | 'me'; text: string }
@@ -161,7 +162,7 @@ export default function Chat({ open, onClose, presetJob }: Props) {
     setAnswers(a)
     let lines = [...stepFor(id, a).say]
     // A laptop can't hand off to the Messages app the way a phone does.
-    if (id === 'done' && !canText) lines = [`Not sent yet. Call or text this to ${business.phoneDisplay} and we’ll confirm the time.`]
+    if (id === 'done' && !canText) lines = [`Not sent yet. Send it by email, or call ${business.phoneDisplay}, and we’ll confirm the time.`]
     if (id === 'call' && !isOpenNow()) {
       lines.push(`We’re closed right now. Hours are ${business.hoursLabel}. Text it and we’ll call you back.`)
     }
@@ -199,6 +200,7 @@ export default function Chat({ open, onClose, presetJob }: Props) {
   }
 
   const smsHref = `${business.smsHref}?&body=${encodeURIComponent(summaryText(answers))}`
+  const mailHref = `mailto:${business.email}?subject=${encodeURIComponent(summarySubject(answers))}&body=${encodeURIComponent(summaryText(answers))}`
   const placeholder = current.input?.placeholder ?? 'Or type it'
 
   return (
@@ -242,6 +244,18 @@ export default function Chat({ open, onClose, presetJob }: Props) {
                     <a className="btn btn-red" href={smsHref} data-autofocus>
                       <MessageIcon /> Send by text
                     </a>
+                    <a className="btn glass" href={mailHref}>
+                      <MailIcon /> Send by email
+                    </a>
+                    <a className="btn glass tnum" href={business.phoneHref}>
+                      <PhoneIcon /> Call {business.phoneDisplay}
+                    </a>
+                  </>
+                ) : step === 'done' ? (
+                  <>
+                    <a className="btn btn-red" href={mailHref} data-autofocus>
+                      <MailIcon /> Send by email
+                    </a>
                     <a className="btn glass tnum" href={business.phoneHref}>
                       <PhoneIcon /> Call {business.phoneDisplay}
                     </a>
@@ -256,6 +270,9 @@ export default function Chat({ open, onClose, presetJob }: Props) {
                         <MessageIcon /> Send by text
                       </a>
                     )}
+                    <a className="btn glass" href={mailHref}>
+                      <MailIcon /> Send by email
+                    </a>
                   </>
                 )}
                 <button className="btn glass" onClick={copy}>

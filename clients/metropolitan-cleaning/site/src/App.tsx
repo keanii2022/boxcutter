@@ -121,12 +121,12 @@ export default function App() {
                 {business.city} · {business.years} years
               </p>
               <h1 className="h1">
-                Job sites handed
+                Pressure washing
                 <br />
-                over clean.
+                for your building.
               </h1>
               <p className="lede md:text-[19px]">
-                Post-construction cleanup, commercial cleaning and pressure washing for contractors and building owners.
+                Sidewalks, storefronts, garages and exteriors. Commercial cleaning and post-construction cleanup too.
               </p>
               <div ref={heroCta} className="mt-1 grid grid-cols-[1fr_auto] gap-3 md:flex">
                 <button className="btn btn-red glint md:min-w-[190px]" onClick={() => quote()}>
@@ -195,6 +195,29 @@ export default function App() {
             </div>
           </section>
 
+          {/* ---------- how a job runs ---------- */}
+          <section id="how" className="section !pt-0" aria-labelledby="how-title">
+            <div className="wrap">
+              <div className="reveal mb-8 grid gap-3 md:mb-12">
+                <p className="eyebrow">How it works</p>
+                <h2 id="how-title" className="h2">
+                  How a job runs.
+                </h2>
+              </div>
+              <ol className="steps">
+                {steps.map((s, i) => (
+                  <li key={s.title} className="step reveal" style={{ ['--d' as string]: `${i * 60}ms` }}>
+                    <span className="step-n">{i + 1}</span>
+                    <div>
+                      <p className="h3 m-0">{s.title}</p>
+                      <p className="muted m-0 mt-1.5 text-[16px]">{s.line}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+
           {/* ---------- contractors: what to send ---------- */}
           <section className="section !pt-0" aria-labelledby="gc-title">
             <div className="wrap">
@@ -221,29 +244,6 @@ export default function App() {
                   ))}
                 </ol>
               </div>
-            </div>
-          </section>
-
-          {/* ---------- how a job runs ---------- */}
-          <section id="how" className="section !pt-0" aria-labelledby="how-title">
-            <div className="wrap">
-              <div className="reveal mb-8 grid gap-3 md:mb-12">
-                <p className="eyebrow">How it works</p>
-                <h2 id="how-title" className="h2">
-                  How a job runs.
-                </h2>
-              </div>
-              <ol className="steps">
-                {steps.map((s, i) => (
-                  <li key={s.title} className="step reveal" style={{ ['--d' as string]: `${i * 60}ms` }}>
-                    <span className="step-n">{i + 1}</span>
-                    <div>
-                      <p className="h3 m-0">{s.title}</p>
-                      <p className="muted m-0 mt-1.5 text-[16px]">{s.line}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
             </div>
           </section>
 

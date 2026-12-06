@@ -7,7 +7,7 @@ Labels: **fact** = the site says it. **inference** = my read of it.
 ## Facts
 
 - **Name:** "Metropolitan Commercial Cleaning INC" (header, title, footer, all pages). Some copy writes it "Metropolitan Commercial Cleaning INC." with a trailing period. (fact)
-- **Second brand:** the social handles and directory listings use "Curbside Solutions" (fact, home page footer links). Ask the owner which name is current.
+- **Old name:** the social handles and directory listings still use an older business name (fact, home page footer links). Metropolitan Commercial Cleaning INC is the current one (owner, 2026-12-06).
 - **Phone:** 415-678-6348, linked as `tel:+1415-678-6348`, on every page. (fact)
 - **Location:** "San Francisco, CA", with no street address. (fact, every page)
 - **Service area:** "businesses across the metropolitan area" (every page). Contact page: "we cover 100 Miles Around San Francisco, CA". The "view locations" text there isn't a working link. (fact, /contact)
@@ -39,10 +39,10 @@ Only two services are listed (/services, /, nav):
   - Two addresses decoded from the page. Kept in `private/contacts.md` (gitignored), not here.
 - **Contact form:** none on any page. (fact)
 - **Map:** none embedded. (fact)
-- **Social links** (header and footer, every page): YouTube `@CurbsideSolutions`, Pinterest `/metropolitancommercialcleaning/`, TikTok `@curbside.solution`, Instagram `@curbsidesolutions6`.
+- **Social links** (header and footer, every page): YouTube, TikTok and Instagram under the old name, Pinterest `/metropolitancommercialcleaning/`.
 - **Review and directory links (/ footer):**
   - The "Google My Business" and "Write A Review" buttons both point to `/`. They're dead placeholders.
-  - Porch, Manta, MerchantCircle and Houzz are linked. Porch, Manta and MerchantCircle are listed under "Curbside Solutions". The Houzz link is a generic `webuser-371219671` profile.
+  - Porch, Manta, MerchantCircle and Houzz are linked. Porch, Manta and MerchantCircle are listed under the old name. The Houzz link is a generic `webuser-371219671` profile.
   - There is no Yelp link.
 
 ## Media
@@ -68,7 +68,7 @@ Only two services are listed (/services, /, nav):
 
 ## Copy problems
 
-- **Two brands:** Metropolitan Commercial Cleaning INC vs Curbside Solutions. The socials and directories don't match the site name.
+- **Old name on listings:** the socials and directories don't match the site name.
 - **Positioning conflict:** the header says "Specialists in pressure washing" and the About hero says "flawless exterior / curb appeal", but the business name and mission are about commercial cleaning.
 - **Repetition:**
   - "Welcome to Metropolitan Commercial Cleaning INC, your…" appears 4 times on /.

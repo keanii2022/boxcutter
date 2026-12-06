@@ -51,8 +51,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
     const chip = async (text) => { await page.locator('.sheet.open .chip', { hasText: text }).first().click(); await wait(1700) }
     const type = async (text) => { await page.locator('.sheet.open .composer input').fill(text); await page.keyboard.press('Enter'); await wait(1700) }
-    await chip('Final clean')
-    await chip('2,000–10,000')
+    await chip('Sidewalk or storefront')
+    await chip('Half a block')
     await type('SoMa, 4th and Folsom')
     await chip('In the next 2 weeks')
     await wait(900)

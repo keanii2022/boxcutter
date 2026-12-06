@@ -42,9 +42,9 @@ export type Step = {
 export const PICK_TIME = 'Pick a time'
 
 const JOBS: { label: string; value: JobType }[] = [
+  { label: 'Pressure washing', value: 'pressure' },
   { label: 'Post-construction cleanup', value: 'post' },
   { label: 'Commercial cleaning', value: 'commercial' },
-  { label: 'Pressure washing', value: 'pressure' },
   { label: 'Something else', value: 'other' },
 ]
 
@@ -143,7 +143,7 @@ export function stepFor(id: StepId, a: Answers): Step {
     case 'route':
       return {
         id,
-        say: ['Got it. We price after a quick look at the site.', 'Pick a time for that, or call?'],
+        say: ['Got it. The walkthrough is free, then we send you a quote.', 'Pick a time for that, or call?'],
         chips: [PICK_TIME, 'Call now'],
       }
     case 'day':
@@ -246,7 +246,15 @@ export function summaryLines(a: Answers): [string, string][] {
   return rows
 }
 
+function summaryHead(a: Answers): string {
+  return a.route === 'walkthrough' ? 'Walkthrough request' : 'Quote request'
+}
+
+export function summarySubject(a: Answers): string {
+  return a.jobLabel ? `${summaryHead(a)}: ${a.jobLabel}` : summaryHead(a)
+}
+
 export function summaryText(a: Answers): string {
-  const head = a.route === 'walkthrough' ? 'Walkthrough request' : 'Quote request'
+  const head = summaryHead(a)
   return [head, ...summaryLines(a).map(([k, v]) => `${k}: ${v}`)].join('\n')
 }

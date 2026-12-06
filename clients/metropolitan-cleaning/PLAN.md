@@ -1,6 +1,6 @@
 # Metropolitan Commercial Cleaning — new site
 
-Light and welcoming by default: white page, navy ink from the logo, one red accent, like the cleaning sites people already trust. A switch in the top bar (and footer) flips to the black glass look. Phone first: a GC on a job site should see what we do and call or get a quote in seconds.
+Light and welcoming by default: white page, navy ink from the logo, one red accent, like the cleaning sites people already trust. A switch in the top bar (and footer) flips to the black glass look. Pressure washing leads (the owner wants it to be the main focus, 2026-12-06): hero, first service card, first chat choice. Phone first: a building owner or GC should see what we do and call or get a quote in seconds.
 Research lives in `research/` (site.md facts, market.md trade + SF rules, design.md spec, mobile.md phone patterns, critique.md punch list). Private owner notes in `private/` (gitignored).
 
 Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
@@ -13,8 +13,10 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 
 ## Rules
 - Real facts only: phone 415-678-6348, San Francisco, Mon–Fri 8–5, 25+ years, up to 100 miles around SF (all from the current site). No testimonials, stats, certifications or client names.
+- From the owner (2026-12-06): "25+ years" is right; the walkthrough is free and a quote/proposal is sent after it; he walks the finished job with the client; cleans are timed to the contractor's schedule.
+- Quote requests go to the email in `site/src/business.ts` (owner's, 2026-12-06). The chat offers "Send by email" (opens the visitor's mail app, filled in). The address is not printed on the page yet.
 - 415-678-6348 takes text messages (Keani confirmed 2026-12-05), so "Send by text" stays the chat's main button on phones.
-- The name is Metropolitan Commercial Cleaning INC. "Curbside Solutions" is the old name (Keani, 2026-12-05); his socials and directory listings still show it, so they stay off the site until they are renamed.
+- The name is Metropolitan Commercial Cleaning INC, the only name used anywhere (Keani, 2026-12-06). His socials and directory listings still show an old name, so they stay off the site until they are renamed.
 - No stock photos. Marked slots wait for real crew photos/video (`photoSlots` in `site/src/content.ts`).
 - No "AI" in copy. The quote chat has no name.
 - All copy lives in `site/src/content.ts`, `site/src/business.ts` and `site/src/chat/flow.ts`.
@@ -29,23 +31,23 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 - [x] 7. Check: tests pass, console clean, 390px + desktop screenshots
 - [x] 7.1 Light theme as the default (Keani: dark is for tech, not a cleaning company), dark kept behind a switch, service art re-rendered in Blender for light
 - [x] 7.2 Soft interface sounds made in the browser (tap, cloth wipe on sheets, spray on the theme switch, glass chime when a request is ready), Sound on/off in the footer, one glint on the hero button (`site/src/sound.ts`)
-- [ ] 8. Owner answers (below), then real photos, then a real place for booking requests to land
+- [x] 7.3 Owner's answers in: pressure washing leads the site, free walkthrough then a quote, Send by email in the chat
+- [ ] 8. Rest of the owner answers (below), then real photos, then requests sent straight from the site (needs a form service account)
 - [ ] 9. Deploy (domain, hosting) — Keani's call
 
 ## With the owner, in order
-1. Show him the site on a phone. Get a yes or no on the lines we wrote (list below) and "25+ years" vs "over two decades".
+1. Done 2026-12-06: he saw it and answered the lines we wrote. Still open from that list: the service lists and the storm-drain line.
 2. License and insurance: CSLB number, insured/bonded, certificate of insurance on request. A photo of each paper is enough.
-3. The email quote requests should go to, and whether to show it on the site.
+3. Email for quote requests: done. Still open: print it on the page or keep it behind the button?
 4. On the next job: one crew photo, one before/after pair from the same spot, one 10-second video.
-5. Old listings still say "Curbside Solutions": rename them (Google Business Profile first) or leave them off.
+5. Old listings still show the old name: rename them to Metropolitan (Google Business Profile first) or leave them off.
 6. The domain: who it is registered with and the login, so the new site can replace the old one.
 7. His final OK, then go live (step 9).
 
 ## Waiting on the owner
-- Yes/no on four process lines we wrote: "timed to your schedule", "quote after a walkthrough", "you check the work with us before we call it done", and the storm-drain line.
+- Yes/no on the storm-drain line (the other process lines are confirmed).
 - Licensed / insured / bonded? CSLB C-61/D-63 number? COI on request? GCs ask for these first; show them only if true.
 - Confirm the service lists in `content.ts` (commercial: floors, restrooms, glass, trash; pressure: sidewalks, storefronts, garages, exteriors) and the storm-drain line.
-- "25+ years": the old site also says "over two decades". Which is right?
 - Real crew photos and video for the marked slots (before/after pairs are the most useful).
-- Where booking requests should go (email endpoint). Until then the chat hands the request to the visitor's own text message app or a call, and says so.
-- Email to show (the old site has two; one looks like another business). None shown for now.
+- Sending requests straight from the site (no mail or text app in between) needs a form service account in his or Keani's name. Until then the chat hands the request to the visitor's own text or mail app, or a call, and says so.
+- Print the email on the page, or keep it behind the Send by email button?

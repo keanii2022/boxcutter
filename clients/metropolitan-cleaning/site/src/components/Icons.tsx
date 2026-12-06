@@ -52,6 +52,12 @@ export const MessageIcon = (p: P) => (
     <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />
   </Svg>
 )
+export const MailIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m4 7 8 6 8-6" />
+  </Svg>
+)
 export const CopyIcon = (p: P) => (
   <Svg {...p}>
     <rect x="8" y="8" width="12" height="12" rx="2" />

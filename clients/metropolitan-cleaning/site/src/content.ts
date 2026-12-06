@@ -1,5 +1,6 @@
 import type { JobType } from './chat/flow'
 
+// Pressure washing leads: the owner wants it to be the main focus (2026-12-06).
 // Copy rules: short, direct, real. Nothing here may claim a license, insurance,
 // client, statistic or review until the owner confirms it (see PLAN.md).
 
@@ -15,6 +16,29 @@ export type Service = {
 }
 
 export const services: Service[] = [
+  {
+    id: 'pressure',
+    slug: 'pressure-washing',
+    title: 'Pressure washing',
+    tag: 'Our specialty',
+    line: 'Sidewalks, storefronts, garages and building exteriors.',
+    bullets: ['Sidewalks and entries', 'Garages and loading areas', 'Planned around SF storm-drain rules'],
+    art: '/art/pressure.webp',
+    detail: {
+      heading: 'Concrete back to clean.',
+      intro: 'Tell us the surface and roughly how much of it.',
+      blocks: [
+        { title: 'Surfaces', items: ['Sidewalks and entries', 'Storefronts', 'Garages and loading areas', 'Building exteriors'] },
+        {
+          title: 'San Francisco rules',
+          items: [
+            'The city does not allow wash water in storm drains. We plan each job around that.',
+            'In SF, the sidewalk in front of a building is the owner’s to keep clean.',
+          ],
+        },
+      ],
+    },
+  },
   {
     id: 'post',
     slug: 'post-construction',
@@ -56,11 +80,11 @@ export const services: Service[] = [
     slug: 'commercial-cleaning',
     title: 'Commercial cleaning',
     line: 'Offices, retail and shared spaces, cleaned on a set schedule.',
-    bullets: ['One time or recurring', 'Offices, retail, common areas', 'Quote after a walkthrough'],
+    bullets: ['One time or recurring', 'Offices, retail, common areas', 'Free walkthrough, then a quote'],
     art: '/art/commercial.webp',
     detail: {
       heading: 'A clean building, on schedule.',
-      intro: 'Tell us the space and how often. We walk it once, then quote it.',
+      intro: 'Tell us the space and how often. We walk it for free, then send you a quote.',
       blocks: [
         { title: 'Where', items: ['Offices', 'Retail and storefronts', 'Lobbies and common areas'] },
         { title: 'What', items: ['Floors', 'Restrooms', 'Glass and entries', 'Trash out'] },
@@ -68,33 +92,11 @@ export const services: Service[] = [
       ],
     },
   },
-  {
-    id: 'pressure',
-    slug: 'pressure-washing',
-    title: 'Pressure washing',
-    line: 'Sidewalks, storefronts, garages and building exteriors.',
-    bullets: ['Sidewalks and entries', 'Garages and loading areas', 'Planned around SF storm-drain rules'],
-    art: '/art/pressure.webp',
-    detail: {
-      heading: 'Concrete back to clean.',
-      intro: 'Tell us the surface and roughly how much of it.',
-      blocks: [
-        { title: 'Surfaces', items: ['Sidewalks and entries', 'Storefronts', 'Garages and loading areas', 'Building exteriors'] },
-        {
-          title: 'San Francisco rules',
-          items: [
-            'The city does not allow wash water in storm drains. We plan each job around that.',
-            'In SF, the sidewalk in front of a building is the owner’s to keep clean.',
-          ],
-        },
-      ],
-    },
-  },
 ]
 
 export const steps = [
   { title: 'Tell us the job', line: 'Type, size, place and date. About a minute in the quote chat, or call.' },
-  { title: 'Walkthrough', line: 'We see the site and give you a price.' },
+  { title: 'Free walkthrough', line: 'We see the site, then send you a quote.' },
   { title: 'We clean', line: 'The crew shows up on the day and works the list.' },
   { title: 'Walk it together', line: 'You check the work with us before we call it done.' },
 ]

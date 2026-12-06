@@ -5,6 +5,8 @@ export const business = {
   phoneDisplay: '415-678-6348',
   phoneHref: 'tel:+14156786348',
   smsHref: 'sms:+14156786348',
+  // From the owner (2026-12-06): where quote requests go.
+  email: 'antezanamcc@gmail.com',
   city: 'San Francisco',
   area: 'Up to 100 miles around SF',
   hoursLabel: 'Mon–Fri, 8am–5pm',
