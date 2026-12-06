@@ -14,7 +14,7 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 ## Rules
 - Real facts only: phone 415-678-6348, San Francisco, Mon–Fri 8–5, 25+ years, up to 100 miles around SF (all from the current site). No testimonials, stats, certifications or client names.
 - From the owner (2026-12-06): "25+ years" is right; the walkthrough is free and a quote/proposal is sent after it; he walks the finished job with the client; cleans are timed to the contractor's schedule.
-- Quote requests go to the email in `site/src/business.ts` (owner's, 2026-12-06). The chat offers "Send by email" (opens the visitor's mail app, filled in). The address is not printed on the page yet.
+- Quote requests go to the email in `site/src/business.ts` (owner's, 2026-12-06). The chat offers "Send by email" (opens the visitor's mail app, filled in). The address is also printed in the Contact section (Keani, 2026-12-06).
 - 415-678-6348 takes text messages (Keani confirmed 2026-12-05), so "Send by text" stays the chat's main button on phones.
 - The name is Metropolitan Commercial Cleaning INC, the only name used anywhere (Keani, 2026-12-06). His socials and directory listings still show an old name, so they stay off the site until they are renamed.
 - No stock photos. Marked slots wait for real crew photos/video (`photoSlots` in `site/src/content.ts`).
@@ -38,7 +38,7 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 ## With the owner, in order
 1. Done 2026-12-06: he saw it and answered the lines we wrote. Still open from that list: the service lists and the storm-drain line.
 2. License and insurance: CSLB number, insured/bonded, certificate of insurance on request. A photo of each paper is enough.
-3. Email for quote requests: done. Still open: print it on the page or keep it behind the button?
+3. Email for quote requests: done, and shown in Contact.
 4. On the next job: one crew photo, one before/after pair from the same spot, one 10-second video.
 5. Old listings still show the old name: rename them to Metropolitan (Google Business Profile first) or leave them off.
 6. The domain: who it is registered with and the login, so the new site can replace the old one.
@@ -50,4 +50,3 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 - Confirm the service lists in `content.ts` (commercial: floors, restrooms, glass, trash; pressure: sidewalks, storefronts, garages, exteriors) and the storm-drain line.
 - Real crew photos and video for the marked slots (before/after pairs are the most useful).
 - Sending requests straight from the site (no mail or text app in between) needs a form service account in his or Keani's name. Until then the chat hands the request to the visitor's own text or mail app, or a call, and says so.
-- Print the email on the page, or keep it behind the Send by email button?

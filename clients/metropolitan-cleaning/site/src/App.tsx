@@ -297,6 +297,12 @@ export default function App() {
                 </div>
                 <div className="rows content-start text-[16px]">
                   <div>
+                    <span className="muted">Email</span>
+                    <a href={`mailto:${business.email}`} className="break-all">
+                      {business.email}
+                    </a>
+                  </div>
+                  <div>
                     <span className="muted">Hours</span>
                     <span>{business.hoursLabel}</span>
                   </div>
