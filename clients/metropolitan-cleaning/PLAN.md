@@ -14,6 +14,7 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 ## Rules
 - Real facts only: phone 415-678-6348, San Francisco, Mon–Fri 8–5, 25+ years, up to 100 miles around SF (all from the current site). No testimonials, stats, certifications or client names.
 - 415-678-6348 takes text messages (Keani confirmed 2026-12-05), so "Send by text" stays the chat's main button on phones.
+- The name is Metropolitan Commercial Cleaning INC. "Curbside Solutions" is the old name (Keani, 2026-12-05); his socials and directory listings still show it, so they stay off the site until they are renamed.
 - No stock photos. Marked slots wait for real crew photos/video (`photoSlots` in `site/src/content.ts`).
 - No "AI" in copy. The quote chat has no name.
 - All copy lives in `site/src/content.ts`, `site/src/business.ts` and `site/src/chat/flow.ts`.
@@ -31,9 +32,17 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 - [ ] 8. Owner answers (below), then real photos, then a real place for booking requests to land
 - [ ] 9. Deploy (domain, hosting) — Keani's call
 
+## With the owner, in order
+1. Show him the site on a phone. Get a yes or no on the lines we wrote (list below) and "25+ years" vs "over two decades".
+2. License and insurance: CSLB number, insured/bonded, certificate of insurance on request. A photo of each paper is enough.
+3. The email quote requests should go to, and whether to show it on the site.
+4. On the next job: one crew photo, one before/after pair from the same spot, one 10-second video.
+5. Old listings still say "Curbside Solutions": rename them (Google Business Profile first) or leave them off.
+6. The domain: who it is registered with and the login, so the new site can replace the old one.
+7. His final OK, then go live (step 9).
+
 ## Waiting on the owner
 - Yes/no on four process lines we wrote: "timed to your schedule", "quote after a walkthrough", "you check the work with us before we call it done", and the storm-drain line.
-- Which name is current: socials/directories say "Curbside Solutions". Socials are left off the site until this is settled.
 - Licensed / insured / bonded? CSLB C-61/D-63 number? COI on request? GCs ask for these first; show them only if true.
 - Confirm the service lists in `content.ts` (commercial: floors, restrooms, glass, trash; pressure: sidewalks, storefronts, garages, exteriors) and the storm-drain line.
 - "25+ years": the old site also says "over two decades". Which is right?
