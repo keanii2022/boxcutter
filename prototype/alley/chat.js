@@ -18,6 +18,17 @@ const PLAN_SAVE_DELAY_MS = 1500;
 const FIRST_CHIPS = ['chip.moreCustomers', 'chip.keepingUp', 'chip.missedCalls'];
 const STARTER_CHIPS = ['chip.haveIdea', 'chip.goodAt', 'chip.notSure'];
 const WHO_CHIPS = ['chip.whoBiz', 'chip.whoStart'];
+// Opens the small-business corner instead of sending a message.
+const CORNER_CHIP = 'chip.seeCorner';
+// Opens the site under the chat (the floating cards) instead of sending a message.
+const REST_CHIP = 'chip.seeRest';
+// If neither a price nor a call has come up by then, Jack asks their name after this many replies.
+const NAME_AFTER_TURNS = 4;
+// A business owner's first choices; the setup chip sits among them so the corner is one tap away
+// without Jack asking about a website. Three at most: a fourth gets tucked away on most phones.
+const BUSINESS_CHIPS = ['chip.moreCustomers', 'chip.missedCalls', CORNER_CHIP];
+// After the price and after booking, the chat points onward so it never reads as the end of the site.
+const AFTER_PRICE_CHIPS = ['chip.book', CORNER_CHIP, REST_CHIP];
 // Free-typed answers to "run one, or thinking about starting?" that mean not started yet.
 const STARTING = /\b(start|starting|thinking|idea|plan(ning)?|not yet|someday|one day|side|empez|pensando|idea|todav[ií]a no|planeando)/i;
 // The mock answers instantly; a short beat of dots keeps it feeling like someone typing.
@@ -82,8 +93,13 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   let started = false;
   let busy = false;
   let booking = null;
-  // Room only: who they are comes first ('name', then 'contact'), then the conversation ('chat').
-  let stage = room ? 'name' : 'chat';
+  // Room only: where they are ('who'), then the conversation ('chat').
+  // Name and contact ('name', 'contact') come once Jack has given them something worth saving.
+  let stage = room ? 'who' : 'chat';
+  let askedName = false;
+  let jackTurns = 0;
+  // The chips Jack's reply had when he paused to ask their name; they come back afterwards.
+  let resumeChips = [];
   // What each of their answers told Jack, so his later lines can thread back to it.
   const answerFor = new Map();
   const threadTo = new WeakMap();
@@ -391,7 +407,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   // --- The plan: everything they tell Jack lands on one card, with the numbers he worked out. It
   // goes to Keani whether or not they book: a warm follow-up, or the prep sheet for the call.
   const PLAN_LINES = ['name', 'contact', 'who', 'idea', 'kind', 'problem', 'callsPerDay', 'missedCallsPerWeek', 'avgJobValue', 'adminHoursPerWeek'];
-  const plan = { id: planId(), name: '', contact: '', who: '', idea: '', booked: false, estimate: null };
+  const plan = { id: planId(), name: '', contact: '', who: '', site: '', idea: '', booked: false, estimate: null };
   const planUi = room ? createPlanCard() : null;
   let planSaveTimer = 0;
 
@@ -417,6 +433,14 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     tab.addEventListener('click', () => togglePlan());
     wrap.append(tab, panel);
     sheet.append(wrap);
+    // The room hides the page's own cues while chatting, so this is the way on to the rest of the site.
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'room-more';
+    more.textContent = t('chat.seeRest');
+    more.addEventListener('click', () => document.dispatchEvent(new CustomEvent('chat:rest')));
+    onLangChange(() => retext(more, t('chat.seeRest')));
+    sheet.append(more);
     return { wrap, tab, panel, count: tab.querySelector('b') };
   }
 
@@ -547,11 +571,12 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       stage = 'contact';
       const first = plan.name.split(' ')[0];
       reply = () => t('chat.askContact', { first });
-    } else if (EMAIL.test(text) || isPhone(text)) {
+    } else if (stage === 'contact' && (EMAIL.test(text) || isPhone(text))) {
       plan.contact = text;
       addToPlan(yours, `${t('plan.contact').toLowerCase()} · ${text}`);
-      stage = 'who';
-      reply = () => t('chat.askWho');
+      stage = 'chat';
+      const first = plan.name.split(' ')[0];
+      reply = () => t('chat.contactSaved', { first });
     } else if (stage === 'who') {
       // The chip text in either language, or their own words. Running one solo still counts as running one.
       const starting = text === t('chip.whoStart', {}, 'en') || text === t('chip.whoStart', {}, 'es')
@@ -560,8 +585,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       if (starting) mock.startingOut();
       addToPlan(yours, `${t('plan.who').toLowerCase()} · ${t(`who.${plan.who}`)}`);
       stage = 'chat';
-      const first = plan.name.split(' ')[0];
-      reply = () => t(starting ? 'chat.askIdea' : 'chat.askProblem', { first });
+      reply = () => t(starting ? 'chat.askIdea' : 'chat.askProblem');
     } else {
       reply = () => t('chat.contactAgain');
     }
@@ -572,13 +596,15 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     busy = false;
     setReplyField();
     if (stage === 'who') showChips(WHO_CHIPS);
-    if (stage === 'chat') showChips(plan.who === 'starting' ? STARTER_CHIPS : FIRST_CHIPS);
+    if (stage === 'contact') showChips(['chip.skipName']);
+    if (stage === 'chat' && plan.contact) showChips(resumeChips);
+    else if (stage === 'chat') showChips(plan.who === 'starting' ? STARTER_CHIPS : BUSINESS_CHIPS);
   }
 
   // The reply card's hint and autofill follow what Jack just asked for.
   function setReplyField() {
     // A plain text field with the email keyboard: a type="email" field would refuse a phone number.
-    const asks = { name: ['field.name', 'given-name', 'text'], contact: ['field.contact', 'email', 'email'], who: ['field.chat', 'off', 'text'], chat: ['field.chat', 'off', 'text'] }[stage];
+    const asks = { name: ['field.name', 'given-name', 'text'], contact: ['field.contact', 'email', 'email'], who: ['field.chat', 'off', 'text'], site: ['field.chat', 'off', 'text'], chat: ['field.chat', 'off', 'text'] }[stage];
     mainField.placeholder = t(asks[0]);
     mainField.autocomplete = asks[1];
     mainField.inputMode = asks[2];
@@ -594,16 +620,21 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     quick.replaceChildren();
     quick.hidden = chips.length === 0;
     // Chips are string keys (or free text from a live reply), sent in whatever language is showing.
-    for (const key of chips) {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.dataset.key = key;
-      chip.textContent = t(key);
-      chip.addEventListener('click', () => send(chip.textContent));
-      quick.append(chip);
-    }
+    for (const key of chips) quick.append(chipButton(key));
     // The chips take height from the messages, so the newest one would end up half under them.
     if (chips.length) requestAnimationFrame(scrollDown);
+  }
+
+  function chipButton(key) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.dataset.key = key;
+    chip.textContent = t(key);
+    if (key === CORNER_CHIP || key === REST_CHIP) {
+      chip.className = key === CORNER_CHIP ? 'corner-chip' : 'rest-chip';
+      chip.addEventListener('click', () => document.dispatchEvent(new CustomEvent(key === CORNER_CHIP ? 'chat:corner' : 'chat:rest')));
+    } else chip.addEventListener('click', () => send(chip.textContent));
+    return chip;
   }
 
   function showTextReply() {
@@ -630,7 +661,8 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
         [t('plan.setup'), t('money.setup', { amount: moneyRange([result.setupFrom, result.setupFrom]) })],
       ].filter(([label]) => !(result.custom && label === t('est.yearly')));
       if (result.nearCap) list.push([t('plan.stepUp'), t('est.pastCap', { calls: result.maxCallsPerDay })]);
-      if (!result.custom) list.push([t('est.or'), `${result.alternative.plan}, ${t(`role.${result.alternative.id}`)} · ${moneyRange(result.alternative.monthly)}`]);
+      if (result.founding) list.push([t('est.founding'), t('est.foundingLine', { spots: result.founding.spotsLeft, setup: `$${result.founding.setup}`, monthly: `$${result.founding.monthly}` })]);
+      if (!result.custom) list.push([t('est.or'), t('est.orLine', { plan: result.alternative.plan, role: t(`role.${result.alternative.id}`), monthly: moneyRange(result.alternative.monthly), setup: `$${result.alternative.setup.toLocaleString('en-US')}` })]);
       if (result.recoveredMonthly) list.push([t('plan.winBack'), t('money.rough', { amount: moneyRange(result.recoveredMonthly) })]);
       if (result.hoursBackMonthly) list.push([t('est.paperwork'), t('money.hoursMonth', { hours: result.hoursBackMonthly })]);
       if (result.vsCurrentHelp) list.push([t('est.helpNow'), t('money.perMonth', { amount: moneyRange([result.vsCurrentHelp.currentMonthly, result.vsCurrentHelp.currentMonthly]) })]);
@@ -691,6 +723,8 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   async function send(raw, isFirstAnswer = false) {
     const text = raw.trim().slice(0, MAX_MESSAGE_CHARS);
     if (busy || booking || locked || !text) return;
+    if ((stage === 'name' || stage === 'contact') && (text === t('chip.skipName') || text.endsWith('?'))) skipName();
+    if (text === t('chip.skipName')) return;
     if (stage !== 'chat') return introduce(text);
     busy = true;
     const slotsBefore = mock.slots;
@@ -728,8 +762,35 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       startBooking(reply.summary || mock.summary);
       return;
     }
-    showChips(reply.chips);
+    const chips = reply.estimate ? AFTER_PRICE_CHIPS : reply.chips;
+    // Once Jack has given a price or pointed to a call, there's a plan worth saving: ask who they are.
+    if (room && !plan.contact && !askedName && (reply.estimate || chips?.includes('chip.book') || ++jackTurns >= NAME_AFTER_TURNS)) {
+      askedName = true;
+      resumeChips = chips ?? [];
+      await askName();
+      return;
+    }
+    showChips(chips);
     mainField.focus({ preventScroll: true });
+  }
+
+  async function askName() {
+    busy = true;
+    showChips();
+    setThinking(true);
+    await wait(MIN_TYPING_MS);
+    setThinking(false);
+    bubble(t('chat.askName'), 'jack', () => t('chat.askName'));
+    stage = 'name';
+    busy = false;
+    setReplyField();
+    showChips(['chip.skipName']);
+  }
+
+  function skipName() {
+    stage = 'chat';
+    setReplyField();
+    showChips(resumeChips);
   }
 
   function lockChat() {
@@ -751,6 +812,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     book.textContent = t('chip.book');
     book.addEventListener('click', () => startBooking(summary));
     quick.append(book);
+    for (const key of [CORNER_CHIP, REST_CHIP]) quick.append(chipButton(key));
     quick.hidden = false;
   }
 
@@ -845,6 +907,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       addToPlan(null);
       savePlan(true);
       bubble(t('chat.booked'), 'jack', () => t('chat.booked'));
+      showChips([CORNER_CHIP, REST_CHIP]);
     });
     window.addEventListener('message', onCalendlyMessage);
     setTimeout(showFrame, CALENDLY_READY_FALLBACK_MS);
@@ -986,9 +1049,10 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       }
       started = true;
       if (room) {
-        bubble(t('chat.askName'), 'jack', () => t('chat.askName'));
+        bubble(t('chat.askWho'), 'jack', () => t('chat.askWho'));
         showTextReply();
         setReplyField();
+        showChips(WHO_CHIPS);
         renderPlan();
         return;
       }

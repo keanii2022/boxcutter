@@ -14,7 +14,7 @@ const wait = (ms) => new Promise((d) => setTimeout(d, ms));
   const say = async (text) => { await page.fill(field, text); await page.press(field, 'Enter'); await wait(1800); };
   // TOPIC="More customers" and calls '-' test the growth path, which skips the calls question.
   const topic = process.env.TOPIC || 'Missed calls';
-  for (const text of ['Sam Test', 'sam@example.com', 'I run one', topic, 'I run a salon', 'Yes, rough number', calls].filter((t) => t !== '-')) await say(text);
+  for (const text of ['I run one', topic, 'I run a salon', 'Yes, rough number', calls, 'Sam Test', 'sam@example.com'].filter((t) => t !== '-')) await say(text);
   const last = await page.evaluate(() => [...document.querySelectorAll('#chat .log .jack')].map((b) => b.textContent.trim()).filter(Boolean).at(-1));
   const card = await page.evaluate(() => [...document.querySelectorAll('#chat .estimate div')].map((d) => d.innerText.replace(/\n/g, ': ')));
   const plan = await page.evaluate(() => [...document.querySelectorAll('.room-plan-panel')].map((p) => p.innerText.replace(/\n+/g, ' | ')).join(''));

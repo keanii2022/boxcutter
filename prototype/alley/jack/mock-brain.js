@@ -33,9 +33,12 @@ const TOPICS = [
 const INTENTS = [
   { id: 'human', test: /\b(real person|human|robot|bot|are you (a )?(real|person|ai)|is this (an? )?(ai|bot|person)|ai|persona real|humano|eres (una )?persona|eres real|inteligencia artificial|\bia\b)\b/i },
   { id: 'book', test: /\b(book a call|book (a )?time|schedule a call|call me|talk to (someone|keani|a person)|meeting|set up a call|let'?s talk|sign me up|get started|agendar|agend(a|e)mos|una llamada|ll[aá]mame|hablar con (keani|alguien)|reuni[oó]n|empezar)\b/i },
+  // "What if I don't like him?" and "What do I have to do?" each get their own straight answer.
+  { id: 'risk', test: /\b(worr\w*|risk\w*|scam|trust|guarantee\w*|refund\w*|money back|don'?t like|what if|locked in|contract|commit\w*|preocup\w*|riesgo\w*|estafa|confiar|garant\w*|reembols\w*|devoluci\w*|no me gusta|contrato|compromiso)\b/i },
+  { id: 'effort', test: /\b(what do i (have|need) to do|what would i (have|need) to do|how much (work|time) (is it )?(for|on) me|my part|on my end|do i have to|qu[eé] tengo que hacer|qu[eé] hago yo|mi parte)\b/i },
   { id: 'save', test: /\b(save|saving|savings|worth it|roi|pay for itself|make (me )?money|recover|lose|losing|ahorr\w*|vale la pena|recuperar|perder|pierdo)\b/i },
   { id: 'price', test: /\b(price|pricing|cost|costs|how much|charge|fee|monthly|per month|plans?|setup|afford|budget|expensive|cheap|rough number|numbers?|estimate|precios?|cu[aá]nto|costo|cuesta|cobras?|mensual|al mes|presupuesto|caro|barato|n[uú]mero aproximado|planes)\b/i },
-  { id: 'how', test: /\b(how (does|do|would|will) (it|this|jack|he|i)|how would i use|use you|set ?up process|what happens|onboard\w*|day to day|work with|c[oó]mo (funciona|te usar[ií]a|ser[ií]a)|d[ií]a a d[ií]a)\b/i },
+  { id: 'how', test: /\b(how (does|do|would|will) (it|this|that|jack|jacques|he|i|you)|how would i use|use you|set ?up process|what happens|onboard\w*|day to day|work with|c[oó]mo (funcionar[ií]a|funciona|te usar[ií]a|ser[ií]a)|d[ií]a a d[ií]a)\b/i },
   { id: 'what', test: /\b(what (else )?(can|does|do) (you|jack|he)|what do you do|services|help with|capab\w*|features?|handle|qu[eé] (m[aá]s )?(puedes|haces|hace)|servicios|ayudar con)\b/i },
   { id: 'who', test: /\b(who (is|are|made|built)|keani|boxcutter|about you|qui[eé]n (eres|es|hizo))\b/i },
   { id: 'no', test: /^\s*(no|nah|nope|not (yet|now|really)|maybe later|later|no thanks|todav[ií]a no|ahorita no|luego|despu[eé]s|no gracias)\b/i },
@@ -86,6 +89,12 @@ export function createMockBrain() {
   // How he names their business; takes the kind at the moment he said it, so a retold line matches.
   const business = (kind, forLang) => (kind ? t('jack.yourBiz', { kind: t(`kind.${kind}`, {}, forLang) }, forLang) : t('jack.aBiz', {}, forLang));
 
+  // Every "how would it work" answer ends by pointing to a call with Keani, so the chip is there.
+  function howLine(key) {
+    offeredBooking = true;
+    return line(() => t(key), { chips: ['chip.book', 'chip.notYet'] });
+  }
+
   function reply(text) {
     turns += 1;
     if (starting) return starterReply(text);
@@ -114,9 +123,11 @@ export function createMockBrain() {
       const knowsProblem = Boolean(slots.problem);
       return line(() => t('jack.what', { biz: business(kind), knowsProblem }), { chips: PROBLEM_CHIPS });
     }
+    if (intent === 'risk') return howLine('how.risk');
+    if (intent === 'effort') return howLine('how.effort');
     if (intent === 'how') {
-      const paperwork = slots.topic?.id === 'paperwork';
-      return line(() => t('jack.how', { biz: business(kind), paperwork }), { refers: ['problem'], chips: ['chip.rough', 'chip.book'] });
+      const wantsPhone = slots.phone === true || slots.topic?.id === 'calls';
+      return howLine(wantsPhone ? 'how.jacques' : 'how.jack');
     }
     if (intent === 'who') return line(() => t('jack.who'));
     if (intent === 'thanks') return line(() => t('jack.thanks'), { chips: ['chip.rough', 'chip.book'] });
@@ -139,9 +150,7 @@ export function createMockBrain() {
       offeredBooking = false;
       return line(() => t('start.noRush'), { chips: ['chip.howWork'] });
     }
-    if (intent === 'how' || intent === 'what' || intent === 'price') {
-      return line(() => t('start.how'), { chips: ['chip.book', 'chip.notYet'] });
-    }
+    if (intent === 'how' || intent === 'what' || intent === 'price' || intent === 'effort') return howLine('how.start');
     starterStep += 1;
     if (starterStep === 1) return line(() => t('start.heard'), { chips: ['chip.friendsAsk', 'chip.years', 'chip.justIdea'] });
     if (starterStep === 2) return line(() => t('start.blocker'), { chips: BLOCKER_CHIPS });
@@ -196,6 +205,7 @@ export function createMockBrain() {
         ? t('jack.estimateCustom', { biz: business(kind), calls: result.maxCallsPerDay, monthly: moneyRange(result.monthly), setup })
         : t('jack.estimate', { biz: business(kind), plan: result.plan, role, monthly: moneyRange(result.monthly), yearly: moneyRange(result.yearlyMonthly), setup });
       if (!result.custom && !result.quietPhone) text += t(result.planId === 'jack' ? 'jack.altUp' : 'jack.altDown', { monthly: moneyRange(result.alternative.monthly) });
+      if (result.founding) text += t('jack.founding', { setup: `$${result.founding.setup}`, monthly: `$${result.founding.monthly}` });
       if (result.nearCap) text += t('jack.nearCap', { calls: result.maxCallsPerDay });
       if (result.quietPhone) text += t('jack.quietPhone');
       if (result.recoveredMonthly) text += t('jack.winBack', { amount: moneyRange(result.recoveredMonthly) });

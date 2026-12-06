@@ -1,6 +1,6 @@
 // The pricing and savings math Jack quotes. Jack never makes up a number: the live model calls
 // this as a tool and the mock brain calls it directly, then both say the result in plain words.
-import { PLANS, PART_TIME_HIRE_MONTHLY, QUARTERLY_DISCOUNT, YEARLY_MONTHS_PAID } from './facts.js';
+import { PLANS, PART_TIME_HIRE_MONTHLY, QUARTERLY_DISCOUNT, YEARLY_MONTHS_PAID, FOUNDING } from './facts.js';
 
 const DAYS_A_MONTH = 26;
 const DEFAULT_CALL_MINUTES = 3;
@@ -49,6 +49,7 @@ export function estimate(input = {}) {
     maxCallsPerDay: cap ?? null,
     monthly,
     setupFrom: plan.setup,
+    founding: plan.id === FOUNDING.plan && !custom && FOUNDING.spotsLeft > 0 ? { spotsLeft: FOUNDING.spotsLeft, setup: FOUNDING.setup, monthly: FOUNDING.monthly } : null,
     minutesNeeded,
     // Per month when paid ahead.
     quarterlyMonthly: monthly.map((price) => Math.round(price * (1 - QUARTERLY_DISCOUNT))),

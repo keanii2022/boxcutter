@@ -13,7 +13,7 @@ const wait = (ms) => new Promise((d) => setTimeout(d, ms));
   await page.goto('http://localhost:8787/?jack&dpr=1&lang=en'); await wait(3500);
   const field = '#chat form input';
   const say = async (text) => { await page.fill(field, text); await page.press(field, 'Enter'); await wait(2200); };
-  for (const text of ['Sam Test', 'sam@example.com', 'I run one', 'book me a call']) await say(text);
+  for (const text of ['I run one', 'book me a call']) await say(text);
   await wait(2500);
   const open = await page.evaluate(() => { const f = document.querySelector('#chat .calendly'); const r = f?.getBoundingClientRect(); return f && { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.x), back: document.querySelector('.calendly-back')?.textContent }; });
   await page.screenshot({ path: `${out}-open.png` });

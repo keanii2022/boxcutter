@@ -57,3 +57,6 @@ prototype/alley/media/
 
 # Visitor plans saved by the prototype server (names, contacts, transcripts).
 prototype/leads/
+
+# Client private notes (receipts, accounts, family details). The repo is public.
+clients/*/private/

@@ -2052,6 +2052,40 @@ body.lost #meet {
   transition: background 0.2s ease, border-color 0.2s ease;
 }
 
+/* The way into the small-business corner: dashed aqua like its card, so it reads as a door, not an answer. */
+.chat-room #chat .quick button.rest-chip {
+  border-style: dashed;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* Up top between the plan and Español: always there, so the chat never reads as the end. */
+.chat-room #chat .room-more {
+  position: absolute;
+  top: calc(19px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.78);
+  font: 400 11px/1 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.chat-room #chat .quick button.corner-chip {
+  border: 1px dashed rgba(110, 225, 235, 0.6);
+  background: rgba(110, 225, 235, 0.1);
+  color: #c9f4f8;
+}
+
 .chat-room #chat .quick button:nth-child(1) { animation-delay: 0.25s; }
 .chat-room #chat .quick button:nth-child(2) { animation-delay: 0.33s; }
 .chat-room #chat .quick button:nth-child(3) { animation-delay: 0.41s; }
@@ -2788,6 +2822,7 @@ body.lost #meet {
 .idea[data-t="card.booked"] { --tint: 215, 140, 205; }
 .idea[data-t="card.people"] { --tint: 205, 190, 160; }
 .idea[data-t="card.asks"] { --tint: 120, 215, 185; }
+.idea[data-t="card.reviews"] { --tint: 250, 200, 90; }
 .idea[data-t="card.pause"] { --tint: 165, 175, 190; }
 .idea[data-t="card.spanish"] { --tint: 235, 115, 95; }
 .idea[data-t="card.morning"] { --tint: 235, 220, 140; }

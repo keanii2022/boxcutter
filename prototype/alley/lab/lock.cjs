@@ -21,8 +21,6 @@ const wait = (ms) => new Promise((d) => setTimeout(d, ms));
   await page.evaluate(() => document.getElementById('talk').click()); await wait(1500);
   const field = '#chat form input';
   const say = async (text) => { await page.fill(field, text); await page.press(field, 'Enter'); await wait(2200); };
-  await say('Sam Test');
-  await say('sam@example.com');
   await say('I run one');
   await say('troll troll troll');
   const state = () => page.evaluate(() => {

@@ -17,8 +17,6 @@ const wait = (ms) => new Promise((d) => setTimeout(d, ms));
     const say = async (text) => { await page.fill(field, text); await page.press(field, 'Enter'); await wait(1800); };
     const lastJack = () => page.evaluate(() => [...document.querySelectorAll('#chat .log .jack')].map((b) => b.textContent.trim()).filter(Boolean).at(-1));
     const chips = () => page.evaluate(() => [...document.querySelectorAll('#chat .quick button')].map((b) => b.textContent));
-    await say('Sam Test');
-    await say('sam@example.com');
     const asked = { line: await lastJack(), chips: await chips() };
     if (whoAnswer.chip) await page.evaluate((text) => [...document.querySelectorAll('#chat .quick button')].find((b) => b.textContent === text).click(), whoAnswer.chip);
     else await say(whoAnswer.text);

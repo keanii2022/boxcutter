@@ -2349,6 +2349,9 @@ function closePlain() {
 }
 for (const button of below.querySelectorAll('[data-back]')) button.addEventListener('click', closePlain);
 
+// Opened from Jack's website button, closing the corner goes back to the chat rather than the site.
+let cornerFromChat = false;
+
 // The corner opens over the floating cards; the cards rest underneath while it's up.
 const corner = createCorner(document.getElementById('corner'), {
   onOpen: () => {
@@ -2357,13 +2360,22 @@ const corner = createCorner(document.getElementById('corner'), {
     sound.squish(0.45);
   },
   onClose: () => {
-    if (below.classList.contains('open')) ideas?.start();
+    if (cornerFromChat) {
+      cornerFromChat = false;
+      closePlain();
+    } else if (below.classList.contains('open')) ideas?.start();
     sound.whoosh(0.35);
   },
   sounds: {
     block: (index) => sound.cardNote(index),
     jack: () => sound.squish(0.6),
   },
+});
+
+document.addEventListener('chat:rest', () => openPlain());
+document.addEventListener('chat:corner', () => {
+  cornerFromChat = !below.classList.contains('open');
+  corner.open();
 });
 
 // Pulling down at the top of the site goes back to Jack, like scrolling up past the page's start.
