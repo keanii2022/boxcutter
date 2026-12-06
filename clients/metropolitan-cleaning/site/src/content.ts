@@ -108,11 +108,3 @@ export const photoSlots: PhotoSlot[] = [
   { label: 'Job site video coming', kind: 'video' },
   { label: 'Before and after coming' },
 ]
-
-// What a contractor can send so the first number comes back fast.
-export const quoteNeeds = [
-  { title: 'Phase', line: 'Rough, final or touch-up.' },
-  { title: 'Square footage', line: 'A rough number is fine.' },
-  { title: 'Address', line: 'Where the job is.' },
-  { title: 'Target date', line: 'Walkthrough or move-in day.' },
-]

@@ -4,7 +4,7 @@ import Chat from './components/Chat'
 import { ArrowRight, CameraIcon, MoonIcon, PhoneIcon, SunIcon } from './components/Icons'
 import LogoStage from './components/LogoStage'
 import ServiceSheet from './components/ServiceSheet'
-import { photoSlots, quoteNeeds, services, steps, type Service } from './content'
+import { photoSlots, services, steps, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
 import { setSound, sound, useSound } from './sound'
 import { setTheme, themedArt, useTheme } from './theme'
@@ -177,18 +177,20 @@ export default function App() {
                       onError={(e) => (e.currentTarget.parentElement!.style.display = 'none')}
                     />
                   </span>
-                  {s.tag && <span className="tag">{s.tag}</span>}
-                  <span className="h3">{s.title}</span>
-                  <span className="muted text-[16px]">{s.line}</span>
-                  <ul className="dot-list">
-                    {s.bullets.map((b) => (
-                      <li key={b}>
-                        <span>{b}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <span className="card-body">
+                    {s.tag && <span className="tag">{s.tag}</span>}
+                    <span className="h3">{s.title}</span>
+                    <span className="card-line muted">{s.line}</span>
+                    <ul className="dot-list">
+                      {s.bullets.map((b) => (
+                        <li key={b}>
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </span>
                   <span className="card-more">
-                    What’s included <ArrowRight size={16} />
+                    <span>What’s included</span> <ArrowRight size={16} />
                   </span>
                 </button>
               ))}
@@ -215,35 +217,6 @@ export default function App() {
                   </li>
                 ))}
               </ol>
-            </div>
-          </section>
-
-          {/* ---------- contractors: what to send ---------- */}
-          <section className="section !pt-0" aria-labelledby="gc-title">
-            <div className="wrap">
-              <div className="glass reveal grid gap-7 p-6 md:grid-cols-[1fr_1.2fr] md:items-center md:gap-12 md:p-10">
-                <div className="grid content-start gap-4">
-                  <p className="tag">Contractors</p>
-                  <h2 id="gc-title" className="h2">
-                    Send four things. Get a quote.
-                  </h2>
-                  <p className="lede">Plans help if you have them.</p>
-                  <button className="btn btn-red mt-1 md:justify-self-start" onClick={() => quote('post')}>
-                    Start a post-construction quote
-                  </button>
-                </div>
-                <ol className="needs">
-                  {quoteNeeds.map((n, i) => (
-                    <li key={n.title}>
-                      <span className="tnum">{i + 1}</span>
-                      <div>
-                        <p className="m-0 font-semibold">{n.title}</p>
-                        <p className="muted m-0 text-[15px]">{n.line}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </div>
             </div>
           </section>
 

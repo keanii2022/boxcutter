@@ -192,8 +192,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .dock.show { transform: none; }
 
 /* ---------- sections ---------- */
-.section { padding: 56px 0; }
-@media (min-width: 900px) { .section { padding: 112px 0; } }
+.section { padding: 40px 0; }
+@media (min-width: 900px) { .section { padding: 88px 0; } }
 .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); margin: 0; }
 .h1 { font-size: clamp(40px, 6vw + 16px, 72px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; margin: 0; }
 .h2 { font-size: clamp(28px, 3vw + 16px, 44px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; margin: 0; }
@@ -218,7 +218,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .card:hover .card-more { color: var(--ink); }
   .card:hover .card-more svg { transform: translateX(3px); }
 }
-.cards { display: grid; gap: 16px; padding: 0 var(--gutter); }
+.card-body { display: flex; flex-direction: column; gap: 14px; flex: 1; min-width: 0; }
+.card-line { font-size: 16px; }
+.cards { display: grid; gap: 12px; padding: 0 var(--gutter); }
 @media (min-width: 900px) {
   .cards { grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: var(--maxw); margin: 0 auto; }
 }
@@ -230,10 +232,26 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .dot-list li::before { content: ""; width: 5px; height: 5px; border-radius: 99px; background: var(--red); flex: none; transform: translateY(-2px); }
 .card-more { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600; color: var(--ink-2); transition: color 200ms var(--ease); }
 .card-more svg { transition: transform 200ms var(--ease); }
+/* Phones: the lead service keeps its full card, the rest fold into one-line rows. The bullets live in the sheet. */
+@media (max-width: 899px) {
+  .card { padding: 20px; gap: 12px; }
+  .card-body { gap: 8px; }
+  .card .dot-list { display: none; }
+  .card-art { margin: -20px -20px 4px; aspect-ratio: 16 / 9; }
+  .card:not(:first-child) { flex-direction: row; align-items: center; gap: 14px; padding: 12px 14px 12px 12px; }
+  .card:not(:first-child) .card-art { margin: 0; flex: none; width: 104px; aspect-ratio: 16 / 10; border-radius: 12px; }
+  .card:not(:first-child) .card-art img { -webkit-mask-image: none; mask-image: none; }
+  .card:not(:first-child) .card-body { gap: 3px; }
+  .card:not(:first-child) .h3 { font-size: 17px; }
+  .card:not(:first-child) .card-line { font-size: 14px; line-height: 1.35; }
+  .card:not(:first-child) .tag { font-size: 11px; }
+  .card:not(:first-child) .card-more { margin: 0; flex: none; color: var(--ink-3); }
+  .card:not(:first-child) .card-more > span { display: none; }
+}
 .tag { display: inline-flex; align-self: flex-start; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--red-text); }
 
 /* ---------- steps ---------- */
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; position: relative; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; position: relative; }
 .step { display: grid; grid-template-columns: 44px 1fr; gap: 14px; position: relative; align-content: start; }
 .step-n { font-size: 28px; font-weight: 700; color: var(--red-text); line-height: 1; font-variant-numeric: tabular-nums; position: relative; z-index: 1; background: var(--bg); padding-bottom: 6px; }
 .steps::before { content: ""; position: absolute; left: 9px; top: 34px; bottom: 30px; width: 1px; background: var(--hairline); }
@@ -272,9 +290,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .slots { grid-auto-flow: column; grid-auto-columns: 85%; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 var(--gutter) 4px; margin: 0 calc(var(--gutter) * -1); scrollbar-width: none; }
   .slots::-webkit-scrollbar { display: none; }
   .slots > * { scroll-snap-align: center; aspect-ratio: 4 / 3; }
+  /* Until real photos land, the empty slots sit three across instead of a swipe row. */
+  .slots:not(:has(img, video)) { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); gap: 8px; overflow: visible; }
+  .slots:not(:has(img, video)) > * { aspect-ratio: 1; border-radius: var(--r-md, 16px); }
+  .slots:not(:has(img, video)) .slot-label { font-size: 11px; padding: 8px; gap: 6px; letter-spacing: 0.02em; }
 }
 @media (min-width: 900px) {
-  .slots { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; height: 380px; gap: 16px; }
+  .slots { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; height: 320px; gap: 16px; }
   .slots > :first-child { grid-row: span 2; }
 }
 
@@ -399,11 +421,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 14px; color: var(--ink); }
 
 /* ---------- contractor checklist ---------- */
-.needs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
-.needs li { display: grid; grid-template-columns: 32px 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--hairline); align-items: baseline; }
-.needs li:last-child { border-bottom: 0; }
-.needs li > span { color: var(--red-text); font-weight: 700; font-size: 20px; }
-@media (min-width: 900px) { .needs { grid-template-columns: 1fr 1fr; column-gap: 32px; } .needs li:nth-last-child(2) { border-bottom: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .hero-copy > * { animation: none; }
