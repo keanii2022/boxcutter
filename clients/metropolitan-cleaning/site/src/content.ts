@@ -120,4 +120,4 @@ export const beforeAfter: { before?: string; after?: string; alt: string; captio
 }
 
 // Who built the site: one quiet line at the very bottom, like "Powered by Wix" (Keani).
-export const madeBy = { lead: 'Made by', name: 'BoxCutterSF', href: 'https://boxcuttersf.com' }
+export const madeBy = { lead: 'Website Experience made by', name: 'BoxCutterSF', href: 'https://boxcuttersf.com' }
