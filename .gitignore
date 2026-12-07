@@ -50,7 +50,16 @@ next-env.d.ts
 # scroll-craft's verification harness output (screenshots, contact sheets)
 /lab/
 assets-raw/
-prototype/alley/media/
+# The site's media stays local except the files the live site loads (Vercel builds from git).
+prototype/alley/media/*
+!prototype/alley/media/box-poster.jpg
+!prototype/alley/media/jack-rigged.glb
+!prototype/alley/media/office.glb
+!prototype/alley/media/office-lightmap.webp
+!prototype/alley/media/hardhat.glb
+!prototype/alley/media/headset.glb
+!prototype/alley/media/scrubscap.glb
+!prototype/alley/media/whiteboard.glb
 
 # client paperwork templates — business docs, not site code
 /business/
