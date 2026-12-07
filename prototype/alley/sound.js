@@ -80,6 +80,9 @@ export function createSound(button) {
   let space = null;
   let thinkingVoice = null;
   let enabled = sessionStorage.getItem('goo-sound') !== 'off';
+  // Sound is on from the start, but browsers keep it silent until the first tap. If that first tap
+  // is on the sound button itself, it should start the sound, not switch it off.
+  let wokenElsewhere = false;
 
   function setup() {
     if (context) return;
@@ -134,7 +137,9 @@ export function createSound(button) {
   }
 
   button.addEventListener('click', () => {
-    enabled = !enabled;
+    const firstTapStartsSound = enabled && !wokenElsewhere;
+    wokenElsewhere = true;
+    if (!firstTapStartsSound) enabled = !enabled;
     sessionStorage.setItem('goo-sound', enabled ? 'on' : 'off');
     setup();
     context.resume();
@@ -154,6 +159,7 @@ export function createSound(button) {
     // The haptic trick fires a fake click; iOS doesn't count it as a tap, and if it ended this
     // listening early the real tap would never get to start the audio.
     if (!event.isTrusted) return;
+    if (!event.target.closest?.('#sound')) wokenElsewhere = true;
     setup();
     if (context.state !== 'running') context.resume();
     // A silent one-sample sound inside the gesture is what finally wakes older iOS audio.

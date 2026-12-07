@@ -1046,8 +1046,10 @@ canvas.addEventListener('pointercancel', releasePointer);
 canvas.addEventListener('pointerleave', (event) => {
   if (event.pointerType === 'mouse' && touches[0].id === -1) pointer.present = false;
 });
-// Safari would otherwise zoom, scroll, select or pop the callout menu during gestures.
-for (const type of ['touchstart', 'touchmove']) canvas.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+// Safari would otherwise zoom, scroll, select or pop the callout menu during gestures. touchstart is
+// left alone (the CSS on #goo covers zoom, selection and the callout): cancelling it made iOS stop
+// counting a tap on the box as a tap, so the first tap on the box never started the sound.
+canvas.addEventListener('touchmove', (event) => event.preventDefault(), { passive: false });
 for (const type of ['gesturestart', 'gesturechange', 'contextmenu']) document.addEventListener(type, (event) => event.preventDefault());
 
 // Keep holding the box and pressure builds until it bursts and every task spills out.
@@ -2353,6 +2355,9 @@ for (const button of below.querySelectorAll('[data-back]')) button.addEventListe
 
 // Opened from Jack's website button, closing the corner goes back to the chat rather than the site.
 let cornerFromChat = false;
+// Where the story was when the pinned link opened the corner, so Back returns there (the landing,
+// say) instead of jumping ahead to Jack.
+let cornerReturnPour = null;
 
 // The corner opens over the floating cards; the cards rest underneath while it's up.
 const corner = createCorner(document.getElementById('corner'), {
@@ -2365,6 +2370,11 @@ const corner = createCorner(document.getElementById('corner'), {
     if (cornerFromChat) {
       cornerFromChat = false;
       closePlain();
+      if (cornerReturnPour !== null) {
+        pour.target = cornerReturnPour;
+        pour.value = cornerReturnPour;
+        cornerReturnPour = null;
+      }
     } else if (below.classList.contains('open')) ideas?.start();
     sound.whoosh(0.35);
   },
@@ -2379,6 +2389,13 @@ document.addEventListener('chat:corner', () => {
   cornerFromChat = !below.classList.contains('open');
   corner.open();
 });
+// The pinned corner link: Back returns to wherever it was tapped, the landing or the chat. Capture
+// runs before corner.js opens the corner (which opens the site underneath).
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('#else-link') || below.classList.contains('open')) return;
+  cornerFromChat = true;
+  cornerReturnPour = pour.value;
+}, true);
 
 // Pulling down at the top of the site goes back to Jack, like scrolling up past the page's start.
 const PULL_BACK_PIXELS = 90;

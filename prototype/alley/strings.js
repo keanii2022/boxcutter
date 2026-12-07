@@ -61,7 +61,7 @@ const en = {
   glimpsesYou: GLIMPSES_YOU_EN,
   'yours.future': 'The future of your business, in a box.',
   'yours.what': 'Custom agents and workflows for small businesses and individuals.',
-  'yours.who': 'Hispanic-owned. San Francisco native.',
+  'yours.who': 'Hispanic-owned. Native to San Francisco.',
   'sound.on': 'Sound on', 'sound.off': 'Sound off',
 
   // Chat

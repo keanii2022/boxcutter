@@ -17,6 +17,11 @@ body {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #sound {
@@ -3619,4 +3624,35 @@ body.lost #meet {
 #chat .reply:has(input:disabled) button {
   pointer-events: none;
   opacity: 0.4;
+}
+
+/* The small-business corner, one quiet tap away on every screen: dim and small in the corner under
+   Jack, so it's always findable but never competes with talking to him. The ideas board has its own
+   pill in the footer, and the corner itself doesn't need a way into itself. */
+#else-link {
+  position: fixed;
+  left: calc(14px + env(safe-area-inset-left));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 35;
+  padding: 8px 4px;
+  color: rgba(255, 255, 255, 0.46);
+  font: 400 11px/1 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+#else-link:focus-visible {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Hover only where there's a real pointer: on phones :hover sticks after a tap and leaves it lit. */
+@media (hover: hover) {
+  #else-link:hover { color: rgba(255, 255, 255, 0.85); }
+}
+
+body.plain #else-link,
+body:has(#corner.open) #else-link {
+  display: none;
 }
