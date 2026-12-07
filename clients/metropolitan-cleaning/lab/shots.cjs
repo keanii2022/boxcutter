@@ -18,7 +18,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
     const { name, ...opts } = v
     const ctx = await browser.newContext(opts)
     // Skip the welcome screen; it has its own check.
-    await ctx.addInitScript(() => { try { sessionStorage.setItem('mcc-welcomed', '1') } catch {} })
+    await ctx.addInitScript(() => { try { sessionStorage.setItem('mcc-skip-welcome', '1') } catch {} })
     const page = await ctx.newPage()
     page.on('console', (m) => {
       if (m.type() === 'error' || m.type() === 'warning') {

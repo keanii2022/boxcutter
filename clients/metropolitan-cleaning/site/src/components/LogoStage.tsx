@@ -20,8 +20,13 @@ export default function LogoStage({ paused }: { paused: boolean }) {
     const id = idle(() => setMount(true))
     const onVis = () => setTabVisible(!document.hidden)
     document.addEventListener('visibilitychange', onVis)
+    const onLanded = () => {
+      spin.current.faceFront = true
+    }
+    window.addEventListener('mcc:landed', onLanded)
     return () => {
       document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('mcc:landed', onLanded)
       ;(window.cancelIdleCallback ?? window.clearTimeout)(id as number)
     }
   }, [])

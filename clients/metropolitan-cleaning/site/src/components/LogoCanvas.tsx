@@ -14,7 +14,8 @@ const BASE_SPEED = (Math.PI * 2) / TURN_SECONDS
 const draco = new DRACOLoader()
 draco.setDecoderPath('/draco/')
 
-export type SpinState = { velocity: number; dragging: boolean }
+/** `faceFront` is set by the welcome screen: the next frame turns the logo to face the visitor and lets the spin build up again. */
+export type SpinState = { velocity: number; dragging: boolean; faceFront?: boolean }
 
 // Soft studio reflections generated on the device: no HDR file to download.
 function StudioLight() {
@@ -49,6 +50,12 @@ function Logo({ spin, still, onReady }: { spin: RefObject<SpinState>; still: boo
     const s = spin.current
     if (!g || !s) return
     const step = Math.min(dt, 0.05)
+    if (s.faceFront) {
+      // The welcome's flat logo lands facing forward; start from the same pose so the hand-over has no jump.
+      s.faceFront = false
+      g.rotation.y = still ? -0.5 : -0.1
+      s.velocity = 0
+    }
     if (still) {
       // Reduced motion: hold a 3/4 view; a drag still turns it by hand.
       g.rotation.y += s.velocity * step
