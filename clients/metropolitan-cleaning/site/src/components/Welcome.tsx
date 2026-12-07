@@ -12,8 +12,8 @@ import './welcome.css'
 const ARRIVE_MS = 2600
 const WAIT_MS = 6000
 /** Fog parting and the logo coming forward. Matches the long transitions in welcome.css. */
-const LEAVE_MS = 2900
-const FADE_MS = 700
+const LEAVE_MS = 2650
+const FADE_MS = 600
 
 // Only the screenshot scripts set this, so they can check the page without sitting through the welcome.
 function skipped(): boolean {
