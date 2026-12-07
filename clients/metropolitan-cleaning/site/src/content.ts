@@ -23,7 +23,7 @@ export const services: Service[] = [
     title: 'Pressure washing',
     tag: 'Our specialty',
     line: 'Sidewalks, storefronts, garages and building exteriors.',
-    art: '/art/pressure.webp',
+    art: '/art/pressure-float.webp',
     detail: {
       heading: 'Concrete back to clean.',
       intro: 'Tell us the surface and roughly how much of it.',
@@ -46,7 +46,7 @@ export const services: Service[] = [
     short: 'Post-construction',
     tag: 'For contractors',
     line: 'Rough, final and touch-up cleans, timed to your schedule.',
-    art: '/art/post.webp',
+    art: '/art/post-float.webp',
     detail: {
       heading: 'Three cleans, one handover.',
       intro: 'Book one phase or all three. Tell us where the job stands and the date you need to hit.',
@@ -80,7 +80,7 @@ export const services: Service[] = [
     slug: 'commercial-cleaning',
     title: 'Commercial cleaning',
     line: 'Offices, retail and shared spaces, cleaned on a set schedule.',
-    art: '/art/commercial.webp',
+    art: '/art/commercial-float.webp',
     detail: {
       heading: 'A clean building, on schedule.',
       intro: 'Tell us the space and how often. We walk it for free, then send you a quote.',
@@ -97,9 +97,15 @@ export const services: Service[] = [
 export const promises = ['Free walkthrough', 'Written quote', 'Final walk with you']
 
 // Real crew media only. To fill a slot: drop the file in public/photos/ and set src (and kind: 'video' for clips).
-export type PhotoSlot = { label: string; src?: string; alt?: string; kind?: 'photo' | 'video' }
+export type PhotoSlot = { label: string; src?: string; alt?: string; kind?: 'photo' | 'video' | 'pair' }
 export const photoSlots: PhotoSlot[] = [
   { label: 'Crew photo coming' },
   { label: 'Job site video coming', kind: 'video' },
-  { label: 'Before and after coming' },
+  { label: 'Before and after coming', kind: 'pair' },
 ]
+
+// One real job, shot from the same spot before and after. Set both paths (files go in public/photos/)
+// and the drag-to-compare slider replaces the placeholder. Never a render: this is the proof.
+export const beforeAfter: { before?: string; after?: string; alt: string; caption?: string } = {
+  alt: 'The same spot before and after pressure washing',
+}

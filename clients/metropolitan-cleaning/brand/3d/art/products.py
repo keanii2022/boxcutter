@@ -1,9 +1,12 @@
 """Product renders for the three service cards: one object, shared camera and light rig.
 
-blender -b -P products.py -- post|commercial|pressure [light] [preview]
+blender -b -P products.py -- post|commercial|pressure [light] [float] [dirty|clean] [preview]
 Dark theme: object on pure black -> ../../../site/public/art/<name>.webp
 Light theme (`light`): bright studio, transparent background with a soft ground shadow -> <name>-light.webp
-Preview: <name>[-light]-preview.webp next to this script.
+Float (`float`): no ground and no shadow, clear background in both themes -> <name>-float[-light].webp (the shelf objects hover).
+Wash (`pressure dirty` / `pressure clean`): the slab all grime or all washed, floating -> wash-dirty[-light].webp, wash-clean[-light].webp.
+  The two line up pixel for pixel, so the page can wipe one into the other.
+Preview: <name>-preview.webp next to this script.
 """
 import math
 import os
@@ -21,6 +24,8 @@ args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 SUBJECT = args[0] if args else 'post'
 PREVIEW = 'preview' in args
 LIGHT = 'light' in args
+WASH = 'dirty' if 'dirty' in args else 'clean' if 'clean' in args else None
+FLOAT = 'float' in args or WASH is not None
 
 NAVY_RIM = (0.08, 0.12, 1.0)
 
@@ -151,13 +156,16 @@ def setup_scene():
         scene.render.film_transparent = True
         scene.cycles.film_transparent_glass = True
         scene.view_settings.look = 'AgX - Base Contrast'
+    if FLOAT:
+        scene.render.film_transparent = True
+        scene.cycles.film_transparent_glass = True
     scene.world = world
     return scene
 
 
 def ground(z):
     """Light theme only: an invisible floor that keeps just the object's soft shadow."""
-    if not LIGHT:
+    if not LIGHT or FLOAT:
         return
     bpy.ops.mesh.primitive_plane_add(size=40.0, location=(0, 0, z))
     bpy.context.active_object.is_shadow_catcher = True
@@ -367,6 +375,9 @@ def pressure():
     edge = math_op(nt, 'ADD', math_op(nt, 'ABSOLUTE', math_op(nt, 'SUBTRACT', y, 0.02)),
                    math_op(nt, 'MULTIPLY', math_op(nt, 'SUBTRACT', streak, 0.5), 0.02))
     lane = ramp(nt, edge, 0.288, 0.296, 1.0, 0.0)
+    if WASH:
+        # the wipe-it-yourself hero: one render all grime, one all washed
+        lane = 0.0 if WASH == 'dirty' else 1.0
     grime_amt = math_op(nt, 'MULTIPLY', math_op(nt, 'SUBTRACT', 1.0, lane), ramp(nt, tone, 0.2, 0.7, 0.88, 1.0))
     color = mix_color(nt, grime_amt, clean_col, grime_col)
 
@@ -411,9 +422,10 @@ def main():
     {'post': post_construction, 'commercial': commercial, 'pressure': pressure}[SUBJECT]()
     s = scene.render.image_settings
     s.file_format = 'WEBP'
-    s.color_mode = 'RGBA' if LIGHT else 'RGB'
+    s.color_mode = 'RGBA' if LIGHT or FLOAT else 'RGB'
     s.quality = 82 if PREVIEW else 93
-    name = f'{SUBJECT}-light' if LIGHT else SUBJECT
+    base = f'wash-{WASH}' if WASH else f'{SUBJECT}-float' if FLOAT else SUBJECT
+    name = f'{base}-light' if LIGHT else base
     path = os.path.join(HERE, f'{name}-preview.webp') if PREVIEW else os.path.join(OUT_DIR, f'{name}.webp')
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)

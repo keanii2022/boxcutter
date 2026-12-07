@@ -23,7 +23,7 @@ function audio(): AudioContext | null {
       if (!Ctor) return null
       ctx = new Ctor()
     }
-    if (ctx.state === 'suspended') void ctx.resume()
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {})
     return ctx
   } catch {
     return null
@@ -79,6 +79,43 @@ function hiss(type: BiquadFilterType, from: number, to: number, ms: number, gain
   src.stop(t + ms / 1000 + 0.02)
 }
 
+let spraying: { src: AudioBufferSourceNode; gain: GainNode } | null = null
+
+function sprayStart() {
+  if (spraying) return
+  const c = audio()
+  if (!c) return
+  const t = c.currentTime
+  const src = c.createBufferSource()
+  src.buffer = noiseBuffer(c)
+  src.loop = true
+  const low = c.createBiquadFilter()
+  low.type = 'highpass'
+  low.frequency.value = 1100
+  const body = c.createBiquadFilter()
+  body.type = 'bandpass'
+  body.frequency.value = 3400
+  body.Q.value = 0.6
+  const gain = c.createGain()
+  gain.gain.setValueAtTime(0.0001, t)
+  gain.gain.exponentialRampToValueAtTime(0.03 * LEVEL, t + 0.04)
+  src.connect(low).connect(body).connect(gain).connect(c.destination)
+  src.start(t)
+  spraying = { src, gain }
+}
+
+// Uses the existing context, not audio(), so a spray still stops after sound is switched off.
+function sprayStop() {
+  if (!spraying || !ctx) return
+  const { src, gain } = spraying
+  spraying = null
+  const t = ctx.currentTime
+  gain.gain.cancelScheduledValues(t)
+  gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), t)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12)
+  src.stop(t + 0.14)
+}
+
 export const sound = {
   /** Any button: a soft water-drop tap. */
   tap: () => tone(420, 640, 70, 0.07),
@@ -92,6 +129,13 @@ export const sound = {
   reply: () => tone(700, 880, 90, 0.035),
   /** The request is ready: three notes of clean glass. */
   shine: () => [1568, 2093, 2637].forEach((f, i) => tone(f, f, 520, 0.045, i * 0.075)),
+  /** Washing the slab: a soft hose hiss that runs until sprayStop. */
+  sprayStart,
+  sprayStop,
+  /** Unlocks audio from inside a tap without playing anything. */
+  wake: () => {
+    audio()
+  },
 }
 
 export function setSound(on: boolean) {

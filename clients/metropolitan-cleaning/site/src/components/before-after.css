@@ -1,0 +1,143 @@
+@layer components {
+.ba { margin: 0; }
+
+.ba-frame {
+  --ba-pos: 50;
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--slot-bg);
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  /* Keeps the rounded clip crisp on iOS while children animate on their own layers. */
+  isolation: isolate;
+  transform: translateZ(0);
+  cursor: ew-resize;
+}
+/* Drawn on top so the hairline sits over the photo edges instead of a dark rim of image. */
+.ba-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ba-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s var(--ease);
+}
+.ba-before {
+  clip-path: inset(0 calc((100 - var(--ba-pos)) * 1%) 0 0);
+  will-change: clip-path;
+}
+
+.ba-label {
+  position: absolute;
+  top: 12px;
+  z-index: 2;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.42);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  opacity: 0;
+}
+.ba-label-before { left: 12px; }
+.ba-label-after { right: 12px; }
+.is-loaded .ba-img { opacity: 1; }
+.is-loaded .ba-label-before { opacity: var(--ba-before-label, 1); }
+.is-loaded .ba-label-after { opacity: var(--ba-after-label, 1); }
+
+/* Spans the whole frame and slides by a percentage of its own width: compositor-only, no layout. */
+.ba-divider {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  transform: translate3d(calc(var(--ba-pos) * 1%), 0, 0);
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.3s var(--ease);
+}
+.is-loaded .ba-divider { opacity: 1; }
+.ba-divider::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 0 12px rgba(0, 0, 0, 0.22);
+}
+
+.ba-handle {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  color: rgba(0, 0, 0, 0.78);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 6px 18px rgba(0, 0, 0, 0.22);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  transition: transform 0.2s var(--ease-open);
+}
+/* Invisible ring that widens the hit area past the visible circle. */
+.ba-handle::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+.ba-handle:active { cursor: grabbing; transform: scale(1.06); }
+.ba-handle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ba-handle:focus-visible {
+  outline: none;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 6px 18px rgba(0, 0, 0, 0.22), 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 0 5px var(--focus);
+}
+
+.ba-caption {
+  margin-top: 10px;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ba-img, .ba-divider, .ba-handle { transition: none; }
+}
+} /* end @layer components */

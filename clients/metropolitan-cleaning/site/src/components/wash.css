@@ -1,0 +1,140 @@
+@layer components {
+.wash {
+  --wash-shadow-alpha: 0.32;
+  --wash-bob: 5.6s;
+  position: relative;
+  width: 100%;
+}
+:root[data-theme="dark"] .wash { --wash-shadow-alpha: 0.5; }
+
+.wash-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Sits under the slab (art covers x 8-88%, y 23-86%). */
+.wash-shadow {
+  position: absolute;
+  left: 11%;
+  width: 74%;
+  top: 83%;
+  height: 13%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--navy), var(--wash-shadow-alpha)), rgba(var(--navy), calc(var(--wash-shadow-alpha) * 0.35)) 55%, transparent);
+  opacity: 0;
+  transition: opacity 0.6s var(--ease);
+  pointer-events: none;
+}
+.wash[data-ready] .wash-shadow {
+  opacity: 1;
+  animation: wash-breathe calc(var(--wash-bob) / 2) ease-in-out infinite alternate;
+}
+
+.wash-float {
+  position: absolute;
+  inset: 0;
+}
+.wash[data-ready] .wash-float { animation: wash-bob calc(var(--wash-bob) / 2) ease-in-out infinite alternate; }
+.wash[data-still] .wash-float,
+.wash[data-still] .wash-shadow { animation-play-state: paused; }
+
+.wash-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease);
+}
+.wash[data-ready] .wash-canvas { opacity: 1; }
+
+.wash-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.7) 50%, transparent 62%) no-repeat;
+  background-size: 260% 100%;
+  background-position: 100% 0;
+  animation: wash-shine 0.9s ease-in-out 0.1s both;
+}
+
+.wash-foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: -2%;
+}
+.wash:not([data-ready]) .wash-foot { visibility: hidden; }
+/* No art, no toy: the hero closes up instead of leaving an empty box. */
+.wash[data-failed] { display: none; }
+
+.wash-hint {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-3);
+  transition: opacity 0.4s var(--ease);
+}
+.wash-hint[data-gone],
+.wash-foot:has(.wash-btn:focus-visible) .wash-hint { opacity: 0; }
+
+.wash-btn {
+  position: absolute;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 15px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+  cursor: pointer;
+  animation: wash-in 0.4s var(--ease) both;
+}
+.wash-btn:hover { color: var(--ink); }
+.wash-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Keyboard-only until focused: dragging is the main way in, this is the way in without it. */
+.wash-btn[data-quiet]:not(:focus-visible) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@keyframes wash-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-6px); }
+}
+@keyframes wash-breathe {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(0.9); opacity: 0.7; }
+}
+@keyframes wash-shine {
+  75% { opacity: 1; }
+  to { background-position: 0% 0; opacity: 0; }
+}
+@keyframes wash-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wash[data-ready] .wash-float,
+  .wash[data-ready] .wash-shadow,
+  .wash-shine { animation: none; }
+  .wash-shine { display: none; }
+}
+} /* end @layer components */

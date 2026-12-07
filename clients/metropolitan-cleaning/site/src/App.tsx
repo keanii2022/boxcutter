@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { business, statusLine } from './business'
+import BeforeAfter from './components/BeforeAfter'
 import Chat from './components/Chat'
 import { CameraIcon, MoonIcon, PhoneIcon, SunIcon } from './components/Icons'
 import LogoStage from './components/LogoStage'
+import PhotoAsk from './components/PhotoAsk'
 import Services from './components/Services'
-import { photoSlots, promises, type Service } from './content'
+import WashStage from './components/WashStage'
+import { beforeAfter, photoSlots, promises, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
 import { setSound, sound, useSound } from './sound'
 import { setTheme, useTheme } from './theme'
@@ -19,6 +22,9 @@ const NAV_IDS = NAV.map((n) => n.id)
 
 export default function App() {
   const [sheet, setSheet] = useState<SheetState>(null)
+  const [washed, setWashed] = useState(false)
+  const [pairBroken, setPairBroken] = useState(false)
+  const onPairFail = useCallback(() => setPairBroken(true), [])
   const scrolled = useScrolled()
   const current = useCurrentSection(NAV_IDS)
   const heroCta = useRef<HTMLDivElement>(null)
@@ -66,6 +72,8 @@ export default function App() {
 
   const quote = (job: Service['id'] | null = null) => openSheet({ kind: 'chat', job })
   const showDock = !heroCtaOnScreen && !contactOnScreen && !sheet
+  const pair = !pairBroken && beforeAfter.before && beforeAfter.after ? { before: beforeAfter.before, after: beforeAfter.after } : null
+  const slots = pair ? photoSlots.filter((slot) => slot.kind !== 'pair') : photoSlots
 
   return (
     <>
@@ -109,8 +117,8 @@ export default function App() {
           {/* ---------- hero ---------- */}
           <section className="wrap grid items-center gap-1 pb-4 pt-1 md:min-h-[min(74svh,680px)] md:grid-cols-12 md:gap-10 md:pb-4 md:pt-10">
             <div className="md:order-2 md:col-span-5">
-              <div className="mx-auto w-[58vw] max-w-[250px] md:w-full md:max-w-[420px]">
-                <LogoStage paused={!!sheet} />
+              <div className="mx-auto w-full max-w-[380px] md:max-w-[520px]">
+                <WashStage paused={!!sheet} onClean={() => setWashed(true)} />
               </div>
             </div>
             <div className="hero-copy grid gap-5 md:order-1 md:col-span-7 md:gap-7">
@@ -126,7 +134,7 @@ export default function App() {
                 Sidewalks, storefronts, garages and exteriors. Commercial cleaning and post-construction cleanup too.
               </p>
               <div ref={heroCta} className="mt-1 grid grid-cols-[1fr_auto] gap-3 md:flex">
-                <button className="btn btn-red glint md:min-w-[190px]" onClick={() => quote()}>
+                <button className={`btn btn-red glint md:min-w-[190px] ${washed ? 'lit' : ''}`} onClick={() => quote()}>
                   Get a quote
                 </button>
                 <a className="btn glass tnum" href={business.phoneHref} aria-label={`Call ${business.phoneDisplay}`}>
@@ -159,6 +167,13 @@ export default function App() {
             <Services onQuote={quote} />
           </section>
 
+          {/* ---------- start with a photo ---------- */}
+          <section className="section !pt-0" aria-label="Send a photo">
+            <div className="wrap">
+              <PhotoAsk />
+            </div>
+          </section>
+
           {/* ---------- real photos go here ---------- */}
           <section className="section !pt-0" aria-labelledby="work-title">
             <div className="wrap">
@@ -169,8 +184,13 @@ export default function App() {
                 </h2>
                 <p className="lede">Real photos only. They’re on the way.</p>
               </div>
+              {pair && (
+                <div className="reveal mb-4 md:mb-6">
+                  <BeforeAfter before={pair.before} after={pair.after} alt={beforeAfter.alt} caption={beforeAfter.caption} onFail={onPairFail} />
+                </div>
+              )}
               <div className="slots reveal">
-                {photoSlots.map((slot) => (
+                {slots.map((slot) => (
                   <div key={slot.label} className="slot" style={slot.src ? { borderStyle: 'solid' } : undefined}>
                     {slot.src && slot.kind === 'video' && <video src={slot.src} muted playsInline loop autoPlay preload="metadata" />}
                     {slot.src && slot.kind !== 'video' && <img src={slot.src} alt={slot.alt ?? ''} loading="lazy" />}
@@ -189,6 +209,9 @@ export default function App() {
           {/* ---------- contact ---------- */}
           <section id="contact" ref={contactRef} className="section !pt-0" aria-labelledby="contact-title">
             <div className="wrap">
+              <div className="reveal mx-auto mb-2 w-[34vw] max-w-[150px] md:mb-4 md:max-w-[190px]">
+                <LogoStage paused={!!sheet} />
+              </div>
               <div className="glass reveal grid gap-8 p-6 md:grid-cols-2 md:gap-12 md:p-10">
                 <div className="grid content-start gap-5">
                   <p className="eyebrow">Contact</p>

@@ -29,7 +29,7 @@ export default function Services({ onQuote }: Props) {
     // The fade-in class sits on the wrapper: on the shelf itself it would override the column animation.
     <div className="wrap reveal">
       <div className="shelf" data-open={openIndex >= 0 ? openIndex : undefined}>
-        {services.map((x) => (
+        {services.map((x, i) => (
           <button
             key={x.slug}
             className={`shelf-item ${x.slug === openSlug ? 'open' : ''}`}
@@ -38,7 +38,7 @@ export default function Services({ onQuote }: Props) {
             aria-controls="service-panel"
             onClick={() => toggle(x.slug)}
           >
-            <span className="shelf-art">
+            <span className="shelf-art" style={{ ['--i' as string]: i }}>
               <img src={themedArt(x.art, theme)} alt="" width={640} height={400} />
             </span>
             <span className="shelf-name">{x.short ?? x.title}</span>
