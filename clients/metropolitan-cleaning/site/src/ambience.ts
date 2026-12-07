@@ -81,7 +81,7 @@ function breathe(k: Kit, param: AudioParam, depth: number, seconds: number) {
 }
 
 // Bay morning: quiet surf. A far wash that never stops, slow waves that roll in, thin out and
-// pull back, a gull far off now and then, and one soft bell a long way off, rarely. No horns and no held notes: Keani found
+// pull back, gulls far off, and a cable car bell a few streets away now and then. No horns and no held notes: Keani found
 // those daunting next to a friendly page (2026-12-07).
 function morning(k: Kit) {
   const { c } = k
@@ -133,14 +133,24 @@ function morning(k: Kit) {
     foam.stop(foamEnd + 0.1)
   })
 
-  // One gull, far off, now and then: a couple of long mewing cries, sometimes a run of short ones after.
-  // Mostly reverb and very quiet, so it sits behind the water instead of on top of it.
+  // Gulls, far off. Each visit is one of a few kinds of call so it never repeats like a tape:
+  // long mews, a mew that breaks into a run of short cries, a laugh that slows down, a couple of
+  // quick yelps, or one long falling cry. Sometimes a second bird answers from further away.
+  // Mostly reverb and very quiet, so they sit behind the water instead of on top of it.
   const cry = (t: number, seconds: number, from: number, top: number, to: number, gain: number, place: AudioNode) => {
     const osc = c.createOscillator()
     osc.type = 'sawtooth'
     osc.frequency.setValueAtTime(from, t)
     osc.frequency.exponentialRampToValueAtTime(top, t + seconds * 0.28)
     osc.frequency.exponentialRampToValueAtTime(to, t + seconds)
+    if (seconds > 0.4) {
+      // A long cry wavers a little; a dead-straight glide sounds like a toy.
+      const waver = c.createOscillator()
+      waver.frequency.value = rand(7, 10)
+      waver.connect(level(c, rand(10, 22))).connect(osc.detune)
+      waver.start(t)
+      waver.stop(t + seconds + 0.05)
+    }
     const g = c.createGain()
     g.gain.setValueAtTime(0.0001, t)
     g.gain.exponentialRampToValueAtTime(gain, t + seconds * 0.22)
@@ -151,47 +161,93 @@ function morning(k: Kit) {
     osc.start(t)
     osc.stop(t + seconds + 0.05)
   }
-  k.every(9, () => rand(42, 75), (t) => {
-    const pitch = rand(0.9, 1.1)
-    const loud = rand(0.005, 0.0075)
+
+  const bird = (dry: number) => {
     const place = c.createGain()
+    let from: AudioNode = place
     if ('createStereoPanner' in c) {
       const pan = c.createStereoPanner()
-      pan.pan.value = rand(-0.6, 0.6)
+      pan.pan.value = rand(-0.7, 0.7)
       place.connect(pan)
-      pan.connect(level(c, 0.25)).connect(k.out)
-      pan.connect(k.wet)
-    } else {
-      place.connect(level(c, 0.25)).connect(k.out)
-      place.connect(k.wet)
+      from = pan
     }
-    let at = t
-    const mews = Math.random() < 0.5 ? 1 : 2
-    for (let i = 0; i < mews; i++) {
-      const seconds = rand(0.55, 0.72)
-      cry(at, seconds, 860 * pitch, 1340 * pitch, 940 * pitch, loud, place)
-      at += seconds + rand(0.25, 0.45)
-    }
-    if (Math.random() < 0.5) {
+    from.connect(level(c, dry)).connect(k.out)
+    from.connect(k.wet)
+    return place
+  }
+
+  // Each returns the time its call ends.
+  const calls: ((t: number, p: number, loud: number, place: AudioNode) => number)[] = [
+    // long mews
+    (t, p, loud, place) => {
+      const count = Math.random() < 0.5 ? 1 : 2
+      for (let i = 0; i < count; i++) {
+        const seconds = rand(0.55, 0.72)
+        cry(t, seconds, 860 * p, 1340 * p, 940 * p, loud, place)
+        t += seconds + rand(0.25, 0.45)
+      }
+      return t
+    },
+    // a mew that breaks into short cries
+    (t, p, loud, place) => {
+      const seconds = rand(0.55, 0.7)
+      cry(t, seconds, 860 * p, 1340 * p, 940 * p, loud, place)
+      t += seconds + 0.3
       const shorts = 3 + Math.floor(Math.random() * 3)
       for (let i = 0; i < shorts; i++) {
-        cry(at, 0.23, 1120 * pitch, 1640 * pitch, 1180 * pitch, loud * (1 - i * 0.14), place)
-        at += 0.31
+        cry(t, 0.23, 1120 * p, 1640 * p, 1180 * p, loud * (1 - i * 0.14), place)
+        t += 0.31
       }
-    }
+      return t
+    },
+    // a laugh: quick cries that drop in pitch and slow down
+    (t, p, loud, place) => {
+      const count = 6 + Math.floor(Math.random() * 4)
+      for (let i = 0; i < count; i++) {
+        const drop = 1 - i * 0.025
+        cry(t, 0.15 + i * 0.012, 1050 * p * drop, 1480 * p * drop, 1100 * p * drop, loud * (0.9 - i * 0.06), place)
+        t += 0.2 + i * 0.022
+      }
+      return t
+    },
+    // two or three quick yelps
+    (t, p, loud, place) => {
+      const count = 2 + Math.floor(Math.random() * 2)
+      for (let i = 0; i < count; i++) {
+        cry(t, 0.17, 1250 * p, 1820 * p, 1400 * p, loud * 0.85, place)
+        t += rand(0.34, 0.5)
+      }
+      return t
+    },
+    // one long falling cry
+    (t, p, loud, place) => {
+      const seconds = rand(0.9, 1.15)
+      cry(t, seconds, 1150 * p, 1420 * p, 820 * p, loud, place)
+      return t + seconds
+    },
+  ]
+
+  k.every(7, () => rand(16, 34), (t) => {
+    const loud = rand(0.005, 0.0075)
+    const end = calls[Math.floor(Math.random() * calls.length)](t, rand(0.9, 1.1), loud, bird(0.25))
+    // The answer is quieter, drier in the reverb and at its own pitch, so it reads as another bird further off.
+    if (Math.random() < 0.35) calls[Math.floor(Math.random() * calls.length)](end + rand(0.6, 2), rand(0.84, 1.16), loud * 0.5, bird(0.1))
   })
 
-  k.every(14, () => rand(40, 70), (t) => {
-    const partials: [mult: number, gain: number, seconds: number][] = [
-      [1, 0.006, 3.2],
-      [2, 0.0018, 1.8],
+  // A cable car bell a few streets away: ding-ding, sometimes a third. Brass, so the overtones are
+  // not in tune with the note, but soft and short so it never clangs.
+  const ding = (t: number, gain: number) => {
+    const partials: [mult: number, amount: number, seconds: number][] = [
+      [1, 1, 1.3],
+      [2.4, 0.4, 0.8],
+      [3.9, 0.16, 0.45],
     ]
-    for (const [mult, gain, seconds] of partials) {
+    for (const [mult, amount, seconds] of partials) {
       const osc = c.createOscillator()
-      osc.frequency.value = 587.33 * mult
+      osc.frequency.value = 932 * mult
       const g = c.createGain()
       g.gain.setValueAtTime(0.0001, t)
-      g.gain.exponentialRampToValueAtTime(gain, t + 0.02)
+      g.gain.exponentialRampToValueAtTime(gain * amount, t + 0.006)
       g.gain.exponentialRampToValueAtTime(0.0001, t + seconds)
       osc.connect(g)
       g.connect(level(c, 0.2)).connect(k.out)
@@ -199,6 +255,12 @@ function morning(k: Kit) {
       osc.start(t)
       osc.stop(t + seconds + 0.05)
     }
+  }
+  k.every(20, () => rand(55, 95), (t) => {
+    const gain = rand(0.0035, 0.005)
+    ding(t, gain)
+    ding(t + 0.27, gain * 0.9)
+    if (Math.random() < 0.4) ding(t + 0.27 + rand(0.5, 0.7), gain * 0.8)
   })
 }
 
