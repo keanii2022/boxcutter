@@ -99,6 +99,7 @@ export const reasons: { lead: string; rest: string }[] = [
   { lead: 'Emergency service', rest: 'just call' },
   { lead: 'Free walkthrough', rest: 'and a written quote' },
   { lead: 'A final walk', rest: 'of the job, with you' },
+  { lead: 'One time or recurring', rest: 'your call' },
 ]
 
 // The owner's process, confirmed 2026-12-06. One quiet line under the hero button.
