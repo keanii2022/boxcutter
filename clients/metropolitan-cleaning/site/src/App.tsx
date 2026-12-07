@@ -246,11 +246,10 @@ export default function App() {
                   </div>
                   <div>
                     <span className="muted">Hours</span>
-                    <span>{business.hoursLabel}</span>
-                  </div>
-                  <div>
-                    <span className="muted">Sunday</span>
-                    <span>Closed</span>
+                    <span className="text-right">
+                      {business.hoursLabel}
+                      <span className="muted block text-[14px]">Closed Sunday</span>
+                    </span>
                   </div>
                   <div>
                     <span className="muted">Emergencies</span>
