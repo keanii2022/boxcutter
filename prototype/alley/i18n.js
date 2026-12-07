@@ -4,7 +4,6 @@
 // then gives a small pop. Off-screen and hidden text just swaps.
 import { STRINGS } from './strings.js';
 
-const STORE_KEY = 'bc-lang';
 const SCRAMBLE_MS = 620;
 const PER_CHAR_MS = 5;
 const MAX_SCRAMBLE_MS = 1100;
@@ -21,14 +20,9 @@ let jobFrame = 0;
 let lang = startingLang();
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Every visit starts in English (Keani 2026-12-07); ?lang=es links straight to Spanish.
 function startingLang() {
-  const asked = new URLSearchParams(location.search).get('lang');
-  if (asked === 'es' || asked === 'en') return asked;
-  try {
-    return localStorage.getItem(STORE_KEY) === 'es' ? 'es' : 'en';
-  } catch {
-    return 'en';
-  }
+  return new URLSearchParams(location.search).get('lang') === 'es' ? 'es' : 'en';
 }
 
 export const currentLang = () => lang;
@@ -163,19 +157,14 @@ function applyPage(animate) {
 export function setLang(next) {
   if (next === lang || !STRINGS[next]) return;
   lang = next;
-  try {
-    localStorage.setItem(STORE_KEY, lang);
-  } catch {
-    // Private mode: the choice just lasts this visit.
-  }
   document.documentElement.lang = lang;
   applyPage(true);
   for (const listener of listeners) listener(lang);
   window.bcTrack?.('language', lang);
 }
 
-// Reads the English off the page, switches to Spanish right away if that was the last choice (or
-// ?lang=es), and adds the button that flips between them.
+// Reads the English off the page, switches to Spanish right away for ?lang=es, and adds the button
+// that flips between them.
 export function startLanguage() {
   readPageEnglish();
   document.documentElement.lang = lang;

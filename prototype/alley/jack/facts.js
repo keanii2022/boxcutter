@@ -84,5 +84,5 @@ export const LONG_CHAT_LINE = "This is getting long, in a good way. Grab a time 
 // People thinking about starting a business talk longer to build up the nerve, so they get more
 // room, then a kind handoff to Keani instead of the flat line above.
 export const STARTER_MESSAGE_CAP = 24;
-export const STARTER_LONG_LINE = "I've really liked hearing about this, and it deserves a real conversation. Grab a time with Keani to talk it through. Your plan's already on its way to him.";
+export const STARTER_LONG_LINE = "I've really liked hearing about this, and it deserves a real conversation. Grab a time with Keani to talk it through. Your plan's saved for him.";
 export const MAX_MESSAGE_CHARS = 600;

@@ -159,6 +159,8 @@ export function createSound(button) {
     // The haptic trick fires a fake click; iOS doesn't count it as a tap, and if it ended this
     // listening early the real tap would never get to start the audio.
     if (!event.isTrusted) return;
+    // On the entrance only the tap that goes in starts the sound; the language button waits.
+    if (document.body.classList.contains('entering') && !event.target.closest?.('#entry')) return;
     if (!event.target.closest?.('#sound')) wokenElsewhere = true;
     setup();
     if (context.state !== 'running') context.resume();

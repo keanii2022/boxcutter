@@ -50,14 +50,13 @@ export function createIdeas(section, sounds = {}) {
   const opened = section.querySelector('.idea-open');
   const openedTitle = opened.querySelector('.idea-open-title');
   const openedDetail = opened.querySelector('.idea-open-detail');
-  const openedCorner = opened.querySelector('.idea-open-corner');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const bodies = [...field.querySelectorAll('.idea')].map((element, index) => ({
     element, index, x: 0, y: 0, vx: 0, vy: 0, w: 0, h: 0,
     // held: a finger is on it. away: it's the open card. leaving: thrown off the board. out: gone.
     held: false, away: false, leaving: false, out: false, resting: false, shownAt: 0, restedAt: 0,
     // The way into the small-business corner never takes a turn offstage.
-    keep: element.hasAttribute('data-corner-card') || element.hasAttribute('data-keep'),
+    keep: element.hasAttribute('data-keep'),
     sx: 1, sy: 1, svx: 0, svy: 0, targetX: 1, targetY: 1, swell: 0, swelling: false, bumpedAt: 0,
   }));
   let frame = 0;
@@ -565,7 +564,6 @@ export function createIdeas(section, sounds = {}) {
       openedDetail.append(mark);
     }
     // The website card carries a way into the small-business corner.
-    openedCorner.hidden = !('cornerCard' in body.element.dataset);
     opened.classList.toggle('popped', popped);
     opened.hidden = false;
     requestAnimationFrame(() => opened.classList.add('shown'));

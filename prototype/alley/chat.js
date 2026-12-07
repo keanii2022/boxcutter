@@ -115,6 +115,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   // hangs over his head, yours sits by his feet, older ones drift out to the edges and fade, and
   // faint threads tie him to the two live cards.
   const FLOAT_MARGIN = 16;
+  const MAX_COLUMN_PX = 520;
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const threads = room ? createThreads() : null;
   let floatFrame = 0;
@@ -122,6 +123,8 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   // Scrolling back: how many messages back the spotlight is; the wheel steps a message per this many px.
   const REWIND_STEP_PX = 70;
   const REWIND_DRAG_START_PX = 18;
+  // A swipe up this far over the latest message goes on down the page, like a swipe anywhere else.
+  const LEAVE_TALK_PX = 70;
   let rewind = 0;
   const nowButton = room ? createNowButton() : null;
   if (room) listenForRewind();
@@ -148,10 +151,11 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       && event.clientX > window.innerWidth * 0.33 && event.clientY < form.getBoundingClientRect().top;
     document.addEventListener('pointerdown', (event) => {
       if (event.pointerType === 'mouse') return;
-      const card = event.target.closest?.('#chat .log > *');
+      // The answer chips under the talk count as part of it for swiping.
+      const card = event.target.closest?.('#chat .log > *, #chat .quick');
       if (!card && !steersTalk(event)) return;
       if (!card) event.stopPropagation();
-      drag = { id: event.pointerId, card, x: event.clientX, y: event.clientY, lastY: event.clientY, carry: 0, active: false };
+      drag = { id: event.pointerId, card, x: event.clientX, y: event.clientY, lastY: event.clientY, carry: 0, active: false, atPresent: rewind === 0 };
     }, true);
     document.addEventListener('pointermove', (event) => {
       if (!drag || event.pointerId !== drag.id) return;
@@ -163,6 +167,12 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
         drag.lastY = event.clientY;
         // The card slides away as the talk rewinds; capture keeps the finger's moves coming.
         drag.card?.setPointerCapture?.(event.pointerId);
+      }
+      if (drag.atPresent && dy < -LEAVE_TALK_PX) {
+        if (drag.card) draggedCard = true;
+        drag = null;
+        document.dispatchEvent(new CustomEvent('chat:rest'));
+        return;
       }
       drag.carry += event.clientY - drag.lastY;
       drag.lastY = event.clientY;
@@ -277,7 +287,9 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     // Jack stands in the left third (main.js), so the talk runs down the right beside him: his line
     // by his head, yours by his chest with the pills under it, older lines rising away above.
     const columnX = Math.min(jackX + 28, width * 0.45);
-    const columnW = width - FLOAT_MARGIN - columnX;
+    // On wide screens the talk stays a readable column beside Jack instead of stretching to the far edge.
+    const columnW = Math.min(width - FLOAT_MARGIN - columnX, MAX_COLUMN_PX);
+    const columnRight = columnX + columnW;
     const chin = { x: jackX + 16, y: head + (feet - head) * 0.22 };
     const chest = { x: jackX + 26, y: head + (feet - head) * 0.6 };
     for (const item of [latestJack, latestYou, quick]) if (item) item.style.maxWidth = `${columnW}px`;
@@ -313,7 +325,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     if (latestYou) {
       const w = latestYou.offsetWidth;
       const h = latestYou.offsetHeight;
-      const x = width - FLOAT_MARGIN - w;
+      const x = columnRight - w;
       let y = Math.max(jackBottom + 16, chest.y - h * 0.5);
       if (y + h > floor) y = Math.max(top, floor - h);
       placeFloating(latestYou, x, y, 1, 1, 0);
@@ -326,7 +338,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       quick.classList.add('tucked');
       placeFloating(quick, FLOAT_MARGIN, floor, 0.9, 0, 4);
     }
-    if (!drafting) placeFloating(form, width - FLOAT_MARGIN - form.offsetWidth, floor - form.offsetHeight, 0.85, 0, 6);
+    if (!drafting) placeFloating(form, columnRight - form.offsetWidth, floor - form.offsetHeight, 0.85, 0, 6);
 
     // Time reads top to bottom, like any chat: older lines stack upward above his newest one, each a
     // little smaller and fainter (his to the left, yours to the right), fading out near the top.
@@ -342,7 +354,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       const visible = y > top - h * scale * 0.35;
       const opacity = visible ? ([0.62, 0.32, 0.14][rank] ?? 0) : 0;
       const blur = [0.3, 1.2, 2.5][rank] ?? 4;
-      const x = mine ? width - FLOAT_MARGIN - w * scale : Math.max(FLOAT_MARGIN, columnX - 24);
+      const x = mine ? columnRight - w * scale : Math.max(FLOAT_MARGIN, columnX - 24);
       placeFloating(item, x, y, scale, opacity, blur);
     });
     // Rewound: the newer cards sink below the screen (the future is further down), ready to rise
@@ -350,7 +362,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     later.forEach((item, index) => {
       const w = item.offsetWidth;
       const mine = item.classList.contains('you');
-      const x = mine ? width - FLOAT_MARGIN - w : columnX;
+      const x = mine ? columnRight - w : columnX;
       placeFloating(item, x, floor + 30 + index * 24, 0.9, 0, 6);
     });
     drawThread(threads.jack, chin, jackEnd);
@@ -456,6 +468,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   const plan = { id: planId(), name: '', contact: '', who: '', site: '', idea: '', booked: false, estimate: null };
   const planUi = room ? createPlanCard() : null;
   let planSaveTimer = 0;
+  let lastFinalPlan = '';
 
   function planId() {
     const random = crypto.getRandomValues(new Uint32Array(2));
@@ -588,20 +601,28 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   function savePlan(soon = false) {
     if (!plan.contact) return;
     clearTimeout(planSaveTimer);
-    const body = () => {
+    const body = (final) => {
       const { topic, ...facts } = mock.slots;
-      return JSON.stringify({ id: plan.id, plan: Object.fromEntries(planRows('en')), facts, booked: plan.booked, lang: currentLang(), transcript });
+      return JSON.stringify({ id: plan.id, plan: Object.fromEntries(planRows('en')), facts, booked: plan.booked, lang: currentLang(), transcript, final });
     };
     if (soon) {
-      navigator.sendBeacon?.('/api/plan', new Blob([body()], { type: 'application/json' }));
+      // A final save emails Keani, so only send one when something changed since the last.
+      const latest = body(true);
+      if (latest === lastFinalPlan) return;
+      lastFinalPlan = latest;
+      navigator.sendBeacon?.('/api/plan', new Blob([latest], { type: 'application/json' }));
       return;
     }
     planSaveTimer = setTimeout(() => {
-      fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body(), keepalive: true }).catch(() => {});
+      fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body(false), keepalive: true }).catch(() => {});
     }, PLAN_SAVE_DELAY_MS);
   }
-  // Leaving mid-chat still gets the latest plan to Keani.
+  // Leaving mid-chat still gets the latest plan to Keani. Phones often skip pagehide when someone
+  // switches apps, so going to the background counts too.
   window.addEventListener('pagehide', () => savePlan(true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') savePlan(true);
+  });
 
   // Their name, then how to reach them, before the conversation proper.
   const transcript = [];

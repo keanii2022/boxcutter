@@ -11,6 +11,7 @@ import { createJack, jackStudioFragment } from './jack.js';
 import { createChat } from './chat.js';
 import { createIdeas } from './ideas.js';
 import { createCorner } from './corner.js';
+import { createEntry } from './entry.js';
 import { startLanguage, onLangChange, t, retext } from './i18n.js';
 
 // Before anything writes text, so a returning Spanish visitor never sees English flash first.
@@ -103,6 +104,18 @@ const canvas = document.getElementById('goo');
 // Faint fingertips that act out a stretch and a hold on the box until the first touch.
 const ghost = document.getElementById('ghost');
 const sound = createSound(document.getElementById('sound'));
+// The way in. Deep links (the chat, the corner, the plain page) and the play page skip it.
+const entry = createEntry({
+  canvas,
+  reducedMotion,
+  skip: startWithJack || boxOnly || ['#corner', '#point'].includes(location.hash),
+  onEnter: () => {
+    sound.unlock();
+    // Audio starts a beat after the tap that unlocked it; the swell lands with the dive.
+    setTimeout(() => sound.roomEnter(), 120);
+  },
+});
+const entryBoxSpot = new THREE.Vector3();
 const { pop: popTask, spill: spillTasks } = createTaskPops();
 const canVibrate = typeof navigator.vibrate === 'function';
 // iPhones have no navigator.vibrate. Since iOS 18, toggling a hidden switch checkbox plays the
@@ -1397,7 +1410,10 @@ const JACK_STOP_MS = 800;
 // Wheel events further apart than this start a new burst (trackpad momentum arrives in a stream).
 const WHEEL_BURST_GAP_MS = 250;
 // Untouched, the scroll cue shows up after this long.
-const CUE_AFTER_SECONDS = 9;
+const CUE_AFTER_SECONDS = 2.5;
+// When the box first had the screen to itself (the entrance finished), in page seconds.
+let landedAt = null;
+let ghostDue = false;
 const SCROLL_GLIDE = 4.5;
 // Until Jack's model is in, the pour waits short of the puddle.
 const WAIT_FOR_JACK_AT = SHATTER ? 0.26 : 0.3;
@@ -1450,7 +1466,7 @@ const GLIMPSE_FADE_MS = 450;
 const STARTER_EVERY = 3;
 const YOURS_LINE_MS = 5000;
 // The landing line cycles through these in order.
-const YOURS_LINES = ['yours.line', 'yours.future', 'yours.what', 'yours.who'];
+const YOURS_LINES = ['yours.future', 'yours.line', 'yours.price', 'yours.what', 'yours.who'];
 const YOURS_LINE_FADE_MS = 280;
 {
   const glimpse = yours.querySelector('.ask');
@@ -1504,7 +1520,11 @@ const YOURS_LINE_FADE_MS = 280;
       }, GLIMPSE_FADE_MS);
     }, GLIMPSE_MS);
     // Swapping the data-t key keeps a language switch mid-turn on whichever line is showing.
+    // The first line ("Welcome to…") holds behind the entrance and gets its full turn once you're in.
+    let yoursLineHeldUntil = 0;
     setInterval(() => {
+      if (entry.open) yoursLineHeldUntil = performance.now() + YOURS_LINE_MS * 0.9;
+      if (performance.now() < yoursLineHeldUntil) return;
       if (document.hidden || yoursLine.style.opacity === '0.000') return;
       // Quick both ways; the slower default is for the line fading as you scroll away.
       yoursLine.style.transitionDuration = `${YOURS_LINE_FADE_MS}ms`;
@@ -1622,7 +1642,7 @@ function flingScroll() {
 
 window.addEventListener('wheel', (event) => {
   // Over the room's conversation the wheel scrolls the messages, not the page.
-  if (pausedBy.size > 0 || event.target.closest?.('#chat .log')) return;
+  if (entry.open || pausedBy.size > 0 || event.target.closest?.('#chat .log')) return;
   const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1);
   const at = performance.now();
   if (at - wheelBurst.lastAt > WHEEL_BURST_GAP_MS) startGesture();
@@ -1632,7 +1652,7 @@ window.addEventListener('wheel', (event) => {
   wheelBurst.timer = setTimeout(endGesture, WHEEL_BURST_GAP_MS);
 }, { passive: true });
 window.addEventListener('keydown', (event) => {
-  if (pausedBy.size > 0 || event.target.closest?.('input, textarea, button, a')) return;
+  if (entry.open || pausedBy.size > 0 || event.target.closest?.('input, textarea, button, a')) return;
   const direction = ['ArrowDown', 'PageDown', ' '].includes(event.key) ? 1 : ['ArrowUp', 'PageUp'].includes(event.key) ? -1 : 0;
   if (!direction) return;
   startGesture();
@@ -1733,7 +1753,15 @@ function updatePour(now, dt) {
     if (!roomChatOpen) jack.setThinking(false);
   }
   meet.inert = pourP < POUR.card;
-  const cueReady = interacted || now > CUE_AFTER_SECONDS;
+  // The scroll cue and the finger hint count from landing on the box, not from page load, so they
+  // don't pop up the moment the entrance dive ends.
+  if (landedAt === null && !entry.open) landedAt = now;
+  const sinceLanding = landedAt === null ? 0 : now - landedAt;
+  const cueReady = interacted || sinceLanding > CUE_AFTER_SECONDS;
+  if (!ghostDue && sinceLanding > HINT_DELAY_MS / 1000) {
+    ghostDue = true;
+    if (!interacted) ghost.classList.add('shown');
+  }
   if (pourP > 0.02) ghost.classList.add('gone');
   cue.classList.toggle('shown', cueReady && (pourP < 0.02 || pourP >= POUR.card));
   cue.classList.toggle('more', pourP >= POUR.card);
@@ -1992,10 +2020,6 @@ function tapJack(x, y, now) {
   haptic(8);
 }
 
-// --- Ghost finger after a quiet start; the scroll cue follows (see updatePour).
-setTimeout(() => {
-  if (!interacted) ghost.classList.add('shown');
-}, HINT_DELAY_MS);
 
 // --- Frame loop.
 let frameHandle = 0;
@@ -2147,6 +2171,7 @@ function frame(now) {
   goo.uRot.value.setFromMatrix4(body.matrix);
   toLocalRotation.copy(goo.uRot.value).transpose();
   goo.uCenter.value.copy(body.position);
+  if (entry.open) followBoxForEntry();
   fitRaymarchRect();
   updateFloor();
   if (!boxShown()) {
@@ -2167,6 +2192,14 @@ function frame(now) {
     renderer.clearDepth();
     renderer.render(jackScene, camera);
   }
+}
+
+// The way in zooms the whole canvas around the box, so it needs to know where the box is on screen.
+function followBoxForEntry() {
+  entryBoxSpot.copy(body.position).project(camera);
+  const origin = `${((entryBoxSpot.x * 0.5 + 0.5) * 100).toFixed(1)}% ${((0.5 - entryBoxSpot.y * 0.5) * 100).toFixed(1)}%`;
+  if (origin !== followBoxForEntry.last) document.documentElement.style.setProperty('--box-origin', origin);
+  followBoxForEntry.last = origin;
 }
 
 function applyOpeningLift() {

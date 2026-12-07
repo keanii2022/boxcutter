@@ -5,14 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#05060a">
   <title>BoxCutter</title>
-  <link rel="icon" href="data:,">
+  <meta name="description" content="Custom agents and workflows for small businesses and individuals. Hispanic-owned. Native to the San Francisco Bay Area.">
+  <meta property="og:title" content="BoxCutter">
+  <meta property="og:description" content="Custom agents and workflows for small businesses and individuals. Hispanic-owned. Native to the San Francisco Bay Area.">
+  <meta property="og:url" content="https://boxcuttersf.com">
+  <meta property="og:image" content="https://boxcuttersf.com/opengraph-image">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap">
   <link rel="stylesheet" href="style.css">
   <script>
     // Analytics stub: swap the body for Plausible or Vercel Analytics later.
-    window.bcTrack = (name, detail) => console.info('[bcTrack]', name, detail ?? '');
+    window.bcTrack = () => {};
   </script>
   <script type="importmap">
     {
@@ -25,7 +31,13 @@
 </head>
 <body>
   <img id="poster" src="media/box-poster.jpg" alt="" loading="lazy" hidden>
-  <canvas id="goo"></canvas>
+  <canvas id="goo" class="entry-far"></canvas>
+  <!-- The way in (entry.js): shown on every load of the landing until a tap, a swipe or a key. -->
+  <div id="entry" role="button" tabindex="0">
+    <div class="entry-floaties" aria-hidden="true"></div>
+    <p class="entry-title"></p>
+    <p class="entry-hint" aria-hidden="true"></p>
+  </div>
   <header id="intro">
     <h1 class="logo" aria-label="boxcutter" data-t-attr="aria-label:logo.name">
       <svg class="logo-box" viewBox="0 0 64 64" aria-hidden="true">
@@ -37,10 +49,10 @@
       <span class="logo-word" aria-hidden="true"><span data-t="logo.first">box</span><svg class="logo-crack" viewBox="0 0 10 24"><path d="M5 0 L8 6 L2 10 L9 16 L4 24" fill="none" stroke="#ff6a1f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="logo-cut" data-t="logo.second">cutter</span></span>
     </h1>
   </header>
-  <p id="yours-line" data-t="yours.line">This could be yours.</p>
+  <p id="yours-line" data-t="yours.future">Welcome to the future of your business.</p>
   <p id="yours"><span class="ask" aria-hidden="true"><b class="who">for a barber</b> — <span class="what">answers the phone mid-fade</span></span></p>
   <div id="ghost" aria-hidden="true"><i></i><i></i></div>
-  <a id="else-link" href="#corner" data-corner data-t="foot.else">Need something else? &rarr;</a>
+  <a id="else-link" href="#corner" data-corner data-t="foot.else">What else I do &rarr;</a>
   <button id="cue" type="button"><span class="down" data-t="cue.down">scroll</span><span class="more" data-t="cue.more">more below</span></button>
 
   <aside id="meet" aria-label="Talk to Jack" inert>
@@ -73,16 +85,16 @@
         <p id="chat-title" class="who">Jack</p>
         <p class="sub">BoxCutter</p>
       </div>
-      <button type="button" class="close" data-close aria-label="Close">
+      <button type="button" class="close" data-close aria-label="Close" data-t-attr="aria-label:a11y.close">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       </button>
     </header>
     <div class="log" aria-live="polite"></div>
     <div class="quick" hidden></div>
     <form class="reply" hidden autocomplete="on">
-      <input name="answer" maxlength="120" enterkeyhint="send" aria-label="Your answer" autocomplete="off">
-      <input name="contact" maxlength="80" enterkeyhint="send" aria-label="Email or phone" autocomplete="email" hidden>
-      <button type="submit" aria-label="Send">
+      <input name="answer" maxlength="120" enterkeyhint="send" aria-label="Your answer" data-t-attr="aria-label:a11y.answer" autocomplete="off">
+      <input name="contact" maxlength="80" enterkeyhint="send" aria-label="Email or phone" data-t-attr="aria-label:a11y.contact" autocomplete="email" hidden>
+      <button type="submit" aria-label="Send" data-t-attr="aria-label:a11y.send">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </form>
@@ -136,17 +148,17 @@
       <article class="idea-fixed price">
         <p class="idea-kicker" data-t="ideas.costKicker">what it costs</p>
         <p class="price-line"><span class="plain" data-t="ideas.price">$250 a month. </span><span data-t="ideas.priceNot">Not $2,000.</span></p>
-        <p class="price-small"><span data-t="ideas.priceSmall1">A part-time hire runs $1,900–2,300 a month</span><sup>2</sup><span data-t="ideas.priceSmall2">. Want him every day? Jacques is $450, and 3 founding spots get him for $400. Setup from $500, in payments if you want.</span></p>
+        <p class="price-small"><span data-t="ideas.priceSmall1">A part-time hire runs $1,900–2,300 a month</span><sup>2</sup><span data-t="ideas.priceSmall2">. Want him every day? Jacques is $450, and 3 founding spots get him for $400. Setup from $500, in payments, and you try him before you pay it. He's not a real person, but he works like one. I set him up and keep an eye on him.</span></p>
       </article>
     </div>
     <div class="ideas-field" aria-label="Tap one to read more" data-t-attr="aria-label:ideas.fieldLabel">
       <button type="button" class="idea big" data-detail="He researches your area and builds a list of people who'd want what you sell. Then he writes to them." data-t="card.grow" data-t-attr="data-detail:card.grow.d">New customers, found</button>
-      <button type="button" class="idea big" data-source="1" data-detail="Only 1 in 7 callers leave a voicemail. The rest just hang up. Jacques picks up." data-t="card.oneIn7" data-t-attr="data-detail:card.oneIn7.d">1 in 7</button>
+      <button type="button" class="idea big" data-source="1" data-detail="Only 1 in 7 callers leave a voicemail. The rest just hang up. Jacques picks up." data-t="card.oneIn7" data-t-attr="data-detail:card.oneIn7.d">1 in 7 leave a voicemail</button>
       <button type="button" class="idea" data-detail="Emails, posts, follow-ups and cold-call scripts, in your voice. Ready when you are." data-t="card.writes" data-t-attr="data-detail:card.writes.d">Writes it for you</button>
       <button type="button" class="idea" data-detail="Who your competitors are, what they charge, and where your customers are. In plain words." data-t="card.market" data-t-attr="data-detail:card.market.d">Knows your market</button>
       <button type="button" class="idea" data-detail="Open quotes and leads get followed up, so work doesn't go quiet on you." data-t="card.slips" data-t-attr="data-detail:card.slips.d">Nothing slips</button>
       <button type="button" class="idea" data-detail="Jacques picks up day and night, gets the details and books the job." data-t="card.calls" data-t-attr="data-detail:card.calls.d">Every call, even at 9pm</button>
-      <button type="button" class="idea" data-detail="Appointments booked and reminders sent. He chases the no-shows, so nobody plays phone tag." data-t="card.booked" data-t-attr="data-detail:card.booked.d">Booked and reminded</button>
+      <button type="button" class="idea" data-detail="Reminders go out and no-shows get a nudge, all after your OK. Jacques books the appointments too, so nobody plays phone tag." data-t="card.booked" data-t-attr="data-detail:card.booked.d">Booked and reminded</button>
       <button type="button" class="idea" data-detail="He doesn't replace your people. He frees them up for the work only they can do." data-t="card.people" data-t-attr="data-detail:card.people.d">Frees your people up</button>
       <button type="button" class="idea" data-detail="Everything starts as a draft for your OK. You decide what he's allowed to send on his own." data-t="card.asks" data-t-attr="data-detail:card.asks.d">He asks first</button>
       <button type="button" class="idea" data-detail="He asks happy customers for a review and keeps your Google listing up to date." data-t="card.reviews" data-t-attr="data-detail:card.reviews.d">Reviews, handled</button>
@@ -155,7 +167,6 @@
       <button type="button" class="idea small" data-detail="He speaks English or Spanish, whichever your customer writes in." data-t="card.spanish" data-t-attr="data-detail:card.spanish.d">Habla español</button>
       <button type="button" class="idea small" data-detail="Every morning he texts you what he did and what needs you." data-t="card.morning" data-t-attr="data-detail:card.morning.d">Morning check-in</button>
       <button type="button" class="idea small" data-detail="Pay for the year and you pay for 10 months, not 12. Paying quarterly takes 5% off." data-t="card.free" data-t-attr="data-detail:card.free.d">2 months free</button>
-      <button type="button" class="idea small corner-card" data-corner-card data-detail="A website like this one, business setup, custom tools. Priced for a small shop." data-t="card.corner" data-t-attr="data-detail:card.corner.d">Need something else?</button>
       <button type="button" class="idea small" data-detail="No long contract. Give 30 days' notice and you're done." data-t="card.cancel" data-t-attr="data-detail:card.cancel.d">30 days to cancel</button>
     </div>
     <!-- Clear every card off the board and Jack peeks up from the bottom. -->
@@ -172,11 +183,10 @@
     <div class="idea-open" aria-live="polite" hidden>
       <p class="idea-open-title"></p>
       <p class="idea-open-detail"></p>
-      <a class="idea-open-corner" href="#corner" data-corner hidden data-t="idea.corner">See the small-business corner &rarr;</a>
       <p class="idea-open-hint" data-t="idea.hint">fling it away when you're done</p>
     </div>
     <footer class="ideas-foot">
-      <a class="foot-else" href="#corner" data-corner data-t="foot.else">Need something else? &rarr;</a>
+      <a class="foot-else" href="#corner" data-corner data-t="foot.else">What else I do &rarr;</a>
       <span class="foot-break" aria-hidden="true"></span>
       <button type="button" data-back data-t="foot.talk">Talk to Jack</button>
       <a href="tel:+15109137049" data-t="foot.call">Call or text (510) 913-7049</a>
@@ -266,7 +276,7 @@
         <a class="chip" href="tel:+15109137049" data-jelly="1.6">(510) 913-7049</a>
       </div>
 
-      <p class="signoff" data-t="corner.signoff">The future is weird. I'll walk you in.</p>
+      <p class="signoff" data-t="corner.signoff">Tell me what's slowing you down. I'll take it from there.</p>
     </div>
   </section>
 
@@ -350,7 +360,7 @@
       </section>
 
       <section class="block" id="s-talk" aria-labelledby="s-talk-title">
-        <div class="label mono"><b>04 · Talk to me</b><span>San Francisco, CA</span></div>
+        <div class="label mono"><b>04 · Talk to me</b><span>San Francisco Bay Area</span></div>
         <h3 id="s-talk-title" class="big">Talk to me.</h3>
         <div class="contact">
           <button type="button" class="cta" data-talk><svg viewBox="0 0 24 32" aria-hidden="true"><use href="#jack-mark"/></svg>Talk to Jack</button>

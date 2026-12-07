@@ -74,11 +74,6 @@ body {
   color: #fff;
 }
 
-/* The floating cards' back pill takes the top middle, so the button moves to the free corner. */
-#ideas.open ~ #lang {
-  right: auto;
-  left: calc(14px + env(safe-area-inset-left));
-}
 
 /* The language switch: letters shuffle in amber, then each line lands with a small pop. */
 .lang-scrambling {
@@ -2193,8 +2188,28 @@ body.lost #meet {
   50% { opacity: 1; transform: scale(1.1); }
 }
 
-.chat-room.chatting #meet,
-.chat-room.chatting #cue {
+.chat-room.chatting #meet {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* In the chat the cue is just its arrow, low and quiet, so it hints there's more below without
+   competing with the talk or bumping into the corner link. */
+.chat-room.chatting #cue span {
+  display: none;
+}
+
+.chat-room.chatting #cue.shown {
+  opacity: 0.32;
+}
+
+.chat-room.chatting #cue::after {
+  width: 9px;
+  height: 9px;
+}
+
+/* Typing: out of the way of the keyboard and the reply. */
+.chat-room.chatting:has(#chat input:focus, #chat textarea:focus) #cue {
   opacity: 0;
   pointer-events: none;
 }
@@ -3041,32 +3056,6 @@ body.lost #meet {
   font: 400 11px/1 "Space Mono", ui-monospace, monospace;
 }
 
-/* The website card: dashed with a plus, so it reads as a side door rather than one of Jack's points. */
-.idea.corner-card {
-  --tint: 110, 225, 235;
-  border-style: dashed;
-  border-color: rgba(var(--tint), 0.6);
-  background: rgba(var(--tint), 0.08);
-}
-
-.idea.corner-card::before {
-  content: "+ ";
-  font-weight: 600;
-}
-
-.idea-open-corner {
-  display: inline-block;
-  margin-top: 14px;
-  padding: 10px 16px;
-  border-radius: 20px;
-  background: rgba(240, 166, 64, 0.18);
-  color: #ffd9a8;
-  font-weight: 600;
-  font-size: 14px;
-  text-decoration: none;
-}
-.idea-open-corner[hidden] { display: none; }
-
 /* A quiet line at the bottom: talk to Jack, call or text, the corner page, and sources. */
 .ideas-foot {
   position: absolute;
@@ -3240,7 +3229,7 @@ body.lost #meet {
 #corner h1 {
   margin: 0 0 14px;
   color: #fff;
-  font: 700 clamp(36px, 10.5vw, 50px)/1.02 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+  font: 700 clamp(36px, 10.5vw, 50px)/1.02 "Space Grotesk", system-ui, sans-serif;
   letter-spacing: -0.025em;
   cursor: pointer;
   -webkit-user-select: none;
@@ -3656,3 +3645,174 @@ body.plain #else-link,
 body:has(#corner.open) #else-link {
   display: none;
 }
+
+/* The corner takes focus when it opens so keyboards land inside it; the ring around the whole screen helps nobody. */
+#corner:focus,
+#corner:focus-visible {
+  outline: none;
+}
+
+/* The way in (entry.js). The box sits far off in a pool of light, finished tasks drift in the dark,
+   and a tap dives into the box. --reveal is registered so the pool of light can open up smoothly. */
+@property --reveal {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 170%;
+}
+
+#goo.entry-far {
+  transform-origin: var(--box-origin, 50% 42%);
+  scale: 0.4;
+  --reveal: 26%;
+  -webkit-mask-image: radial-gradient(circle at var(--box-origin, 50% 42%), #000 calc(var(--reveal) * 0.45), transparent var(--reveal));
+  mask-image: radial-gradient(circle at var(--box-origin, 50% 42%), #000 calc(var(--reveal) * 0.45), transparent var(--reveal));
+  animation: entry-approach 9s ease-in-out infinite alternate;
+}
+
+#goo.entry-far.diving { animation: none; }
+
+/* While nobody's tapped, the box drifts a touch closer, like it's drawing you in. */
+@keyframes entry-approach {
+  from { scale: 0.38; }
+  to { scale: 0.44; }
+}
+
+#entry {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  cursor: pointer;
+  outline: none;
+  touch-action: none;
+  background:
+    radial-gradient(circle at var(--box-origin, 50% 42%), rgba(255, 150, 80, 0.12), transparent 26%),
+    radial-gradient(ellipse 70% 55% at var(--box-origin, 50% 42%), transparent 0%, rgba(5, 6, 10, 0.55) 55%, rgba(5, 6, 10, 0.92) 100%);
+}
+
+body.entering :is(#intro, #yours-line, #yours, #else-link, #cue, #sound, #now-playing, #ghost) {
+  visibility: hidden;
+}
+
+/* The language button stays in its corner over the entrance, quiet until it's needed. */
+body.entering #lang {
+  z-index: 210;
+  opacity: 0;
+  animation: entry-lang-in 1s ease forwards 1.4s;
+}
+
+@keyframes entry-lang-in {
+  to { opacity: 0.6; }
+}
+
+.entry-title {
+  position: absolute;
+  left: 50%;
+  top: max(12vh, calc(env(safe-area-inset-top) + 56px));
+  width: min(88vw, 16ch);
+  margin: 0;
+  translate: -50% 0;
+  text-align: center;
+  font: 600 clamp(30px, 8.4vw, 64px)/1.06 "Space Grotesk", system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  color: #fbf6ef;
+  text-shadow: 0 0 28px rgba(255, 190, 120, 0.28), 0 2px 18px rgba(0, 0, 0, 0.6);
+}
+
+.entry-title span {
+  display: inline-block;
+  opacity: 0;
+  filter: blur(12px);
+  translate: 0 18px;
+  animation: entry-word 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  animation-delay: calc(0.35s + var(--i) * 0.13s);
+}
+
+@keyframes entry-word {
+  to { opacity: 1; filter: blur(0); translate: 0 0; }
+}
+
+#entry.diving .entry-title {
+  animation: entry-title-out 1.3s cubic-bezier(0.55, 0, 0.8, 0.4) forwards;
+}
+
+@keyframes entry-title-out {
+  to { opacity: 0; filter: blur(14px); translate: -50% -40px; letter-spacing: 0.08em; }
+}
+
+.entry-hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(9vh, calc(env(safe-area-inset-bottom) + 40px));
+  margin: 0;
+  translate: -50% 0;
+  font: 400 12px/1 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(251, 246, 239, 0.62);
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+#entry.hinted .entry-hint {
+  opacity: 1;
+  animation: entry-breathe 2.8s ease-in-out 1.2s infinite;
+}
+
+#entry.diving .entry-hint {
+  animation: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+@keyframes entry-breathe {
+  50% { opacity: 0.35; }
+}
+
+.entry-floaties {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Far ones are smaller and dimmer. No blur: iPhones draw blurred moving pills with black edges. */
+.floaty {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px 7px 9px;
+  border-radius: 999px;
+  background: rgba(22, 22, 25, 0.78);
+  border: 1px solid rgba(244, 242, 239, 0.1);
+  font: 400 11px/1 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.02em;
+  color: rgba(244, 242, 239, 0.88);
+  white-space: nowrap;
+  transform: translate(-50%, -50%) scale(calc(0.7 + var(--depth) * 0.45));
+  opacity: 0;
+  animation:
+    floaty-in 1.6s ease forwards calc(0.6s + var(--i) * 0.14s),
+    floaty-drift calc(7s + var(--depth) * 4s) ease-in-out calc(var(--i) * -0.9s) infinite alternate;
+}
+
+@keyframes floaty-in {
+  to { opacity: calc(0.3 + var(--depth) * 0.6); }
+}
+
+@keyframes floaty-drift {
+  from { translate: calc(var(--drift) * -1) -7px; }
+  to { translate: var(--drift) 7px; }
+}
+
+@media (max-width: 420px) {
+  .floaty { font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #goo.entry-far { animation: none; }
+  .floaty { animation: floaty-in 0.6s ease forwards; }
+  .entry-title span { animation-duration: 0.4s; animation-delay: 0s; filter: none; translate: none; }
+}
+
+/* A task that changed width with the language eases back onto the screen. */
+.floaty { transition: left 0.6s ease; }
