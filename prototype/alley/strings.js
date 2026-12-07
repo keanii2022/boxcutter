@@ -59,7 +59,9 @@ const en = {
   'glimpse.for': (v) => `for ${v.who}`,
   glimpses: GLIMPSES_EN,
   glimpsesYou: GLIMPSES_YOU_EN,
-  'yours.who': 'A $250/mo hire for your business. By Keani, SF.',
+  'yours.future': 'The future of your business, in a box.',
+  'yours.what': 'Custom agents and workflows for small businesses and individuals.',
+  'yours.who': 'Hispanic-owned. San Francisco native.',
   'sound.on': 'Sound on', 'sound.off': 'Sound off',
 
   // Chat
@@ -255,11 +257,13 @@ const es = {
   'glimpse.for': (v) => `para ${v.who}`,
   glimpses: GLIMPSES_ES,
   glimpsesYou: GLIMPSES_YOU_ES,
-  'yours.who': 'Una ayuda de $250 al mes para tu negocio. Por Keani, SF.',
+  'yours.future': 'El futuro de tu negocio, en una caja.',
+  'yours.what': 'Agentes y flujos de trabajo a la medida para pequeños negocios y personas.',
+  'yours.who': 'Negocio latino. Hecho en San Francisco.',
   'sound.on': 'Sonido activado', 'sound.off': 'Sonido apagado',
 
   'chat.firstQuestion': 'Hola, soy Jack. ¿Qué le ayudaría más a tu negocio ahorita?',
-  'chat.askName': 'Una cosa rápida para guardarte todo esto: ¿cómo te llamo?',
+  'chat.askName': 'Una cosa rápida para guardarte todo esto: ¿cómo te llamas?',
   'chat.askContact': (v) => `Mucho gusto, ${v.first}. ¿A qué correo o teléfono te mando tu plan?`,
   'chat.contactAgain': 'Eso no parece un correo ni un teléfono completo con lada. ¿Lo intentas otra vez?',
   'chat.contactSaved': (v) => `Gracias, ${v.first}. Tu plan se sigue llenando mientras platicamos.`, 'chip.skipName': 'Ahorita no',

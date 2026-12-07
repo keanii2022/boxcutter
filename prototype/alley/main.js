@@ -1447,6 +1447,8 @@ const GLIMPSE_MS = 5600;
 const GLIMPSE_FADE_MS = 450;
 const STARTER_EVERY = 3;
 const YOURS_LINE_MS = 5000;
+// The landing line cycles through these in order.
+const YOURS_LINES = ['yours.line', 'yours.future', 'yours.what', 'yours.who'];
 const YOURS_LINE_FADE_MS = 280;
 {
   const glimpse = yours.querySelector('.ask');
@@ -1506,7 +1508,7 @@ const YOURS_LINE_FADE_MS = 280;
       yoursLine.style.transitionDuration = `${YOURS_LINE_FADE_MS}ms`;
       yoursLine.classList.add('swap');
       setTimeout(() => {
-        yoursLine.dataset.t = yoursLine.dataset.t === 'yours.line' ? 'yours.who' : 'yours.line';
+        yoursLine.dataset.t = YOURS_LINES[(YOURS_LINES.indexOf(yoursLine.dataset.t) + 1) % YOURS_LINES.length];
         yoursLine.textContent = t(yoursLine.dataset.t);
         yoursLine.classList.remove('swap');
         setTimeout(() => { yoursLine.style.transitionDuration = ''; }, YOURS_LINE_FADE_MS);

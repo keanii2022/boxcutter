@@ -121,6 +121,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   let laidOut = false;
   // Scrolling back: how many messages back the spotlight is; the wheel steps a message per this many px.
   const REWIND_STEP_PX = 70;
+  const REWIND_DRAG_START_PX = 18;
   let rewind = 0;
   const nowButton = room ? createNowButton() : null;
   if (room) listenForRewind();
@@ -136,9 +137,52 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   }
 
   // Tap a faded older card to bring that moment back into the spotlight; the wheel steps through
-  // on desktop. (Dragging the cards rewound by accident while reaching for Jack.)
+  // on desktop; a finger dragged down the cards steps back, up steps forward. The drag only counts
+  // once it's clearly vertical, because reaching across the cards for Jack used to rewind by accident.
   function listenForRewind() {
+    let drag = null;
+    let draggedCard = false;
+    // While rewound, the open space beside the cards steers the talk too, so a swipe there doesn't
+    // fall through to the page and leave the chat. Jack's third of the screen stays his.
+    const steersTalk = (event) => rewind > 0 && event.target.tagName === 'CANVAS'
+      && event.clientX > window.innerWidth * 0.33 && event.clientY < form.getBoundingClientRect().top;
+    document.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse') return;
+      const card = event.target.closest?.('#chat .log > *');
+      if (!card && !steersTalk(event)) return;
+      if (!card) event.stopPropagation();
+      drag = { id: event.pointerId, card, x: event.clientX, y: event.clientY, lastY: event.clientY, carry: 0, active: false };
+    }, true);
+    document.addEventListener('pointermove', (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!drag.active) {
+        if (Math.abs(dy) < REWIND_DRAG_START_PX || Math.abs(dy) < Math.abs(dx) * 1.5) return;
+        drag.active = true;
+        drag.lastY = event.clientY;
+        // The card slides away as the talk rewinds; capture keeps the finger's moves coming.
+        drag.card?.setPointerCapture?.(event.pointerId);
+      }
+      drag.carry += event.clientY - drag.lastY;
+      drag.lastY = event.clientY;
+      const steps = Math.trunc(drag.carry / REWIND_STEP_PX);
+      if (!steps) return;
+      drag.carry -= steps * REWIND_STEP_PX;
+      rewind = Math.max(0, rewind + steps);
+    }, true);
+    const endDrag = (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      if (drag.active && drag.card) draggedCard = true;
+      drag = null;
+    };
+    document.addEventListener('pointerup', endDrag, true);
+    document.addEventListener('pointercancel', endDrag, true);
     log.addEventListener('click', (event) => {
+      if (draggedCard) {
+        draggedCard = false;
+        return;
+      }
       const card = event.target.closest('#chat .log > *');
       if (!card) return;
       const items = [...log.children].filter((item) => !item.classList.contains('typing'));
