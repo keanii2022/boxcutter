@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { flushSync } from 'react-dom'
 import { business, statusLine } from './business'
 import Chat from './components/Chat'
-import { ArrowRight, CameraIcon, MoonIcon, PhoneIcon, SunIcon } from './components/Icons'
+import { CameraIcon, MoonIcon, PhoneIcon, SunIcon } from './components/Icons'
 import LogoStage from './components/LogoStage'
-import ServiceSheet from './components/ServiceSheet'
-import { photoSlots, promises, services, type Service } from './content'
+import Services from './components/Services'
+import { photoSlots, promises, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
-import { withMorph } from './morph'
 import { setSound, sound, useSound } from './sound'
-import { setTheme, themedArt, useTheme } from './theme'
+import { setTheme, useTheme } from './theme'
 
-type SheetState = { kind: 'service'; slug: string } | { kind: 'chat'; job: Service['id'] | null } | null
+type SheetState = { kind: 'chat'; job: Service['id'] | null } | null
 
 const NAV = [
   { id: 'services', label: 'Services' },
@@ -34,50 +32,20 @@ export default function App() {
   const soundOn = useSound()
   useReveal()
 
-  // A service card opens up into its sheet: the card's art carries the shared name while the sheet
-  // is closed, the sheet's art carries it while open, and the browser grows one into the other.
-  const [morphSlug, setMorphSlug] = useState<string | null>(null)
-  const sheetNow = useRef<SheetState>(null)
-  const plainClose = useRef(false)
-  const showSheet = useCallback((next: SheetState, plain = false) => {
-    const cur = sheetNow.current
-    sheetNow.current = next
-    const opens = !cur && next?.kind === 'service'
-    const closes = cur?.kind === 'service' && !next
-    if (plain || !(opens || closes)) return setSheet(next)
-    // The tapped card has to carry the name before the browser takes its "before" picture.
-    if (opens) flushSync(() => setMorphSlug(next.slug))
-    withMorph(() => setSheet(next), closes)
+  // Sheets live in browser history so the phone's back button closes them.
+  const openSheet = useCallback((next: NonNullable<SheetState>) => {
+    if (history.state?.sheet) history.replaceState({ sheet: next }, '', '#quote')
+    else history.pushState({ sheet: next }, '', '#quote')
+    setSheet(next)
+    sound.wipe()
+  }, [])
+  const closeSheet = useCallback(() => {
+    if (history.state?.sheet) history.back()
+    else setSheet(null)
   }, [])
 
-  // Sheets live in browser history so the phone's back button closes them.
-  const openSheet = useCallback(
-    (next: NonNullable<SheetState>) => {
-      const hash = next.kind === 'chat' ? '#quote' : `#${next.slug}`
-      if (history.state?.sheet) history.replaceState({ sheet: next }, '', hash)
-      else history.pushState({ sheet: next }, '', hash)
-      showSheet(next)
-      sound.wipe()
-    },
-    [showSheet],
-  )
-  // plain: a swipe-down already moved the sheet by hand, so it just slides away.
-  const closeSheet = useCallback(
-    (plain = false) => {
-      if (history.state?.sheet) {
-        plainClose.current = plain
-        history.back()
-      } else showSheet(null, plain)
-    },
-    [showSheet],
-  )
-
   useEffect(() => {
-    const onPop = (e: PopStateEvent) => {
-      const plain = plainClose.current
-      plainClose.current = false
-      showSheet((e.state?.sheet as SheetState) ?? null, plain)
-    }
+    const onPop = (e: PopStateEvent) => setSheet((e.state?.sheet as SheetState) ?? null)
     window.addEventListener('popstate', onPop)
     // A shared link to #quote opens the chat; closing it lands on the page.
     if (location.hash === '#quote') {
@@ -85,7 +53,7 @@ export default function App() {
       openSheet({ kind: 'chat', job: null })
     }
     return () => window.removeEventListener('popstate', onPop)
-  }, [openSheet, showSheet])
+  }, [openSheet])
 
   useEffect(() => {
     document.body.classList.toggle('locked', !!sheet)
@@ -97,7 +65,6 @@ export default function App() {
   }
 
   const quote = (job: Service['id'] | null = null) => openSheet({ kind: 'chat', job })
-  const activeService = sheet?.kind === 'service' ? (services.find((s) => s.slug === sheet.slug) ?? null) : null
   const showDock = !heroCtaOnScreen && !contactOnScreen && !sheet
 
   return (
@@ -189,43 +156,7 @@ export default function App() {
                 </h2>
               </div>
             </div>
-            <div className="cards">
-              {services.map((s, i) => (
-                <button
-                  key={s.id}
-                  className="card glass reveal"
-                  style={{ ['--d' as string]: `${i * 60}ms` }}
-                  onClick={() => openSheet({ kind: 'service', slug: s.slug })}
-                  aria-haspopup="dialog"
-                >
-                  <span className="card-art" style={!sheet && morphSlug === s.slug ? { viewTransitionName: 'service-art' } : undefined}>
-                    <img
-                      src={themedArt(s.art, theme)}
-                      alt=""
-                      loading="lazy"
-                      width={640}
-                      height={400}
-                      onError={(e) => (e.currentTarget.parentElement!.style.display = 'none')}
-                    />
-                  </span>
-                  <span className="card-body">
-                    {s.tag && <span className="tag">{s.tag}</span>}
-                    <span className="h3">{s.title}</span>
-                    <span className="card-line muted">{s.line}</span>
-                    <ul className="dot-list">
-                      {s.bullets.map((b) => (
-                        <li key={b}>
-                          <span>{b}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </span>
-                  <span className="card-more">
-                    <span>What’s included</span> <ArrowRight size={16} />
-                  </span>
-                </button>
-              ))}
-            </div>
+            <Services onQuote={quote} />
           </section>
 
           {/* ---------- real photos go here ---------- */}
@@ -326,7 +257,6 @@ export default function App() {
         </div>
       </div>
 
-      <ServiceSheet service={activeService} onClose={closeSheet} onQuote={(s) => quote(s.id)} />
       <Chat open={sheet?.kind === 'chat'} onClose={closeSheet} presetJob={sheet?.kind === 'chat' ? sheet.job : null} />
     </>
   )

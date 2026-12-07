@@ -42,11 +42,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
     await page.evaluate(() => document.getElementById('services').scrollIntoView({ block: 'start' })); await wait(500)
     await page.screenshot({ path: `${OUT}/${name}-3-services.png` })
 
-    // Service detail sheet
-    await page.locator('.card').first().click(); await wait(700)
+    // Tap an object: it grows in place and its details unfold under the shelf
+    await page.locator('.shelf-item').first().click(); await wait(900)
     await page.screenshot({ path: `${OUT}/${name}-4-service-sheet.png` })
+    const stayed = (await page.locator('.sheet.open').count()) === 0 && (await page.locator('.shelf-panel.open').count()) === 1
+    console.log(`[${name}] service opens in place: ${stayed ? 'yes' : 'NO'}`)
     // Hand off to the quote chat with the job filled in
-    await page.locator('.sheet.open .btn-red').click(); await wait(900)
+    await page.locator('.shelf-panel .btn-red').click(); await wait(900)
     await page.screenshot({ path: `${OUT}/${name}-5-chat-start.png` })
 
     const chip = async (text) => { await page.locator('.sheet.open .chip', { hasText: text }).first().click(); await wait(1700) }

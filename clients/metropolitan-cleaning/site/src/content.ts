@@ -8,9 +8,10 @@ export type Service = {
   id: Exclude<JobType, 'other'>
   slug: string
   title: string
+  // Shorter name for the narrow shelf tile.
+  short?: string
   tag?: string
   line: string
-  bullets: string[]
   art: string
   detail: { heading: string; intro: string; blocks: { title: string; when?: string; items: string[] }[]; note?: string }
 }
@@ -22,7 +23,6 @@ export const services: Service[] = [
     title: 'Pressure washing',
     tag: 'Our specialty',
     line: 'Sidewalks, storefronts, garages and building exteriors.',
-    bullets: ['Sidewalks and entries', 'Garages and loading areas', 'Planned around SF storm-drain rules'],
     art: '/art/pressure.webp',
     detail: {
       heading: 'Concrete back to clean.',
@@ -43,9 +43,9 @@ export const services: Service[] = [
     id: 'post',
     slug: 'post-construction',
     title: 'Post-construction cleanup',
+    short: 'Post-construction',
     tag: 'For contractors',
     line: 'Rough, final and touch-up cleans, timed to your schedule.',
-    bullets: ['Debris and dust out', 'Glass, fixtures and floors', 'Ready for the walkthrough'],
     art: '/art/post.webp',
     detail: {
       heading: 'Three cleans, one handover.',
@@ -80,7 +80,6 @@ export const services: Service[] = [
     slug: 'commercial-cleaning',
     title: 'Commercial cleaning',
     line: 'Offices, retail and shared spaces, cleaned on a set schedule.',
-    bullets: ['One time or recurring', 'Offices, retail, common areas', 'Free walkthrough, then a quote'],
     art: '/art/commercial.webp',
     detail: {
       heading: 'A clean building, on schedule.',

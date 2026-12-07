@@ -206,51 +206,62 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .reveal { opacity: 0; transform: translateY(16px); }
 .reveal.in { opacity: 1; transform: none; transition: opacity 0.45s ease, transform 0.45s var(--ease); transition-delay: var(--d, 0ms); }
 
-/* ---------- service cards ---------- */
-.card {
-  text-align: left; padding: 24px; display: flex; flex-direction: column; gap: 14px; width: 100%;
-  transition: transform 200ms var(--ease), border-color 200ms var(--ease);
+/* ---------- services shelf ---------- */
+/* Three bare objects in a row. The tapped one's column grows (and the others shrink) where it sits. */
+.shelf {
+  --big: 1fr; --small: 0.34fr;
+  display: grid; gap: 10px; align-items: end;
+  grid-template-columns: var(--c0, 1fr) var(--c1, 1fr) var(--c2, 1fr);
+  transition: grid-template-columns 520ms var(--ease-open);
 }
-@media (min-width: 900px) { .card { padding: 28px; } }
-/* Touch: the card lifts and its art leans in before the sheet opens. */
-.card:active { transform: scale(1.015); transition-duration: 140ms; }
-.card:active .card-art img { scale: 1.07; }
+@media (min-width: 900px) { .shelf { --small: 0.58fr; gap: 28px; } }
+.shelf[data-open] { --c0: var(--small); --c1: var(--small); --c2: var(--small); }
+.shelf[data-open="0"] { --c0: var(--big); }
+.shelf[data-open="1"] { --c1: var(--big); }
+.shelf[data-open="2"] { --c2: var(--big); }
+.shelf-item { display: grid; gap: 10px; justify-items: center; min-width: 0; padding: 0; text-align: center; -webkit-tap-highlight-color: transparent; }
+.shelf-art { display: block; width: 100%; aspect-ratio: 16 / 10; }
+.shelf-art img {
+  width: 100%; height: 100%; object-fit: contain; display: block; scale: 1.22;
+  transition: scale 420ms var(--ease-open), opacity 300ms ease;
+  /* The render's soft shadow runs off the picture; feather the sides and bottom so no box edge shows. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent), linear-gradient(to bottom, #000 94%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent), linear-gradient(to bottom, #000 94%, transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+@media (min-width: 900px) { .shelf-art img { scale: 1.08; } }
+.shelf-item:active .shelf-art img { scale: 1.32; transition-duration: 140ms; }
+.shelf-item.open .shelf-art img { scale: 1.16; }
+@media (min-width: 900px) { .shelf-item.open .shelf-art img { scale: 1.06; } }
+.shelf[data-open] .shelf-item:not(.open) .shelf-art img { opacity: 0.6; }
 @media (hover: hover) and (pointer: fine) {
-  .card:hover { transform: translateY(-2px); border-color: var(--line-strong); }
-  .card:hover .card-art img { scale: 1.04; }
-  .card:hover .card-more { color: var(--ink); }
-  .card:hover .card-more svg { transform: translateX(3px); }
+  .shelf-item:not(.open):hover .shelf-art img { scale: 1.14; opacity: 1; }
 }
-.card-body { display: flex; flex-direction: column; gap: 14px; flex: 1; min-width: 0; }
-.card-line { font-size: 16px; }
-.cards { display: grid; gap: 12px; padding: 0 var(--gutter); }
+/* Two lines of room, always, so the row never jumps when a name wraps. */
+.shelf-name { position: relative; font-size: 14px; font-weight: 600; line-height: 1.25; height: 2.5em; overflow: hidden; transition: opacity 220ms ease; }
+@media (min-width: 900px) { .shelf-name { font-size: 18px; height: 1.6em; } }
+.shelf[data-open] .shelf-item:not(.open) .shelf-name { opacity: 0; }
+.shelf-hint { margin: 6px 0 0; height: 22px; overflow: hidden; text-align: center; font-size: 13.5px; color: var(--ink-3); transition: opacity 220ms ease, height 420ms var(--ease-open), margin 420ms var(--ease-open); }
+.shelf-hint.gone { opacity: 0; height: 0; margin-top: -8px; }
+/* The details unfold under the shelf: a grid row going from 0 to its own height. */
+.shelf-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 480ms var(--ease-open); }
+.shelf-panel.open { grid-template-rows: 1fr; }
+.shelf-panel-in { min-height: 0; overflow: hidden; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); }
+.shelf-info { margin: 4px 0 28px; padding: 22px 20px; display: grid; gap: 18px; animation: info-in 420ms var(--ease) both; }
+@media (min-width: 900px) { .shelf-info { margin-top: 14px; padding: 32px; gap: 24px; } }
+@keyframes info-in { from { opacity: 0; transform: translateY(-8px); } }
+.shelf-heading { font-size: 24px; letter-spacing: -0.02em; }
+@media (min-width: 900px) { .shelf-heading { font-size: 30px; } }
+.shelf-blocks { display: grid; }
+.shelf-block { display: grid; gap: 10px; align-content: start; padding: 14px 0; border-top: 1px solid var(--hairline); }
+.shelf-block:last-child { border-bottom: 1px solid var(--hairline); }
 @media (min-width: 900px) {
-  .cards { grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: var(--maxw); margin: 0 auto; }
+  .shelf-blocks { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); column-gap: 36px; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+  .shelf-block, .shelf-block:last-child { border: 0; padding: 18px 0; }
 }
-.card-art { display: block; margin: -24px -24px 2px; aspect-ratio: 16 / 10; overflow: hidden; background: var(--art-bg); border-radius: var(--r-lg) var(--r-lg) 0 0; }
-@media (min-width: 900px) { .card-art { margin: -28px -28px 2px; aspect-ratio: 16 / 10; } }
-.card-art img { width: 100%; height: 100%; object-fit: cover; display: block; transition: scale 320ms var(--ease); -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
 .dot-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; color: var(--ink-2); font-size: 16px; }
 .dot-list li { display: flex; align-items: baseline; gap: 10px; }
 .dot-list li::before { content: ""; width: 5px; height: 5px; border-radius: 99px; background: var(--red); flex: none; transform: translateY(-2px); }
-.card-more { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600; color: var(--ink-2); transition: color 200ms var(--ease); }
-.card-more svg { transition: transform 200ms var(--ease); }
-/* Phones: the lead service keeps its full card, the rest fold into one-line rows. The bullets live in the sheet. */
-@media (max-width: 899px) {
-  .card { padding: 20px; gap: 12px; }
-  .card-body { gap: 8px; }
-  .card .dot-list { display: none; }
-  .card-art { margin: -20px -20px 4px; aspect-ratio: 16 / 9; }
-  .card:not(:first-child) { flex-direction: row; align-items: center; gap: 14px; padding: 12px 14px 12px 12px; }
-  .card:not(:first-child) .card-art { margin: 0; flex: none; width: 104px; aspect-ratio: 16 / 10; border-radius: 12px; }
-  .card:not(:first-child) .card-art img { -webkit-mask-image: none; mask-image: none; }
-  .card:not(:first-child) .card-body { gap: 3px; }
-  .card:not(:first-child) .h3 { font-size: 17px; }
-  .card:not(:first-child) .card-line { font-size: 14px; line-height: 1.35; }
-  .card:not(:first-child) .tag { font-size: 11px; }
-  .card:not(:first-child) .card-more { margin: 0; flex: none; color: var(--ink-3); }
-  .card:not(:first-child) .card-more > span { display: none; }
-}
 .tag { display: inline-flex; align-self: flex-start; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--red-text); }
 
 /* ---------- photo slots ---------- */
@@ -297,20 +308,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   transition: opacity 0.4s ease, transform 0.4s var(--ease-open), visibility 0s 0.4s;
 }
 .sheet.open { opacity: 1; transform: none; visibility: visible; transition: opacity 0.4s ease, transform 0.4s var(--ease-open); }
-/* A service card opens up into its sheet (see morph.ts). While that runs the sheet's own slide is off,
-   so the browser's "after" picture is the sheet fully open. */
-.morphing .sheet, .morphing .scrim { transition: none; }
-.morphing .sheet.open { view-transition-name: sheet; }
-::view-transition-group(service-art) { z-index: 2; animation-duration: 480ms; animation-timing-function: var(--ease-open); }
-::view-transition-old(service-art), ::view-transition-new(service-art) { height: 100%; object-fit: cover; animation-duration: 150ms; }
-/* The two pictures are cropped a little differently, so a slow blend shows a double image. Swap fast instead,
-   and always while the art is small: right away on the way up, at the very end on the way down. */
-:root.morph-close::view-transition-old(service-art), :root.morph-close::view-transition-new(service-art) { animation-delay: 300ms; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 320ms; }
-::view-transition-new(sheet):only-child { animation: sheet-in 440ms var(--ease-open) both; }
-::view-transition-old(sheet):only-child { animation: sheet-out 280ms ease both; }
-@keyframes sheet-in { from { opacity: 0; transform: translateY(5%) scale(0.97); } 45% { opacity: 1; } }
-@keyframes sheet-out { to { opacity: 0; transform: translateY(4%) scale(0.98); } }
 @media (min-width: 900px) {
   .sheet { left: auto; width: 460px; border-left: 1px solid var(--hairline); transform: translateX(32px); }
   .sheet.sheet-wide { width: 560px; }
@@ -331,7 +328,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .chat-intro p { margin: 0; font-size: 14px; font-weight: 600; display: grid; gap: 2px; }
 .chat-intro span { font-weight: 400; color: var(--ink-3); font-size: 13px; }
 .log { padding: 20px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
-.sheet-art { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--art-bg); -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); margin-bottom: -8px; }
 .bubble {
   max-width: 82%; padding: 10px 14px; border-radius: 18px; font-size: 16px; line-height: 1.4;
   animation: bubble-in 0.3s var(--ease) both;
@@ -393,14 +389,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   html { scroll-behavior: auto; }
 }
 
-/* Phones: the art drifts a little as its card scrolls by. Browsers without scroll timelines just show it still. */
-@supports (animation-timeline: view()) {
-  @media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
-    .card-art img { animation: art-drift linear both; animation-timeline: view(); }
-  }
-}
-@keyframes art-drift { from { transform: scale(1.06) translateY(2.5%); } to { transform: scale(1.06) translateY(-2.5%); } }
-
 /* ---------- hero load-in ---------- */
 .hero-copy > * { animation: rise 0.55s var(--ease) both; }
 .hero-copy > :nth-child(2) { animation-delay: 60ms; }
@@ -412,9 +400,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @media (min-width: 900px) { .promises { margin-top: -14px; font-size: 14px; } }
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 14px; color: var(--ink); }
 
-/* ---------- contractor checklist ---------- */
-
 @media (prefers-reduced-motion: reduce) {
   .hero-copy > * { animation: none; }
+  .shelf, .shelf-panel, .shelf-art img, .shelf-hint { transition: none; }
+  .shelf-info { animation: none; }
 }
-}
+} /* end @layer components */
