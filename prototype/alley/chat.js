@@ -54,6 +54,8 @@ function chatId() {
   }
 }
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// "Delete this chat", "forget my info", "borra la conversación": they want nothing kept.
+const FORGET = /\b(delete|erase|forget|remove|wipe|borra|b[oó]rral[ao]s?|elimina|olvida)\s+(?:(?:this|the|that|my|our|all|of|everything|la|esta|mi|mis|el|este|todo|toda)\s+){0,2}(chat|conversation|convo|messages|info|information|data|details|plan|me|everything|conversaci[oó]n|mensajes|datos|informaci[oó]n|todo|esto)\b/i;
 // A full number: 10 digits (US), 11 starting with 1, or +country code and 8-15 digits.
 // Seven digits or 5555555555 can't reach anyone, so the plan would go nowhere.
 function isPhone(text) {
@@ -513,6 +515,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   // The plan's lines in the visitor's language for the card; Keani's copy is always English.
   function planRows(forLang = currentLang()) {
     const say = (key, vars) => t(key, vars, forLang);
+    if (plan.forgotten) return [[say('plan.next'), say('plan.nextForgotten')]];
     const facts = { ...mock.slots, name: plan.name, contact: plan.contact, who: plan.who, idea: plan.idea };
     const rows = [];
     for (const key of PLAN_LINES) {
@@ -601,7 +604,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   }
 
   function savePlan(soon = false) {
-    if (!plan.contact) return;
+    if (!plan.contact || plan.forgotten) return;
     clearTimeout(planSaveTimer);
     const body = (final) => {
       const { topic, ...facts } = mock.slots;
@@ -796,6 +799,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     if (busy || booking || locked || !text) return;
     if ((stage === 'name' || stage === 'contact') && (text === t('chip.skipName') || text.endsWith('?'))) skipName();
     if (text === t('chip.skipName')) return;
+    if (FORGET.test(text)) return forgetChat(text);
     if (stage !== 'chat') return introduce(text);
     busy = true;
     const slotsBefore = mock.slots;
@@ -874,6 +878,29 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   function readingTimeFor(item) {
     const words = item.querySelectorAll('.word').length;
     return words * WORD_MS + Math.min(READ_PAUSE_MS.max, Math.max(READ_PAUSE_MS.min, words * READ_PAUSE_MS.perWord));
+  }
+
+  // Nothing more gets saved or sent for this visit, and what was gathered is dropped. A plan that
+  // already reached Keani can't be pulled back, so Jack says so instead of pretending.
+  async function forgetChat(text) {
+    busy = true;
+    bubble(text, 'you');
+    showChips();
+    mainField.value = '';
+    const alreadySent = Boolean(lastFinalPlan);
+    clearTimeout(planSaveTimer);
+    Object.assign(plan, { forgotten: true, name: '', contact: '', who: '', idea: '', estimate: null });
+    transcript.length = 0;
+    history.length = 0;
+    renderPlan();
+    setThinking(true);
+    await wait(MIN_TYPING_MS);
+    setThinking(false);
+    const line = alreadySent ? 'chat.forgotSent' : 'chat.forgot';
+    bubble(t(line), 'jack', () => t(line));
+    stage = 'chat';
+    busy = false;
+    setReplyField();
   }
 
   function skipName() {
