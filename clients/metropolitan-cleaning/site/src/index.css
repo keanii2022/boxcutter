@@ -234,6 +234,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .bar-switches .icon-btn { width: 31px; }
 }
 @media (max-width: 359px) { .bar-switches { display: none; } .bar-phone svg { display: block; } }
+.foot-credit { flex-basis: 100%; display: flex; align-items: center; gap: 0.3em; min-height: 44px; margin-top: 4px; border-top: 1px solid var(--hairline); font-size: 12px; letter-spacing: 0.02em; color: var(--ink-3); }
+.foot-credit b { font-weight: 700; color: var(--ink-2); transition: color 150ms var(--ease); }
+.foot-credit:hover b { color: var(--ink); }
 .foot-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; color: var(--ink-2); }
 
 /* ---------- phone dock ---------- */

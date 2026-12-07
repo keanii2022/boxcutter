@@ -118,3 +118,6 @@ export const photoSlots: PhotoSlot[] = [
 export const beforeAfter: { before?: string; after?: string; alt: string; caption?: string } = {
   alt: 'The same spot before and after pressure washing',
 }
+
+// Who built the site: one quiet line at the very bottom, like "Powered by Wix" (Keani).
+export const madeBy = { lead: 'Made by', name: 'BoxCutter', href: 'https://boxcuttersf.com' }

@@ -8,7 +8,7 @@ import PhotoAsk from './components/PhotoAsk'
 import Services from './components/Services'
 import Welcome from './components/Welcome'
 import Why from './components/Why'
-import { beforeAfter, photoSlots, promises, type Service } from './content'
+import { beforeAfter, madeBy, photoSlots, promises, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
 import { setSound, sound, useSound } from './sound'
 import { toggleTheme, useTheme } from './theme'
@@ -287,6 +287,9 @@ export default function App() {
               <ThemeIcon size={16} /> {otherTheme === 'dark' ? 'Dark mode' : 'Light mode'}
             </button>
           </span>
+          <a className="foot-credit" href={madeBy.href} target="_blank" rel="noopener">
+            {madeBy.lead} <b>{madeBy.name}</b>
+          </a>
         </footer>
 
         {/* Phones: call + quote stay in thumb reach once the hero buttons scroll away. */}
