@@ -3,7 +3,8 @@
 const path = require('path')
 const { chromium } = require(path.resolve(__dirname, '../../../node_modules/playwright-core'))
 
-const URL = process.env.SITE_URL || 'http://127.0.0.1:5180/'
+// ?sky=day holds the light look, so the shots are the same whatever time they are taken.
+const URL = process.env.SITE_URL || 'http://127.0.0.1:5180/?sky=day'
 const OUT = path.resolve(__dirname, '../screenshots')
 const VIEWS = [
   { name: 'phone', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },

@@ -3,7 +3,7 @@ import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../index.css'
 import WashStage from '../components/WashStage'
-import { setTheme, useTheme } from '../theme'
+import { toggleTheme, useTheme } from '../theme'
 
 function Lab() {
   const theme = useTheme()
@@ -12,7 +12,7 @@ function Lab() {
   return (
     <main style={{ minHeight: '100vh', display: 'grid', placeContent: 'center', gap: 16, padding: 'var(--gutter)' }}>
       <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-        <button id="theme" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
+        <button id="theme" onClick={toggleTheme}>
           {theme === 'light' ? 'Dark' : 'Light'}
         </button>
         <button id="pause" onClick={() => setPaused((p) => !p)}>

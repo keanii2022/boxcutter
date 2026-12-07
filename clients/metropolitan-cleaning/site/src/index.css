@@ -5,7 +5,7 @@
 }
 
 /* Phone first: base styles are for ~390px, wider screens layer on at 900px. */
-/* Light is the default look: white page, navy ink from the logo, red for the one action. */
+/* Light is the base look: white page, navy ink from the logo, red for the one action. */
 :root {
   color-scheme: light;
   --red: #d9291c;
@@ -56,7 +56,22 @@
     --bar-h: 64px;
   }
 }
-/* Dark: black page, navy-tinted glass. Picked with the switch in the top bar. */
+/* Dusk: the light look with the sun low. A faint peach page, a warm glow at the top, fog gone
+   pink. Shown around sunrise and sunset in San Francisco (src/sky.ts). Everything not listed
+   here is the light look. */
+:root[data-theme="dusk"] {
+  --bg: #fbf1e9;
+  --page-wash: linear-gradient(180deg, #ffe6d2 0, rgba(255, 230, 210, 0) 620px);
+  --bar-bg: rgba(255, 238, 224, 0.86);
+  --sheet-bg: #fbf1e9;
+  --art-bg: linear-gradient(180deg, #ffe4d0, #fdf6f0);
+  --slot-bg: rgba(255, 250, 245, 0.6);
+  --logo-glow: radial-gradient(55% 50% at 50% 48%, rgba(255, 140, 70, 0.3), rgba(255, 140, 70, 0.1) 45%, transparent 70%);
+  --fog-front: rgba(255, 250, 244, 0.9);
+  --fog-shade: rgba(226, 122, 92, 0.36);
+  --fog-back: rgba(244, 150, 96, 0.32);
+}
+/* Dark: black page, navy-tinted glass. Shown at night, or picked with the switch in the top bar. */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --red-text: #ff4a3d;

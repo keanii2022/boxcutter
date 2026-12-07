@@ -11,7 +11,7 @@ import Why from './components/Why'
 import { beforeAfter, photoSlots, promises, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
 import { setSound, sound, useSound } from './sound'
-import { setTheme, useTheme } from './theme'
+import { toggleTheme, useTheme } from './theme'
 
 type SheetState = { kind: 'chat'; job: Service['id'] | null } | null
 
@@ -33,8 +33,9 @@ export default function App() {
   const contactOnScreen = useOnScreen(contactRef, '-30% 0px')
   const status = useMemo(() => statusLine(), [])
   const theme = useTheme()
-  const otherTheme = theme === 'light' ? 'dark' : 'light'
-  const ThemeIcon = theme === 'light' ? MoonIcon : SunIcon
+  // The switch only ever offers dark or not-dark; whether not-dark is the day or the dusk look is the sky's call.
+  const otherTheme = theme === 'dark' ? 'light' : 'dark'
+  const ThemeIcon = theme === 'dark' ? SunIcon : MoonIcon
   const soundOn = useSound()
   useReveal()
 
@@ -110,7 +111,7 @@ export default function App() {
               <button className="icon-btn sound-btn" data-sound="none" onClick={() => setSound(!soundOn)} aria-pressed={soundOn} aria-label={soundOn ? 'Turn sound off' : 'Turn sound on'}>
                 {soundOn ? <SoundOnIcon size={20} /> : <SoundOffIcon size={20} />}
               </button>
-              <button className="icon-btn theme-btn" onClick={() => setTheme(otherTheme)} aria-label={`Switch to ${otherTheme} mode`}>
+              <button className="icon-btn theme-btn" onClick={toggleTheme} aria-label={`Switch to ${otherTheme} mode`}>
                 <ThemeIcon size={19} />
               </button>
             </div>
@@ -282,7 +283,7 @@ export default function App() {
             <button className="foot-link" data-sound="none" onClick={() => setSound(!soundOn)} aria-pressed={soundOn}>
               {soundOn ? <SoundOnIcon size={16} /> : <SoundOffIcon size={16} />} {soundOn ? 'Sound on' : 'Sound off'}
             </button>
-            <button className="foot-link" onClick={() => setTheme(otherTheme)}>
+            <button className="foot-link" onClick={toggleTheme}>
               <ThemeIcon size={16} /> {otherTheme === 'dark' ? 'Dark mode' : 'Light mode'}
             </button>
           </span>

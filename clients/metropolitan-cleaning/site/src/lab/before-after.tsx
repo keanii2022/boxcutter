@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../index.css'
 import BeforeAfter from '../components/BeforeAfter'
-import { setTheme, useTheme } from '../theme'
+import { toggleTheme, useTheme } from '../theme'
 
 // The stand-in renders have clear backgrounds; real job photos won't, so fake that with grey.
 const STAND_IN_CSS = '.lab-photos .ba-img { background: #8a8d93; }'
@@ -18,7 +18,7 @@ function Lab() {
   return (
     <main className="lab-photos" style={{ padding: 20, display: 'grid', gap: 32 }}>
       <style>{STAND_IN_CSS}</style>
-      <button className="btn" onClick={() => setTheme(other)} style={{ justifySelf: 'start' }}>
+      <button className="btn" onClick={toggleTheme} style={{ justifySelf: 'start' }}>
         Switch to {other}
       </button>
       <section style={{ width: '100%', maxWidth: 350 }}>

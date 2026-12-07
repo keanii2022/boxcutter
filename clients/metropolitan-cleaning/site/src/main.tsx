@@ -4,7 +4,9 @@ import './index.css'
 import { wireAir } from './ambience'
 import App from './App'
 import { wireTapSounds } from './sound'
+import { initTheme } from './theme'
 
+initTheme()
 wireTapSounds()
 wireAir()
 

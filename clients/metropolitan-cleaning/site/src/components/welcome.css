@@ -9,6 +9,7 @@
   transition: opacity 0.7s ease;
 }
 :root { --welcome-ink: rgb(var(--navy)); --welcome-glow: radial-gradient(closest-side, #fff 0, rgba(255, 255, 255, 0.9) 22%, rgba(120, 150, 240, 0.3) 52%, transparent 100%); --welcome-halo: 0 0 28px rgba(255, 255, 255, 0.95), 0 0 60px rgba(255, 255, 255, 0.7); }
+:root[data-theme='dusk'] { --welcome-glow: radial-gradient(closest-side, #fffaf2 0, rgba(255, 226, 190, 0.92) 22%, rgba(255, 150, 90, 0.36) 52%, transparent 100%); --welcome-halo: 0 0 28px rgba(255, 248, 238, 0.95), 0 0 60px rgba(255, 226, 196, 0.8); }
 :root[data-theme='dark'] { --welcome-ink: #fff; --welcome-glow: radial-gradient(closest-side, rgba(120, 150, 255, 0.5) 0, rgba(50, 80, 220, 0.3) 40%, transparent 100%); --welcome-halo: 0 0 34px rgba(150, 180, 255, 0.5), 0 0 80px rgba(90, 130, 255, 0.35); }
 
 .welcome > * { position: absolute; display: block; }
