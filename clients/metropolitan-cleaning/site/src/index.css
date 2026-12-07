@@ -60,12 +60,18 @@
    pink. Shown around sunrise and sunset in San Francisco (src/sky.ts). Everything not listed
    here is the light look. */
 :root[data-theme="dusk"] {
-  --bg: #fbf1e9;
-  --page-wash: linear-gradient(180deg, #ffe6d2 0, rgba(255, 230, 210, 0) 620px);
-  --bar-bg: rgba(255, 238, 224, 0.86);
-  --sheet-bg: #fbf1e9;
-  --art-bg: linear-gradient(180deg, #ffe4d0, #fdf6f0);
-  --slot-bg: rgba(255, 250, 245, 0.6);
+  --bg: #fde9da;
+  --page-wash: linear-gradient(180deg, #ffdfc8 0, rgba(255, 223, 200, 0) 620px);
+  --bar-bg: rgba(255, 232, 215, 0.86);
+  --sheet-bg: #fde9da;
+  /* Cards, fields and chat bubbles pick up the warm light too, or the page turns white as it scrolls. */
+  --glass-bg: rgba(255, 245, 236, 0.84);
+  --glass-solid: #fff5ec;
+  --glass-shadow: 0 1px 2px rgba(60, 24, 10, 0.04), 0 14px 34px rgba(150, 70, 30, 0.1), inset 0 1px 0 #fffaf5;
+  --bubble-us: #fff8f1;
+  --field-bg: #fffaf5;
+  --art-bg: linear-gradient(180deg, #ffdcc6, #fdeee2);
+  --slot-bg: rgba(255, 246, 238, 0.6);
   --logo-glow: radial-gradient(55% 50% at 50% 48%, rgba(255, 140, 70, 0.3), rgba(255, 140, 70, 0.1) 45%, transparent 70%);
   --fog-front: rgba(255, 250, 244, 0.9);
   --fog-shade: rgba(226, 122, 92, 0.36);

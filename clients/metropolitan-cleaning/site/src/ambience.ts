@@ -95,7 +95,7 @@ function morning(k: Kit) {
     // Low and slow on purpose: a wave that rushes in reads as loud (Keani, 2026-12-07).
     const rise = rand(3.8, 5)
     const fall = rand(5, 6.5)
-    const peak = rand(0.012, 0.017)
+    const peak = rand(0.01, 0.0142)
     const end = t + rise + fall
 
     // The body of the wave opens up as it comes in and closes again as it goes out.
