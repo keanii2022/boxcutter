@@ -87,15 +87,15 @@ function morning(k: Kit) {
   const { c } = k
   const buf = noiseBuffer(c)
 
-  const far = level(c, 0.02)
-  breathe(k, far.gain, 0.005, 17)
+  const far = level(c, 0.015)
+  breathe(k, far.gain, 0.004, 17)
   noise(k, buf, 0).connect(filter(c, 'lowpass', 750, 0.2)).connect(filter(c, 'lowpass', 1200, 0.2)).connect(filter(c, 'highpass', 220, 0.3)).connect(far).connect(k.out)
 
   k.every(0.8, () => rand(8, 12), (t) => {
     // Low and slow on purpose: a wave that rushes in reads as loud (Keani, 2026-12-07).
     const rise = rand(3.8, 5)
     const fall = rand(5, 6.5)
-    const peak = rand(0.01, 0.0142)
+    const peak = rand(0.0125, 0.0175)
     const end = t + rise + fall
 
     // The body of the wave opens up as it comes in and closes again as it goes out.
