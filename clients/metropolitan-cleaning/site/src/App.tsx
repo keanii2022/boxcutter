@@ -45,7 +45,6 @@ export default function App() {
     if (history.state?.sheet) history.replaceState({ sheet: next }, '', '#quote')
     else history.pushState({ sheet: next }, '', '#quote')
     setSheet(next)
-    sound.wipe()
   }, [])
   const closeSheet = useCallback(() => {
     if (history.state?.sheet) history.back()
@@ -109,7 +108,7 @@ export default function App() {
             <button className="btn btn-red pill hidden md:inline-flex" onClick={() => quote()}>
               Get a quote
             </button>
-            <button className="icon-btn theme-btn" data-sound="spray" onClick={() => setTheme(otherTheme)} aria-label={`Switch to ${otherTheme} mode`}>
+            <button className="icon-btn theme-btn" onClick={() => setTheme(otherTheme)} aria-label={`Switch to ${otherTheme} mode`}>
               <ThemeIcon size={19} />
             </button>
           </div>
@@ -281,7 +280,7 @@ export default function App() {
             <button className="foot-link" data-sound="none" onClick={() => setSound(!soundOn)} aria-pressed={soundOn}>
               {soundOn ? 'Sound on' : 'Sound off'}
             </button>
-            <button className="foot-link" data-sound="spray" onClick={() => setTheme(otherTheme)}>
+            <button className="foot-link" onClick={() => setTheme(otherTheme)}>
               <ThemeIcon size={16} /> {otherTheme === 'dark' ? 'Dark mode' : 'Light mode'}
             </button>
           </span>

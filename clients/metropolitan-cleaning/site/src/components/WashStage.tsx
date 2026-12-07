@@ -198,7 +198,7 @@ function createWasher(canvas: HTMLCanvasElement, events: Events) {
     if (phase !== 'dirty' || !pair) return
     endStroke()
     demo = null
-    sound.shine()
+    sound.done()
     setPhase('finishing')
     if (reduced) return completeFinish()
     events.onShine()

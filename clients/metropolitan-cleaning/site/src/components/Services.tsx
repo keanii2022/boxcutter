@@ -21,8 +21,7 @@ export default function Services({ onQuote }: Props) {
   const toggle = (slug: string) => {
     const next = openSlug === slug ? null : slug
     setOpenSlug(next)
-    if (next) sound.wipe()
-    else sound.tap()
+    sound.tap()
   }
 
   return (

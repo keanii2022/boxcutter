@@ -1,15 +1,11 @@
-// Background beds, made in the browser like the tap sounds (no audio files). Three to audition:
-// add ?air to the site's address and a small picker shows. Very quiet on purpose.
+// The background sound, made in the browser like the tap sounds (no audio files). To hear it:
+// add ?air to the site's address and a small switch shows. Very quiet on purpose.
 // Voiced above ~200 Hz because phone speakers drop everything lower.
 import { onSoundChange, soundContext, soundIsOn } from './sound'
 
-export type Air = 'chord' | 'water' | 'morning'
+export type Air = 'morning'
 
-export const airs: { id: Air; name: string }[] = [
-  { id: 'chord', name: 'Still room' },
-  { id: 'water', name: 'Soft rinse' },
-  { id: 'morning', name: 'Bay morning' },
-]
+export const airs: { id: Air; name: string }[] = [{ id: 'morning', name: 'Bay morning' }]
 
 /** Schedules a repeating one-shot: first after `firstIn` seconds, then every `gap()` seconds. */
 export type Every = (firstIn: number, gap: () => number, play: (t: number) => void) => void
@@ -86,130 +82,72 @@ function breathe(k: Kit, param: AudioParam, depth: number, seconds: number) {
   k.hold(osc)
 }
 
-// 1. Still room: an open A chord (A E B C#) held and slowly breathing, a faint hush of water under it.
-function chord(k: Kit) {
-  const { c } = k
-  const tone = filter(c, 'lowpass', 1500, 0.3)
-  tone.connect(k.out)
-  tone.connect(level(c, 0.7)).connect(k.wet)
-  const voices: [hz: number, gain: number, seconds: number][] = [
-    [220, 0.05, 11],
-    [329.63, 0.044, 13],
-    [493.88, 0.03, 17],
-    [554.37, 0.02, 19],
-    [880, 0.006, 29],
-  ]
-  for (const [hz, gain, seconds] of voices) {
-    const voice = level(c, gain * 0.62)
-    breathe(k, voice.gain, gain * 0.38, seconds)
-    voice.connect(tone)
-    // Two sines a hair apart drift in and out of step, which is what keeps a held note alive.
-    for (const cents of [-1.5, 1.5]) {
-      const osc = c.createOscillator()
-      osc.frequency.value = hz
-      osc.detune.value = cents
-      osc.connect(voice)
-      osc.start()
-      k.hold(osc)
-    }
-  }
-  const hush = level(c, 0.011)
-  breathe(k, hush.gain, 0.005, 14)
-  noise(k, noiseBuffer(c), 0).connect(filter(c, 'bandpass', 760, 0.5)).connect(filter(c, 'lowpass', 1400, 0.3)).connect(hush).connect(k.out)
-}
-
-// 2. Soft rinse: slow water with no pitch, a brighter wash that swells and settles, a few far-off drops.
-function water(k: Kit) {
-  const { c } = k
-  const buf = noiseBuffer(c)
-  const body = level(c, 0.05)
-  breathe(k, body.gain, 0.016, 9)
-  noise(k, buf, 0).connect(filter(c, 'lowpass', 1000, 0.2)).connect(filter(c, 'lowpass', 1600, 0.2)).connect(filter(c, 'highpass', 200, 0.3)).connect(body).connect(k.out)
-
-  // Two swells of different length never line up the same way twice, so it does not sound like a machine.
-  const wash = level(c, 0.0075)
-  breathe(k, wash.gain, 0.0042, 7)
-  breathe(k, wash.gain, 0.003, 12.5)
-  noise(k, buf, 4.2).connect(filter(c, 'bandpass', 2500, 0.7)).connect(filter(c, 'lowpass', 4200, 0.3)).connect(wash).connect(k.out)
-
-  k.every(1.6, () => rand(1.6, 4.6), (t) => {
-    const hz = rand(680, 1350)
-    const osc = c.createOscillator()
-    osc.frequency.setValueAtTime(hz, t)
-    osc.frequency.exponentialRampToValueAtTime(hz * 1.38, t + 0.07)
-    const g = c.createGain()
-    const peak = rand(0.006, 0.014)
-    g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(peak, t + 0.012)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.19)
-    osc.connect(g)
-    g.connect(level(c, 0.35)).connect(k.out)
-    g.connect(k.wet)
-    osc.start(t)
-    osc.stop(t + 0.22)
-  })
-}
-
-// 3. Bay morning: still air, a hollow warm note, a foghorn far across the water, a buoy bell now and then.
+// Bay morning: quiet surf. A far wash that never stops, slow waves that roll in, thin out and
+// pull back, and one soft bell a long way off, rarely. No horns and no held notes: Keani found
+// those daunting next to a friendly page (2026-12-07).
 function morning(k: Kit) {
   const { c } = k
-  const air = level(c, 0.034)
-  breathe(k, air.gain, 0.01, 15)
-  noise(k, noiseBuffer(c), 0).connect(filter(c, 'bandpass', 520, 0.4)).connect(filter(c, 'lowpass', 950, 0.3)).connect(air).connect(k.out)
+  const buf = noiseBuffer(c)
 
-  for (const [hz, gain, seconds] of [[196, 0.014, 21], [293.66, 0.011, 16]] as const) {
-    const voice = level(c, gain * 0.6)
-    breathe(k, voice.gain, gain * 0.4, seconds)
-    const osc = c.createOscillator()
-    osc.frequency.value = hz
-    osc.connect(voice)
-    voice.connect(k.out)
-    voice.connect(k.wet)
-    osc.start()
-    k.hold(osc)
-  }
+  const far = level(c, 0.016)
+  breathe(k, far.gain, 0.005, 17)
+  noise(k, buf, 0).connect(filter(c, 'lowpass', 750, 0.2)).connect(filter(c, 'lowpass', 1200, 0.2)).connect(filter(c, 'highpass', 220, 0.3)).connect(far).connect(k.out)
 
-  const horn = (t: number, hz: number, peak: number) => {
-    const dark = filter(c, 'lowpass', 540, 0.3)
+  k.every(0.8, () => rand(7, 11), (t) => {
+    const rise = rand(2.6, 3.6)
+    const fall = rand(4.6, 6.2)
+    const peak = rand(0.03, 0.048)
+    const end = t + rise + fall
+
+    // The body of the wave opens up as it comes in and closes again as it goes out.
+    const body = c.createBufferSource()
+    body.buffer = buf
+    body.loop = true
+    const open = filter(c, 'lowpass', 380, 0.2)
+    open.frequency.setValueAtTime(380, t)
+    open.frequency.exponentialRampToValueAtTime(rand(1050, 1450), t + rise)
+    open.frequency.exponentialRampToValueAtTime(420, end)
     const g = c.createGain()
-    g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(peak, t + 0.8)
-    g.gain.setValueAtTime(peak, t + 2.2)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 4.6)
-    dark.connect(g)
-    g.connect(level(c, 0.3)).connect(k.out)
-    g.connect(k.wet)
-    // A triangle wave has the overtones a phone speaker can actually play.
-    for (const [mult, amount, type] of [[1, 1, 'triangle'], [2, 0.3, 'sine']] as const) {
-      const osc = c.createOscillator()
-      osc.type = type
-      osc.frequency.value = hz * mult
-      osc.connect(level(c, amount)).connect(dark)
-      osc.start(t)
-      osc.stop(t + 4.7)
-    }
-  }
-  k.every(3.5, () => rand(17, 26), (t) => {
-    horn(t, 155.56, 0.04)
-    // Sometimes a second, lower horn answers from further off.
-    if (Math.random() < 0.6) horn(t + 5.2, 138.59, 0.022)
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(peak * 0.04, t + 0.4)
+    g.gain.exponentialRampToValueAtTime(peak, t + rise)
+    g.gain.exponentialRampToValueAtTime(peak * 0.04, end)
+    g.gain.linearRampToValueAtTime(0, end + 0.4)
+    body.connect(open).connect(filter(c, 'highpass', 200, 0.3)).connect(g)
+    g.connect(k.out)
+    g.connect(level(c, 0.25)).connect(k.wet)
+    body.start(t, rand(0, 8))
+    body.stop(end + 0.5)
+
+    // Foam: a thin hiss as the water runs up the sand and sinks in.
+    const foam = c.createBufferSource()
+    foam.buffer = buf
+    foam.loop = true
+    const fg = c.createGain()
+    const foamStart = t + rise * 0.7
+    const foamEnd = t + rise + fall * 0.8
+    fg.gain.setValueAtTime(0, foamStart)
+    fg.gain.linearRampToValueAtTime(peak * 0.11, t + rise + 0.6)
+    fg.gain.linearRampToValueAtTime(0, foamEnd)
+    foam.connect(filter(c, 'bandpass', 3000, 0.6)).connect(filter(c, 'lowpass', 4500, 0.3)).connect(fg).connect(k.out)
+    foam.start(foamStart, rand(0, 8))
+    foam.stop(foamEnd + 0.1)
   })
 
-  k.every(12, () => rand(22, 38), (t) => {
+  k.every(14, () => rand(40, 70), (t) => {
     const partials: [mult: number, gain: number, seconds: number][] = [
-      [1, 0.011, 3.6],
-      [2.76, 0.004, 2.1],
-      [5.4, 0.0015, 1.2],
+      [1, 0.006, 3.2],
+      [2, 0.0018, 1.8],
     ]
     for (const [mult, gain, seconds] of partials) {
       const osc = c.createOscillator()
-      osc.frequency.value = 659.25 * mult
+      osc.frequency.value = 587.33 * mult
       const g = c.createGain()
       g.gain.setValueAtTime(0.0001, t)
-      g.gain.exponentialRampToValueAtTime(gain, t + 0.01)
+      g.gain.exponentialRampToValueAtTime(gain, t + 0.02)
       g.gain.exponentialRampToValueAtTime(0.0001, t + seconds)
       osc.connect(g)
-      g.connect(level(c, 0.3)).connect(k.out)
+      g.connect(level(c, 0.2)).connect(k.out)
       g.connect(k.wet)
       osc.start(t)
       osc.stop(t + seconds + 0.05)
@@ -217,7 +155,7 @@ function morning(k: Kit) {
   })
 }
 
-export const beds: Record<Air, (k: Kit) => void> = { chord, water, morning }
+export const beds: Record<Air, (k: Kit) => void> = { morning }
 
 /** Wires a bed's dry and reverb paths into `master`. Shared by the page and the offline level check. */
 export function makeKit(c: BaseAudioContext, master: AudioNode, hold: Kit['hold'], every: Every): Kit {
@@ -230,8 +168,8 @@ export function makeKit(c: BaseAudioContext, master: AudioNode, hold: Kit['hold'
 
 const FADE_IN = 4
 const FADE_OUT = 1.2
-// Measured so all three sit at the same quiet level (about -32 dB), well under the tap sounds.
-export const trims: Record<Air, number> = { chord: 0.35, water: 2.6, morning: 1.45 }
+// Measured: this lands the bed near -38 dB, far under the button pop.
+export const trims: Record<Air, number> = { morning: 3.5 }
 
 type Live = { kind: Air; c: AudioContext; master: GainNode; sources: AudioScheduledSourceNode[]; timer: number }
 let live: Live | null = null

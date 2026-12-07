@@ -170,7 +170,7 @@ export default function Chat({ open, onClose, presetJob }: Props) {
     setStep(id)
     setReady(true)
     busy.current = false
-    if (id === 'done' || id === 'call') sound.shine()
+    if (id === 'done' || id === 'call') sound.done()
     // Don't pop the phone keyboard for chip-only steps.
     if (stepFor(id, a).input && window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus({ preventScroll: true })
   }
