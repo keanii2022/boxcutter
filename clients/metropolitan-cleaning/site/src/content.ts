@@ -94,12 +94,8 @@ export const services: Service[] = [
   },
 ]
 
-export const steps = [
-  { title: 'Tell us the job', line: 'Type, size, place and date. About a minute in the quote chat, or call.' },
-  { title: 'Free walkthrough', line: 'We see the site, then send you a quote.' },
-  { title: 'We clean', line: 'The crew shows up on the day and works the list.' },
-  { title: 'Walk it together', line: 'You check the work with us before we call it done.' },
-]
+// The owner's process, confirmed 2026-12-06. One quiet line under the hero button.
+export const promises = ['Free walkthrough', 'Written quote', 'Final walk with you']
 
 // Real crew media only. To fill a slot: drop the file in public/photos/ and set src (and kind: 'video' for clips).
 export type PhotoSlot = { label: string; src?: string; alt?: string; kind?: 'photo' | 'video' }

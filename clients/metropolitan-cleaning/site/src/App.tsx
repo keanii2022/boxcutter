@@ -4,7 +4,7 @@ import Chat from './components/Chat'
 import { ArrowRight, CameraIcon, MoonIcon, PhoneIcon, SunIcon } from './components/Icons'
 import LogoStage from './components/LogoStage'
 import ServiceSheet from './components/ServiceSheet'
-import { photoSlots, services, steps, type Service } from './content'
+import { photoSlots, promises, services, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
 import { setSound, sound, useSound } from './sound'
 import { setTheme, themedArt, useTheme } from './theme'
@@ -13,7 +13,6 @@ type SheetState = { kind: 'service'; slug: string } | { kind: 'chat'; job: Servi
 
 const NAV = [
   { id: 'services', label: 'Services' },
-  { id: 'how', label: 'How it works' },
   { id: 'contact', label: 'Contact' },
 ]
 const NAV_IDS = NAV.map((n) => n.id)
@@ -138,6 +137,7 @@ export default function App() {
                   <span className="hidden md:inline">{business.phoneDisplay}</span>
                 </a>
               </div>
+              <p className="promises">{promises.join(' · ')}</p>
               <div className="status">
                 <span className="inline-flex items-center gap-2">
                   <i className="status-dot" style={{ background: status.open ? '#34c759' : 'var(--ink-3)' }} />
@@ -194,29 +194,6 @@ export default function App() {
                   </span>
                 </button>
               ))}
-            </div>
-          </section>
-
-          {/* ---------- how a job runs ---------- */}
-          <section id="how" className="section !pt-0" aria-labelledby="how-title">
-            <div className="wrap">
-              <div className="reveal mb-8 grid gap-3 md:mb-12">
-                <p className="eyebrow">How it works</p>
-                <h2 id="how-title" className="h2">
-                  How a job runs.
-                </h2>
-              </div>
-              <ol className="steps">
-                {steps.map((s, i) => (
-                  <li key={s.title} className="step reveal" style={{ ['--d' as string]: `${i * 60}ms` }}>
-                    <span className="step-n">{i + 1}</span>
-                    <div>
-                      <p className="h3 m-0">{s.title}</p>
-                      <p className="muted m-0 mt-1.5 text-[16px]">{s.line}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
             </div>
           </section>
 

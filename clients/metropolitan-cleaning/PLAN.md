@@ -33,6 +33,7 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 - [x] 7.2 Soft interface sounds made in the browser (tap, cloth wipe on sheets, spray on the theme switch, glass chime when a request is ready), Sound on/off in the footer, one glint on the hero button (`site/src/sound.ts`)
 - [x] 7.3 Owner's answers in: pressure washing leads the site, free walkthrough then a quote, Send by email in the chat
 - [x] 7.4 Shorter page (Keani: too much scrolling). Phone went from 5.7 screens to 3.6: the lead service keeps its full card and the other two fold into rows, bullets live in the sheets, the contractor "send four things" block is gone (the post-construction sheet already says it), empty photo slots sit three across, tighter spacing
+- [x] 7.5 "How a job runs" steps cut (Keani: reads amateur). Its promises are one quiet line under the hero button: Free walkthrough · Written quote · Final walk with you (`promises` in `content.ts`). Page is now about 3 phone screens
 - [ ] 8. Rest of the owner answers (below), then real photos, then requests sent straight from the site (needs a form service account)
 - [ ] 9. Deploy (domain, hosting) — Keani's call
 

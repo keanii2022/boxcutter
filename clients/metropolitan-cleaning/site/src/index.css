@@ -250,33 +250,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 .tag { display: inline-flex; align-self: flex-start; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--red-text); }
 
-/* ---------- steps ---------- */
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; position: relative; }
-.step { display: grid; grid-template-columns: 44px 1fr; gap: 14px; position: relative; align-content: start; }
-.step-n { font-size: 28px; font-weight: 700; color: var(--red-text); line-height: 1; font-variant-numeric: tabular-nums; position: relative; z-index: 1; background: var(--bg); padding-bottom: 6px; }
-.steps::before { content: ""; position: absolute; left: 9px; top: 34px; bottom: 30px; width: 1px; background: var(--hairline); }
-@media (min-width: 900px) {
-  .steps { grid-template-columns: repeat(4, 1fr); gap: 32px; }
-  .steps::before { left: 0; right: 0; top: 14px; bottom: auto; width: auto; height: 1px; }
-  .step { grid-template-columns: 1fr; gap: 16px; }
-  .step-n { justify-self: start; padding: 0 14px 0 0; }
-}
-
-/* The red line fills in as the steps scroll past. Without scroll timelines it just stays grey. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .steps::after {
-      content: ""; position: absolute; left: 9px; top: 34px; bottom: 30px; width: 1px; background: var(--red-text);
-      transform-origin: top; animation: fill-y linear both; animation-timeline: view(); animation-range: entry 35% cover 65%;
-    }
-    @media (min-width: 900px) {
-      .steps::after { left: 0; right: 0; top: 14px; bottom: auto; width: auto; height: 1px; transform-origin: left; animation-name: fill-x; animation-range: entry 20% cover 45%; }
-    }
-  }
-}
-@keyframes fill-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-@keyframes fill-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-
 /* ---------- photo slots ---------- */
 .slot {
   position: relative; border-radius: var(--r-lg); overflow: hidden;
@@ -418,6 +391,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .hero-copy > :nth-child(4) { animation-delay: 180ms; }
 .hero-copy > :nth-child(5) { animation-delay: 240ms; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.promises { margin: -8px 0 0; font-size: 13.5px; letter-spacing: 0.01em; color: var(--ink-3); }
+@media (min-width: 900px) { .promises { margin-top: -14px; font-size: 14px; } }
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 14px; color: var(--ink); }
 
 /* ---------- contractor checklist ---------- */
