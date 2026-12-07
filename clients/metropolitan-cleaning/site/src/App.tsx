@@ -6,6 +6,7 @@ import { CameraIcon, MoonIcon, PhoneIcon, SunIcon } from './components/Icons'
 import LogoStage from './components/LogoStage'
 import PhotoAsk from './components/PhotoAsk'
 import Services from './components/Services'
+import Why from './components/Why'
 import { beforeAfter, photoSlots, promises, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
 import { setSound, sound, useSound } from './sound'
@@ -147,7 +148,9 @@ export default function App() {
                   <i className="status-dot" style={{ background: status.open ? '#34c759' : 'var(--ink-3)' }} />
                   {status.text}
                 </span>
-                <span className="font-semibold">{business.emergency}.</span>
+                <a href={business.phoneHref} className="font-semibold underline decoration-[color:var(--line-strong)] underline-offset-4">
+                  Emergency? Call.
+                </a>
               </div>
             </div>
           </section>
@@ -163,6 +166,13 @@ export default function App() {
               </div>
             </div>
             <Services onQuote={quote} />
+          </section>
+
+          {/* ---------- why Metropolitan ---------- */}
+          <section className="section !pt-0" aria-label="Why Metropolitan">
+            <div className="wrap">
+              <Why />
+            </div>
           </section>
 
           {/* ---------- start with a photo ---------- */}
@@ -237,8 +247,14 @@ export default function App() {
                     <span>{business.hoursLabel}</span>
                   </div>
                   <div>
+                    <span className="muted">Sunday</span>
+                    <span>Closed</span>
+                  </div>
+                  <div>
                     <span className="muted">Emergencies</span>
-                    <span>7 days a week</span>
+                    <a href={business.phoneHref} className="tnum">
+                      Call {business.phoneDisplay}
+                    </a>
                   </div>
                   <div>
                     <span className="muted">Based in</span>

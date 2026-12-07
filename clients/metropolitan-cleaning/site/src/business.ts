@@ -9,39 +9,39 @@ export const business = {
   email: 'antezanamcc@gmail.com',
   city: 'San Francisco',
   area: 'Up to 100 miles around SF',
-  hoursLabel: 'Mon–Fri, 8am–5pm',
-  // From the owner (2026-12-06). Office hours stay weekdays; emergencies are any day.
-  emergency: 'Emergency service, 7 days a week',
+  // From the owner (2026-12-06): Monday to Saturday 3am–9pm, closed Sunday.
+  hoursLabel: 'Mon–Sat, 3am–9pm',
   years: '25+',
 }
 
-// Office hours in San Francisco time: weekdays 8:00–17:00.
-export function isOpenNow(now = new Date()): boolean {
+const OPENS = 3
+const CLOSES = 21
+
+function sfClock(now: Date): { weekday: string; hour: number } {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Los_Angeles',
     weekday: 'short',
     hour: 'numeric',
     hourCycle: 'h23',
   }).formatToParts(now)
-  const weekday = parts.find((p) => p.type === 'weekday')?.value ?? ''
-  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0)
-  const weekend = weekday === 'Sat' || weekday === 'Sun'
-  return !weekend && hour >= 8 && hour < 17
+  return {
+    weekday: parts.find((p) => p.type === 'weekday')?.value ?? '',
+    hour: Number(parts.find((p) => p.type === 'hour')?.value ?? 0),
+  }
 }
 
-// Short status line for the hero and contact block, in San Francisco time.
+// Open Monday to Saturday 3:00–21:00, San Francisco time.
+export function isOpenNow(now = new Date()): boolean {
+  const { weekday, hour } = sfClock(now)
+  return weekday !== 'Sun' && hour >= OPENS && hour < CLOSES
+}
+
+// Short status line for the hero, in San Francisco time.
 export function statusLine(now = new Date()): { open: boolean; text: string } {
-  if (isOpenNow(now)) return { open: true, text: 'Open now until 5pm' }
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Los_Angeles',
-    weekday: 'short',
-    hour: 'numeric',
-    hourCycle: 'h23',
-  }).formatToParts(now)
-  const weekday = parts.find((p) => p.type === 'weekday')?.value ?? ''
-  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0)
-  const beforeOpening = hour < 8 && weekday !== 'Sat' && weekday !== 'Sun'
-  const nextIsMonday = weekday === 'Sat' || weekday === 'Sun' || (weekday === 'Fri' && !beforeOpening)
-  const when = beforeOpening ? 'today at 8am' : nextIsMonday ? 'Monday at 8am' : 'tomorrow at 8am'
+  if (isOpenNow(now)) return { open: true, text: 'Open now until 9pm' }
+  const { weekday, hour } = sfClock(now)
+  const beforeOpening = weekday !== 'Sun' && hour < OPENS
+  const nextIsMonday = weekday === 'Sun' || (weekday === 'Sat' && !beforeOpening)
+  const when = beforeOpening ? 'today at 3am' : nextIsMonday ? 'Monday at 3am' : 'tomorrow at 3am'
   return { open: false, text: `Closed now. Opens ${when}` }
 }

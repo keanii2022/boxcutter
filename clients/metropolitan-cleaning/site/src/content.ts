@@ -93,6 +93,14 @@ export const services: Service[] = [
   },
 ]
 
+// Why pick Metropolitan: only things the owner has confirmed (2026-12-06). One shows at a time.
+export const reasons: { lead: string; rest: string }[] = [
+  { lead: '25+ years', rest: 'in San Francisco' },
+  { lead: 'Emergency service', rest: 'just call' },
+  { lead: 'Free walkthrough', rest: 'and a written quote' },
+  { lead: 'A final walk', rest: 'of the job, with you' },
+]
+
 // The owner's process, confirmed 2026-12-06. One quiet line under the hero button.
 export const promises = ['Free walkthrough', 'Written quote', 'Final walk with you']
 

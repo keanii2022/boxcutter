@@ -96,23 +96,27 @@ describe('details', () => {
   })
 })
 
-describe('office hours (San Francisco time)', () => {
+describe('hours (San Francisco time)', () => {
   // 2026-12-07 is a Monday. PST is UTC-8.
-  it('is open on a weekday morning', () => {
-    expect(isOpenNow(new Date('2026-12-07T18:00:00Z'))).toBe(true) // 10am
-    expect(statusLine(new Date('2026-12-07T18:00:00Z')).text).toBe('Open now until 5pm')
+  it('is open from 3am', () => {
+    const fourAm = new Date('2026-12-07T12:00:00Z') // Mon 4am
+    expect(isOpenNow(fourAm)).toBe(true)
+    expect(statusLine(fourAm).text).toBe('Open now until 9pm')
   })
-  it('is closed at 5pm, opens tomorrow', () => {
-    const fivePm = new Date('2026-12-08T01:00:00Z') // Mon 5pm
-    expect(isOpenNow(fivePm)).toBe(false)
-    expect(statusLine(fivePm).text).toBe('Closed now. Opens tomorrow at 8am')
+  it('before 3am says today', () => {
+    const twoAm = new Date('2026-12-07T10:00:00Z') // Mon 2am
+    expect(isOpenNow(twoAm)).toBe(false)
+    expect(statusLine(twoAm).text).toBe('Closed now. Opens today at 3am')
   })
-  it('before opening says today', () => {
-    expect(statusLine(new Date('2026-12-07T14:00:00Z')).text).toBe('Closed now. Opens today at 8am') // Mon 6am
+  it('is closed at 9pm, opens tomorrow', () => {
+    const ninePm = new Date('2026-12-08T05:00:00Z') // Mon 9pm
+    expect(isOpenNow(ninePm)).toBe(false)
+    expect(statusLine(ninePm).text).toBe('Closed now. Opens tomorrow at 3am')
   })
-  it('Friday night and weekends point to Monday', () => {
-    expect(statusLine(new Date('2026-12-05T03:00:00Z')).text).toBe('Closed now. Opens Monday at 8am') // Fri 7pm
-    expect(statusLine(new Date('2026-12-05T20:00:00Z')).text).toBe('Closed now. Opens Monday at 8am') // Sat noon
-    expect(statusLine(new Date('2026-12-06T20:00:00Z')).text).toBe('Closed now. Opens Monday at 8am') // Sun noon
+  it('is open Saturday, then points to Monday', () => {
+    expect(isOpenNow(new Date('2026-12-05T20:00:00Z'))).toBe(true) // Sat noon
+    expect(statusLine(new Date('2026-12-06T06:00:00Z')).text).toBe('Closed now. Opens Monday at 3am') // Sat 10pm
+    expect(statusLine(new Date('2026-12-06T20:00:00Z')).text).toBe('Closed now. Opens Monday at 3am') // Sun noon
+    expect(statusLine(new Date('2026-12-07T09:00:00Z')).text).toBe('Closed now. Opens today at 3am') // Mon 1am
   })
 })
