@@ -32,7 +32,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
     await wait(2500)
     await page.screenshot({ path: `${OUT}/${name}-1-hero.png` })
 
-    // Wash the hero slab: drag across it in rows, then the quote button should light up
+    // Wash the slab under the hero: drag across it in rows, then a quote button should light up
+    // The slab bobs, so Playwright never sees it as stable: scroll by hand
+    await page.evaluate(() => document.querySelector('.wash').scrollIntoView({ block: 'center' })); await wait(1900)
     const slab = await page.locator('.wash-canvas').boundingBox()
     if (slab) {
       for (let row = 0.22; row < 0.85; row += 0.1) {
@@ -42,8 +44,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
         await page.mouse.up()
       }
       await wait(1400)
-      await page.screenshot({ path: `${OUT}/${name}-1b-hero-washed.png` })
-      const lit = await page.locator('.hero-copy .btn-red.lit').count()
+      await page.screenshot({ path: `${OUT}/${name}-1b-washed.png` })
+      const lit = await page.locator('.btn-red.lit').count()
       console.log(`[${name}] washing lights the quote button: ${lit ? 'yes' : 'NO'}`)
     } else console.log(`[${name}] wash slab: MISSING`)
 

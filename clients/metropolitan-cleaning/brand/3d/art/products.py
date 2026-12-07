@@ -366,7 +366,13 @@ def pressure():
 
     # grime: near-black, mottled, a hint of brown
     # in the bright studio near-black grime reads as a hole in the page, so it sits a few stops up
-    grime_lo, grime_hi = ((0.06, 0.052, 0.042, 1), (0.105, 0.09, 0.07, 1)) if LIGHT else ((0.02, 0.018, 0.015, 1), (0.045, 0.039, 0.03, 1))
+    # on black, an all-grime slab with no washed lane beside it disappears, so the wash pair gets the lifted grime too
+    if WASH and not LIGHT:
+        grime_lo, grime_hi = (0.12, 0.104, 0.084, 1), (0.21, 0.18, 0.14, 1)
+    elif LIGHT:
+        grime_lo, grime_hi = (0.06, 0.052, 0.042, 1), (0.105, 0.09, 0.07, 1)
+    else:
+        grime_lo, grime_hi = (0.02, 0.018, 0.015, 1), (0.045, 0.039, 0.03, 1)
     grime_col = mix_color(nt, ramp(nt, noise(nt, obj, 2.2, 8, 0.72), 0.3, 0.7), grime_lo, grime_hi)
     grime_col = mix_color(nt, math_op(nt, 'MULTIPLY', stones, 0.25), grime_col, (0.1, 0.095, 0.085, 1))
 

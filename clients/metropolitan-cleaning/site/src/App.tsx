@@ -117,8 +117,8 @@ export default function App() {
           {/* ---------- hero ---------- */}
           <section className="wrap grid items-center gap-1 pb-4 pt-1 md:min-h-[min(74svh,680px)] md:grid-cols-12 md:gap-10 md:pb-4 md:pt-10">
             <div className="md:order-2 md:col-span-5">
-              <div className="mx-auto w-full max-w-[380px] md:max-w-[520px]">
-                <WashStage paused={!!sheet} onClean={() => setWashed(true)} />
+              <div className="mx-auto w-[58vw] max-w-[250px] md:w-full md:max-w-[420px]">
+                <LogoStage paused={!!sheet} />
               </div>
             </div>
             <div className="hero-copy grid gap-5 md:order-1 md:col-span-7 md:gap-7">
@@ -134,7 +134,7 @@ export default function App() {
                 Sidewalks, storefronts, garages and exteriors. Commercial cleaning and post-construction cleanup too.
               </p>
               <div ref={heroCta} className="mt-1 grid grid-cols-[1fr_auto] gap-3 md:flex">
-                <button className={`btn btn-red glint md:min-w-[190px] ${washed ? 'lit' : ''}`} onClick={() => quote()}>
+                <button className="btn btn-red glint md:min-w-[190px]" onClick={() => quote()}>
                   Get a quote
                 </button>
                 <a className="btn glass tnum" href={business.phoneHref} aria-label={`Call ${business.phoneDisplay}`}>
@@ -154,8 +154,29 @@ export default function App() {
             </div>
           </section>
 
+          {/* ---------- wash it yourself ---------- */}
+          <section className="section" aria-labelledby="wash-title">
+            <div className="wrap grid items-center gap-3 md:grid-cols-12 md:gap-10">
+              <div className="reveal grid gap-3 md:order-2 md:col-span-5 md:gap-5">
+                <p className="eyebrow">Try it</p>
+                <h2 id="wash-title" className="h2">
+                  See it come clean.
+                </h2>
+                <p className="lede hidden md:block">We do this for storefronts, garages, walkways and building exteriors.</p>
+                <button className={`btn btn-red glint hidden justify-self-start md:inline-flex md:min-w-[190px] ${washed ? 'lit' : ''}`} onClick={() => quote('pressure')}>
+                  Get a quote
+                </button>
+              </div>
+              <div className="md:order-1 md:col-span-7">
+                <div className="mx-auto w-full max-w-[380px] md:max-w-[560px]">
+                  <WashStage paused={!!sheet} onClean={() => setWashed(true)} />
+                </div>
+              </div>
+            </div>
+          </section>
+
           {/* ---------- services ---------- */}
-          <section id="services" className="section" aria-labelledby="services-title">
+          <section id="services" className="section !pt-0" aria-labelledby="services-title">
             <div className="wrap">
               <div className="reveal mb-7 grid gap-3 md:mb-10">
                 <p className="eyebrow">Services</p>
@@ -209,9 +230,6 @@ export default function App() {
           {/* ---------- contact ---------- */}
           <section id="contact" ref={contactRef} className="section !pt-0" aria-labelledby="contact-title">
             <div className="wrap">
-              <div className="reveal mx-auto mb-2 w-[34vw] max-w-[150px] md:mb-4 md:max-w-[190px]">
-                <LogoStage paused={!!sheet} />
-              </div>
               <div className="glass reveal grid gap-8 p-6 md:grid-cols-2 md:gap-12 md:p-10">
                 <div className="grid content-start gap-5">
                   <p className="eyebrow">Contact</p>
@@ -274,7 +292,7 @@ export default function App() {
           <a className="btn glass" href={business.phoneHref} aria-label={`Call ${business.phoneDisplay}`}>
             <PhoneIcon /> Call
           </a>
-          <button className="btn btn-red" onClick={() => quote()}>
+          <button className={`btn btn-red glint ${washed ? 'lit' : ''}`} onClick={() => quote()}>
             Get a quote
           </button>
         </div>
