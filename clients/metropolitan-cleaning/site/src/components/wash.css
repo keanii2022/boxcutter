@@ -52,6 +52,9 @@
   transition: opacity 0.6s var(--ease);
 }
 .wash[data-ready] .wash-canvas { opacity: 1; }
+/* While there's grime left the slab keeps the finger: scrubbing goes every direction, and a page
+   that scrolls under it breaks the wash. Once it's clean, swipes over it scroll the page again. */
+.wash[data-dirty] .wash-canvas { touch-action: none; }
 
 .wash-shine {
   position: absolute;

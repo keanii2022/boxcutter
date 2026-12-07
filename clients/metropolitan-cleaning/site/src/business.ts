@@ -10,6 +10,8 @@ export const business = {
   city: 'San Francisco',
   area: 'Up to 100 miles around SF',
   hoursLabel: 'Mon–Fri, 8am–5pm',
+  // From the owner (2026-12-06). Office hours stay weekdays; emergencies are any day.
+  emergency: 'Emergency service, 7 days a week',
   years: '25+',
 }
 

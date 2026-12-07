@@ -523,6 +523,7 @@ export default function WashStage({ onClean, paused = false }: Props) {
       className="wash"
       data-ready={phase !== 'loading' && phase !== 'failed' ? '' : undefined}
       data-failed={phase === 'failed' ? '' : undefined}
+      data-dirty={phase === 'dirty' ? '' : undefined}
       data-still={paused || !onScreen ? '' : undefined}
     >
       <div className="wash-stage">

@@ -3,7 +3,8 @@ import { CameraIcon, MailIcon, MessageIcon } from './Icons'
 
 // Phones can open their texting app; the visitor adds the photo there (a link cannot attach one).
 const canText = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
-const OPENER = 'Hi, here’s a photo of what needs cleaning:'
+// Blank lines to fill in, so the owner gets a name and a place with the photo instead of a bare picture.
+const OPENER = ['Hi, here’s a photo of what needs cleaning.', '', 'Name: ', 'Address: ', 'What it is: ', 'Best time to call: '].join('\n')
 
 // The lowest-effort way to start: no form, just a photo of the spot.
 export default function PhotoAsk() {

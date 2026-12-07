@@ -6,7 +6,6 @@ import { CameraIcon, MoonIcon, PhoneIcon, SunIcon } from './components/Icons'
 import LogoStage from './components/LogoStage'
 import PhotoAsk from './components/PhotoAsk'
 import Services from './components/Services'
-import WashStage from './components/WashStage'
 import { beforeAfter, photoSlots, promises, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
 import { setSound, sound, useSound } from './sound'
@@ -22,7 +21,6 @@ const NAV_IDS = NAV.map((n) => n.id)
 
 export default function App() {
   const [sheet, setSheet] = useState<SheetState>(null)
-  const [washed, setWashed] = useState(false)
   const [pairBroken, setPairBroken] = useState(false)
   const onPairFail = useCallback(() => setPairBroken(true), [])
   const scrolled = useScrolled()
@@ -149,34 +147,13 @@ export default function App() {
                   <i className="status-dot" style={{ background: status.open ? '#34c759' : 'var(--ink-3)' }} />
                   {status.text}
                 </span>
-                {!status.open && <span className="muted">Text a quote request any time.</span>}
-              </div>
-            </div>
-          </section>
-
-          {/* ---------- wash it yourself ---------- */}
-          <section className="section" aria-labelledby="wash-title">
-            <div className="wrap grid items-center gap-3 md:grid-cols-12 md:gap-10">
-              <div className="reveal grid gap-3 md:order-2 md:col-span-5 md:gap-5">
-                <p className="eyebrow">Try it</p>
-                <h2 id="wash-title" className="h2">
-                  See it come clean.
-                </h2>
-                <p className="lede hidden md:block">We do this for storefronts, garages, walkways and building exteriors.</p>
-                <button className={`btn btn-red glint hidden justify-self-start md:inline-flex md:min-w-[190px] ${washed ? 'lit' : ''}`} onClick={() => quote('pressure')}>
-                  Get a quote
-                </button>
-              </div>
-              <div className="md:order-1 md:col-span-7">
-                <div className="mx-auto w-full max-w-[380px] md:max-w-[560px]">
-                  <WashStage paused={!!sheet} onClean={() => setWashed(true)} />
-                </div>
+                <span className="font-semibold">{business.emergency}.</span>
               </div>
             </div>
           </section>
 
           {/* ---------- services ---------- */}
-          <section id="services" className="section !pt-0" aria-labelledby="services-title">
+          <section id="services" className="section" aria-labelledby="services-title">
             <div className="wrap">
               <div className="reveal mb-7 grid gap-3 md:mb-10">
                 <p className="eyebrow">Services</p>
@@ -260,6 +237,10 @@ export default function App() {
                     <span>{business.hoursLabel}</span>
                   </div>
                   <div>
+                    <span className="muted">Emergencies</span>
+                    <span>7 days a week</span>
+                  </div>
+                  <div>
                     <span className="muted">Based in</span>
                     <span>{business.city}, CA</span>
                   </div>
@@ -292,7 +273,7 @@ export default function App() {
           <a className="btn glass" href={business.phoneHref} aria-label={`Call ${business.phoneDisplay}`}>
             <PhoneIcon /> Call
           </a>
-          <button className={`btn btn-red glint ${washed ? 'lit' : ''}`} onClick={() => quote()}>
+          <button className="btn btn-red" onClick={() => quote()}>
             Get a quote
           </button>
         </div>

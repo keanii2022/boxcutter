@@ -32,23 +32,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
     await wait(2500)
     await page.screenshot({ path: `${OUT}/${name}-1-hero.png` })
 
-    // Wash the slab under the hero: drag across it in rows, then a quote button should light up
-    // The slab bobs, so Playwright never sees it as stable: scroll by hand
-    await page.evaluate(() => document.querySelector('.wash').scrollIntoView({ block: 'center' })); await wait(1900)
-    const slab = await page.locator('.wash-canvas').boundingBox()
-    if (slab) {
-      for (let row = 0.22; row < 0.85; row += 0.1) {
-        await page.mouse.move(slab.x + slab.width * 0.12, slab.y + slab.height * row)
-        await page.mouse.down()
-        await page.mouse.move(slab.x + slab.width * 0.9, slab.y + slab.height * (row + 0.06), { steps: 14 })
-        await page.mouse.up()
-      }
-      await wait(1400)
-      await page.screenshot({ path: `${OUT}/${name}-1b-washed.png` })
-      const lit = await page.locator('.btn-red.lit').count()
-      console.log(`[${name}] washing lights the quote button: ${lit ? 'yes' : 'NO'}`)
-    } else console.log(`[${name}] wash slab: MISSING`)
-
     // Scroll through so every section reveals, then take the whole page.
     const h = await page.evaluate(() => document.documentElement.scrollHeight)
     for (let y = 0; y < h; y += 500) { await page.evaluate((yy) => window.scrollTo(0, yy), y); await wait(180) }
