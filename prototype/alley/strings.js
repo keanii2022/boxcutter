@@ -21,7 +21,7 @@ const GLIMPSES_EN = [
 
 const GLIMPSES_ES = [
   ['un barbero', 'contesta el teléfono a medio corte'], ['un contratista', 'cobra las facturas pendientes'], ['una panadería', 'toma pedidos de madrugada'],
-  ['un agente inmobiliario', 'devuelve cada llamada en minutos'], ['un dentista', 'llena las citas canceladas'], ['un food truck', 'avisa dónde está estacionado'],
+  ['un agente inmobiliario', 'devuelve cada llamada en minutos'], ['un dentista', 'llena las citas canceladas'], ['una troca de comida', 'avisa dónde está estacionada'],
   ['un negocio de una persona', 'consigue clientes nuevos para la mañana'], ['un plomero', 'agenda las emergencias de las 2am'], ['un despacho de abogados', 'escribe el boletín del mes'],
   ['un gimnasio', 'recupera a los socios que dejaron de ir'], ['un jardinero', 'encuentra las calles donde vale la pena repartir volantes'], ['un salón de uñas', 'confirma las citas de mañana'],
   ['un mecánico', 'avisa por mensaje cuando el carro está listo'], ['una terapeuta', 'maneja los cambios de cita'], ['una cafetería', 'escribe las publicaciones de la semana'],
@@ -47,7 +47,7 @@ const GLIMPSES_YOU_EN = [
 const GLIMPSES_YOU_ES = [
   ['alguien que cocina increíble', 'convierte los platos del fin de semana en un menú de catering'], ['un estilista que renta silla', 'arma su propia lista de clientes'],
   ['una enfermera con una idea aparte', 'la convierte en un plan real'], ['quien hornea los fines de semana', 'toma sus primeros pedidos de verdad'],
-  ['el que todos llaman para arreglar algo', 'empieza a cobrar como negocio'], ['un entrenador de un gimnasio grande', 'consigue clientes propios'],
+  ['el que todos llaman para arreglar algo', 'empieza a cobrar como negocio'], ['un entrenador de gimnasia', 'consigue clientes propios'],
   ['una artista con seguidores', 'abre su primera tienda'], ['una maestra con el verano libre', 'lanza su negocio de tutorías'],
   ['alguien con una libreta de ideas', 'escoge la que va a empezar'], ['un mecánico que trabaja para otro', 'abre su propio taller'],
   ['un DJ de fiestas de amigos', 'consigue eventos pagados'], ['alguien que cose para sus amigos', 'empieza a tomar pedidos pagados'],
@@ -69,6 +69,7 @@ const en = {
   'chat.contactAgain': "That doesn't look like an email or a full phone number with the area code. Mind trying again?",
   'chat.contactSaved': (v) => `Thanks, ${v.first}. Your plan keeps filling in as we talk.`, 'chip.skipName': 'Not now',
   'chat.askProblem': 'Got it. What would help your business most right now?',
+  'chat.whoAgain': "Ha, I'll help where I can. First, so I point you the right way: do you run a business, or are you thinking about starting one?",
   'chat.askWho': "Hey, I'm Jack. Do you run a business, or are you thinking about starting one?",
   'chat.askIdea': "Love that. What are you good at, or what's the idea?",
   'chip.whoBiz': 'I run one', 'chip.whoStart': 'Thinking about starting',
@@ -263,6 +264,7 @@ const es = {
   'chat.contactAgain': 'Eso no parece un correo ni un teléfono completo con lada. ¿Lo intentas otra vez?',
   'chat.contactSaved': (v) => `Gracias, ${v.first}. Tu plan se sigue llenando mientras platicamos.`, 'chip.skipName': 'Ahorita no',
   'chat.askProblem': 'Va. ¿Qué le ayudaría más a tu negocio ahorita?',
+  'chat.whoAgain': 'Ja, te ayudo en lo que pueda. Primero, para orientarte bien: ¿ya tienes un negocio o estás pensando en empezar uno?',
   'chat.askWho': 'Hola, soy Jack. ¿Ya tienes un negocio o estás pensando en empezar uno?',
   'chat.askIdea': 'Me encanta. ¿En qué eres bueno, o cuál es la idea?',
   'chip.whoBiz': 'Ya tengo uno', 'chip.whoStart': 'Pensando en empezar',

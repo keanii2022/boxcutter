@@ -30,6 +30,8 @@ const BUSINESS_CHIPS = ['chip.moreCustomers', 'chip.missedCalls', CORNER_CHIP];
 // After the price and after booking, the chat points onward so it never reads as the end of the site.
 const AFTER_PRICE_CHIPS = ['chip.book', CORNER_CHIP, REST_CHIP];
 // Free-typed answers to "run one, or thinking about starting?" that mean not started yet.
+// A clear yes to running one, in either language. Anything that is neither this nor STARTING gets asked again.
+const BUSINESS = /\b(yes|yeah|yep|yup|sure|i do|i run|i own|i have|we|my|our|business|company|shop|store|llc|inc|owner|s[ií]|tengo|mi|nuestr[oa]|negocio|empresa|tienda|due[ñn]o)\b/i;
 const STARTING = /\b(start|starting|thinking|idea|plan(ning)?|not yet|someday|one day|side|empez|pensando|idea|todav[ií]a no|planeando)/i;
 // The mock answers instantly; a short beat of dots keeps it feeling like someone typing.
 const MIN_TYPING_MS = 650;
@@ -579,8 +581,10 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       reply = () => t('chat.contactSaved', { first });
     } else if (stage === 'who') {
       // The chip text in either language, or their own words. Running one solo still counts as running one.
-      const starting = text === t('chip.whoStart', {}, 'en') || text === t('chip.whoStart', {}, 'es')
-        || (text !== t('chip.whoBiz', {}, 'en') && text !== t('chip.whoBiz', {}, 'es') && STARTING.test(text));
+      const isChip = (key) => text === t(key, {}, 'en') || text === t(key, {}, 'es');
+      const starting = isChip('chip.whoStart') || (!isChip('chip.whoBiz') && STARTING.test(text));
+      const business = isChip('chip.whoBiz') || (!starting && !text.endsWith('?') && BUSINESS.test(text));
+      if (!starting && !business) return whoAgain();
       plan.who = starting ? 'starting' : 'business';
       if (starting) mock.startingOut();
       addToPlan(yours, `${t('plan.who').toLowerCase()} · ${t(`who.${plan.who}`)}`);
@@ -772,6 +776,17 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     }
     showChips(chips);
     mainField.focus({ preventScroll: true });
+  }
+
+  // A question or an off-topic first answer: Jack answers lightly and asks again, nothing goes on the plan.
+  async function whoAgain() {
+    setThinking(true);
+    await wait(MIN_TYPING_MS);
+    setThinking(false);
+    bubble(t('chat.whoAgain'), 'jack', () => t('chat.whoAgain'));
+    busy = false;
+    setReplyField();
+    showChips(WHO_CHIPS);
   }
 
   async function askName() {
