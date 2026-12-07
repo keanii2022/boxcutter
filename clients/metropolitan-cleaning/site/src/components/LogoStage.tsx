@@ -58,6 +58,9 @@ export default function LogoStage({ paused }: { paused: boolean }) {
       role="img"
       aria-label="Metropolitan Commercial Cleaning logo"
     >
+      <div className="fog fog-back" aria-hidden="true">
+        <i />
+      </div>
       <img
         className="logo-fallback"
         src="/logo-still.webp"
@@ -74,6 +77,10 @@ export default function LogoStage({ paused }: { paused: boolean }) {
           </Suspense>
         </div>
       )}
+      <div className="fog fog-front" aria-hidden="true">
+        <i />
+        <i />
+      </div>
     </div>
   )
 }
