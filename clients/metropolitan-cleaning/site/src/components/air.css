@@ -1,0 +1,14 @@
+.air {
+  position: fixed; z-index: 44; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 66px); transform: translateX(-50%);
+  display: flex; gap: 4px; padding: 4px; max-width: calc(100vw - 16px);
+  border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg); box-shadow: 0 6px 24px rgb(0 0 0 / 0.12);
+}
+.air button {
+  min-height: 36px; padding: 0 11px; border-radius: 999px; white-space: nowrap;
+  font-size: 13px; font-weight: 600; color: var(--ink);
+}
+.air button b { opacity: 0.55; font-weight: 700; }
+.air button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
+@media (max-width: 420px) {
+  .air button { padding: 0 8px; font-size: 12px; }
+}

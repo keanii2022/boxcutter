@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { business, statusLine } from './business'
+import AirPicker from './components/AirPicker'
 import BeforeAfter from './components/BeforeAfter'
 import Chat from './components/Chat'
 import { CameraIcon, MoonIcon, PhoneIcon, SunIcon } from './components/Icons'
@@ -19,6 +20,8 @@ const NAV = [
   { id: 'contact', label: 'Contact' },
 ]
 const NAV_IDS = NAV.map((n) => n.id)
+// ?air shows a strip for trying the background sounds.
+const AIR_PICK = new URLSearchParams(location.search).has('air')
 
 export default function App() {
   const [sheet, setSheet] = useState<SheetState>(null)
@@ -294,6 +297,8 @@ export default function App() {
           </button>
         </div>
       </div>
+
+      {AIR_PICK && <AirPicker />}
 
       <Chat open={sheet?.kind === 'chat'} onClose={closeSheet} presetJob={sheet?.kind === 'chat' ? sheet.job : null} />
     </>

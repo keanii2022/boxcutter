@@ -116,6 +116,18 @@ function sprayStop() {
   src.stop(t + 0.14)
 }
 
+/** The shared audio context for longer sounds (the background beds). Null while sound is off. */
+export function soundContext(): AudioContext | null {
+  return audio()
+}
+
+export function onSoundChange(fn: () => void): () => void {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
+
+export const soundIsOn = () => enabled
+
 export const sound = {
   /** Any button: a soft water-drop tap. */
   tap: () => tone(420, 640, 70, 0.07),
