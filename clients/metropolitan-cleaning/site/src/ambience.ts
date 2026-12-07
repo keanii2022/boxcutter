@@ -256,8 +256,9 @@ function morning(k: Kit) {
       osc.stop(t + seconds + 0.05)
     }
   }
-  k.every(20, () => rand(55, 95), (t) => {
-    const gain = rand(0.0035, 0.005)
+  // Keani wanted it more often than once a minute (2026-12-07).
+  k.every(12, () => rand(24, 44), (t) => {
+    const gain = rand(0.0045, 0.0062)
     ding(t, gain)
     ding(t + 0.27, gain * 0.9)
     if (Math.random() < 0.4) ding(t + 0.27 + rand(0.5, 0.7), gain * 0.8)

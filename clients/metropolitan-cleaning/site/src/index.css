@@ -37,8 +37,10 @@
   --slot-bg: rgba(255, 255, 255, 0.6);
   --float-shadow: rgba(11, 16, 38, 0.22);
   --logo-glow: radial-gradient(55% 50% at 50% 48%, rgba(70, 120, 255, 0.2), rgba(70, 120, 255, 0.07) 45%, transparent 70%);
-  --fog-front: rgba(255, 255, 255, 0.82);
-  --fog-back: rgba(110, 140, 215, 0.2);
+  /* On a white page white fog only shows where it crosses the logo, so it gets a blue-grey body under the white. */
+  --fog-front: rgba(255, 255, 255, 0.9);
+  --fog-shade: rgba(92, 118, 190, 0.42);
+  --fog-back: rgba(96, 124, 200, 0.36);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-open: cubic-bezier(0.2, 0.8, 0.2, 1);
   --r-sm: 12px;
@@ -84,8 +86,9 @@
   --slot-bg: rgba(255, 255, 255, 0.02);
   --float-shadow: rgba(120, 140, 255, 0.16);
   --logo-glow: radial-gradient(55% 50% at 50% 48%, rgba(var(--navy), 0.9), rgba(var(--navy), 0.25) 45%, transparent 70%);
-  --fog-front: rgba(214, 224, 255, 0.3);
-  --fog-back: rgba(170, 190, 255, 0.16);
+  --fog-front: rgba(220, 228, 255, 0.36);
+  --fog-shade: rgba(160, 182, 255, 0.26);
+  --fog-back: rgba(170, 190, 255, 0.22);
 }
 
 /* Everything below sits in the components layer so Tailwind utilities (hidden, md:flex…) can override it. */
@@ -487,8 +490,8 @@ main { overflow-x: clip; }
   animation: fog-drift 80s linear infinite;
 }
 .fog-back i { background: var(--fog-back); animation-duration: 120s; animation-direction: reverse; }
-.fog-front i { background: var(--fog-front); }
-.fog-front i + i { top: 18%; height: 82%; opacity: 0.7; animation-duration: 54s; animation-delay: -21s; }
+.fog-front i { background: var(--fog-shade); }
+.fog-front i + i { background: var(--fog-front); top: 18%; height: 82%; animation-duration: 54s; animation-delay: -21s; }
 /* Desktop: a little narrower so it stays around the logo and off the headline. */
 @media (min-width: 900px) { .logo-stage > .fog { width: min(185%, 100vw); } }
 @keyframes fog-drift { to { transform: translateX(-50%); } }
