@@ -11,7 +11,10 @@ import bpy
 from mathutils import Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-shapes = json.load(open(os.path.join(HERE, 'shapes.json')))
+# LOGO=sf builds the San Francisco skyline version into logo-sf.* and leaves the original files alone.
+VARIANT = os.environ.get('LOGO', '')
+NAME = f'logo-{VARIANT}' if VARIANT else 'logo'
+shapes = json.load(open(os.path.join(HERE, f'shapes-{VARIANT}.json' if VARIANT else 'shapes.json')))
 
 # Depths in scene units (logo is 2 units wide, 1 px of the source ~ 0.00167).
 RING_HALF = 0.035
@@ -202,7 +205,7 @@ def main():
     for ob in meshes:
         print(f'{ob.name}: {len(ob.data.polygons)} faces')
 
-    out_glb = os.path.join(HERE, 'logo.glb')
+    out_glb = os.path.join(HERE, f'{NAME}.glb')
     bpy.ops.export_scene.gltf(
         filepath=out_glb, export_format='GLB', export_yup=True, export_apply=True,
         export_cameras=False, export_lights=False,
@@ -215,12 +218,12 @@ def main():
     front = camera('CamFront', (0, -8, 0), ortho_scale=2.6)
     angle = math.radians(35)
     three_q = camera('Cam34', (7.5 * math.sin(angle), -7.5 * math.cos(angle), 1.2), lens=85)
-    for cam, fname in ((three_q, 'logo-still.png'), (front, 'logo-front.png')):
+    for cam, fname in ((three_q, f'{NAME}-still.png'), (front, f'{NAME}-front.png')):
         scene.camera = cam
         scene.render.filepath = os.path.join(HERE, fname)
         bpy.ops.render.render(write_still=True)
     scene.camera = three_q
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'logo.blend'))
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, f'{NAME}.blend'))
 
 
 main()

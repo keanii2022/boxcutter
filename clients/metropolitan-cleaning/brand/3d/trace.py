@@ -12,7 +12,10 @@ import numpy as np
 from pngread import read_png
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, '..', 'logo-original.png')
+# LOGO=sf traces the San Francisco skyline version (../logo-sf.png -> shapes-sf.json) and leaves the original alone.
+VARIANT = os.environ.get('LOGO', '')
+SRC = os.path.join(HERE, '..', f'logo-{VARIANT}.png' if VARIANT else 'logo-original.png')
+OUT = os.path.join(HERE, f'shapes-{VARIANT}.json' if VARIANT else 'shapes.json')
 SIMPLIFY_PX = 0.35
 
 
@@ -169,6 +172,12 @@ def main():
     navy_field = blur(navy, 0.6)
     sky = navy.copy(); sky[top - 2:] = 0
     plate = gray_dilate(sky, halo + 1)
+    # wherever the art paints white over the ring, the backing plate has to reach, however far from navy it is
+    yy, xx = np.mgrid[0:h, 0:w]
+    rr_all = np.hypot(xx - cx, yy - cy)
+    covered = (R > 0.9) & (G > 0.9) & (rr_all < co[2] - 1.5) & (rr_all > ci[2] + 1.5)
+    covered[top - 2:] = False
+    plate = np.maximum(plate, covered.astype(plate.dtype))
     plate[top:bottom + 1, left:right + 1] = 1.0
     plate_field = blur(plate, 0.8)
 
@@ -205,7 +214,7 @@ def main():
         'plate': [to_units(l) for l in plate_loops],
         'navy': [to_units(l) for l in navy_loops],
     }
-    json.dump(data, open(os.path.join(HERE, 'shapes.json'), 'w'))
+    json.dump(data, open(OUT, 'w'))
     print(f'banner x{left}-{right} y{top}-{bottom}  ring c=({cx:.1f},{cy:.1f}) ro={co[2]:.1f} ri={ci[2]:.1f} '
           f'(centers {co[0]:.1f},{co[1]:.1f} / {ci[0]:.1f},{ci[1]:.1f})  halo={halo}px')
     print(f'plate loops {len(plate_loops)} pts {sum(map(len, plate_loops))}; '

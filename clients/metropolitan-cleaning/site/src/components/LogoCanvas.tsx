@@ -5,7 +5,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
-const MODEL = '/models/logo.glb'
+// ?logo=sf previews the San Francisco skyline version until the owner picks one.
+const MODEL = new URLSearchParams(location.search).get('logo') === 'sf' ? '/models/logo-sf.glb' : '/models/logo.glb'
 const TURN_SECONDS = 24
 const BASE_SPEED = (Math.PI * 2) / TURN_SECONDS
 
