@@ -1,11 +1,9 @@
-// The background sound, made in the browser like the tap sounds (no audio files). To hear it:
-// add ?air to the site's address and a small switch shows. Very quiet on purpose.
+// The background sound, made in the browser like the tap sounds (no audio files). It fades in
+// after the visitor's first tap and follows the Sound switch in the footer. Very quiet on purpose.
 // Voiced above ~200 Hz because phone speakers drop everything lower.
 import { onSoundChange, soundContext, soundIsOn } from './sound'
 
 export type Air = 'morning'
-
-export const airs: { id: Air; name: string }[] = [{ id: 'morning', name: 'Bay morning' }]
 
 /** Schedules a repeating one-shot: first after `firstIn` seconds, then every `gap()` seconds. */
 export type Every = (firstIn: number, gap: () => number, play: (t: number) => void) => void
@@ -83,20 +81,21 @@ function breathe(k: Kit, param: AudioParam, depth: number, seconds: number) {
 }
 
 // Bay morning: quiet surf. A far wash that never stops, slow waves that roll in, thin out and
-// pull back, and one soft bell a long way off, rarely. No horns and no held notes: Keani found
+// pull back, a gull far off now and then, and one soft bell a long way off, rarely. No horns and no held notes: Keani found
 // those daunting next to a friendly page (2026-12-07).
 function morning(k: Kit) {
   const { c } = k
   const buf = noiseBuffer(c)
 
-  const far = level(c, 0.016)
+  const far = level(c, 0.02)
   breathe(k, far.gain, 0.005, 17)
   noise(k, buf, 0).connect(filter(c, 'lowpass', 750, 0.2)).connect(filter(c, 'lowpass', 1200, 0.2)).connect(filter(c, 'highpass', 220, 0.3)).connect(far).connect(k.out)
 
-  k.every(0.8, () => rand(7, 11), (t) => {
-    const rise = rand(2.6, 3.6)
-    const fall = rand(4.6, 6.2)
-    const peak = rand(0.03, 0.048)
+  k.every(0.8, () => rand(8, 12), (t) => {
+    // Low and slow on purpose: a wave that rushes in reads as loud (Keani, 2026-12-07).
+    const rise = rand(3.8, 5)
+    const fall = rand(5, 6.5)
+    const peak = rand(0.015, 0.021)
     const end = t + rise + fall
 
     // The body of the wave opens up as it comes in and closes again as it goes out.
@@ -105,13 +104,13 @@ function morning(k: Kit) {
     body.loop = true
     const open = filter(c, 'lowpass', 380, 0.2)
     open.frequency.setValueAtTime(380, t)
-    open.frequency.exponentialRampToValueAtTime(rand(1050, 1450), t + rise)
+    open.frequency.exponentialRampToValueAtTime(rand(760, 980), t + rise)
     open.frequency.exponentialRampToValueAtTime(420, end)
     const g = c.createGain()
     g.gain.setValueAtTime(0, t)
-    g.gain.linearRampToValueAtTime(peak * 0.04, t + 0.4)
+    g.gain.linearRampToValueAtTime(peak * 0.12, t + 0.6)
     g.gain.exponentialRampToValueAtTime(peak, t + rise)
-    g.gain.exponentialRampToValueAtTime(peak * 0.04, end)
+    g.gain.exponentialRampToValueAtTime(peak * 0.12, end)
     g.gain.linearRampToValueAtTime(0, end + 0.4)
     body.connect(open).connect(filter(c, 'highpass', 200, 0.3)).connect(g)
     g.connect(k.out)
@@ -127,11 +126,59 @@ function morning(k: Kit) {
     const foamStart = t + rise * 0.7
     const foamEnd = t + rise + fall * 0.8
     fg.gain.setValueAtTime(0, foamStart)
-    fg.gain.linearRampToValueAtTime(peak * 0.11, t + rise + 0.6)
+    fg.gain.linearRampToValueAtTime(peak * 0.07, t + rise + 0.9)
     fg.gain.linearRampToValueAtTime(0, foamEnd)
     foam.connect(filter(c, 'bandpass', 3000, 0.6)).connect(filter(c, 'lowpass', 4500, 0.3)).connect(fg).connect(k.out)
     foam.start(foamStart, rand(0, 8))
     foam.stop(foamEnd + 0.1)
+  })
+
+  // One gull, far off, now and then: a couple of long mewing cries, sometimes a run of short ones after.
+  // Mostly reverb and very quiet, so it sits behind the water instead of on top of it.
+  const cry = (t: number, seconds: number, from: number, top: number, to: number, gain: number, place: AudioNode) => {
+    const osc = c.createOscillator()
+    osc.type = 'sawtooth'
+    osc.frequency.setValueAtTime(from, t)
+    osc.frequency.exponentialRampToValueAtTime(top, t + seconds * 0.28)
+    osc.frequency.exponentialRampToValueAtTime(to, t + seconds)
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(gain, t + seconds * 0.22)
+    g.gain.setValueAtTime(gain, t + seconds * 0.5)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + seconds)
+    // The throat: a narrow band around the cry takes the buzz off the raw wave.
+    osc.connect(filter(c, 'bandpass', top * 1.9, 2.2)).connect(filter(c, 'lowpass', 3600, 0.3)).connect(g).connect(place)
+    osc.start(t)
+    osc.stop(t + seconds + 0.05)
+  }
+  k.every(9, () => rand(42, 75), (t) => {
+    const pitch = rand(0.9, 1.1)
+    const loud = rand(0.005, 0.0075)
+    const place = c.createGain()
+    if ('createStereoPanner' in c) {
+      const pan = c.createStereoPanner()
+      pan.pan.value = rand(-0.6, 0.6)
+      place.connect(pan)
+      pan.connect(level(c, 0.25)).connect(k.out)
+      pan.connect(k.wet)
+    } else {
+      place.connect(level(c, 0.25)).connect(k.out)
+      place.connect(k.wet)
+    }
+    let at = t
+    const mews = Math.random() < 0.5 ? 1 : 2
+    for (let i = 0; i < mews; i++) {
+      const seconds = rand(0.55, 0.72)
+      cry(at, seconds, 860 * pitch, 1340 * pitch, 940 * pitch, loud, place)
+      at += seconds + rand(0.25, 0.45)
+    }
+    if (Math.random() < 0.5) {
+      const shorts = 3 + Math.floor(Math.random() * 3)
+      for (let i = 0; i < shorts; i++) {
+        cry(at, 0.23, 1120 * pitch, 1640 * pitch, 1180 * pitch, loud * (1 - i * 0.14), place)
+        at += 0.31
+      }
+    }
   })
 
   k.every(14, () => rand(40, 70), (t) => {
@@ -168,12 +215,11 @@ export function makeKit(c: BaseAudioContext, master: AudioNode, hold: Kit['hold'
 
 const FADE_IN = 4
 const FADE_OUT = 1.2
-// Measured: this lands the bed near -38 dB, far under the button pop.
-export const trims: Record<Air, number> = { morning: 3.5 }
+// Measured: this lands the bed near -49 dB, far under the button pop. Keani turned it down three times from -38 (2026-12-07).
+export const trims: Record<Air, number> = { morning: 1.15 }
 
 type Live = { kind: Air; c: AudioContext; master: GainNode; sources: AudioScheduledSourceNode[]; timer: number }
 let live: Live | null = null
-const watchers = new Set<() => void>()
 
 function fade(l: Live, to: number, seconds: number) {
   const t = l.c.currentTime
@@ -197,8 +243,8 @@ function end(l: Live) {
   }, FADE_OUT * 1000 + 200)
 }
 
-/** Starts a bed (fading out whichever one is playing), or stops with null. Must be called from a tap. */
-export function playAir(kind: Air | null) {
+/** Starts the bed, or stops it with null. Starting must happen inside a tap. */
+function playAir(kind: Air | null) {
   if (live) {
     end(live)
     live = null
@@ -227,22 +273,21 @@ export function playAir(kind: Air | null) {
     live = { kind, c, master, sources, timer }
     fade(live, trims[kind], FADE_IN)
   }
-  watchers.forEach((fn) => fn())
 }
 
-export const currentAir = (): Air | null => live?.kind ?? null
-
-export function onAirChange(fn: () => void): () => void {
-  watchers.add(fn)
-  return () => watchers.delete(fn)
-}
-
-if (typeof document !== 'undefined') {
+/** Call once at startup. Browsers only allow sound after a tap, so the first one starts the bed. */
+export function wireAir() {
+  const start = () => {
+    document.removeEventListener('click', start, true)
+    if (!live) playAir('morning')
+  }
+  document.addEventListener('click', start, true)
   // Nothing plays to a tab nobody is looking at.
   document.addEventListener('visibilitychange', () => {
     if (live) fade(live, document.hidden ? 0 : trims[live.kind], document.hidden ? 0.6 : 2)
   })
   onSoundChange(() => {
     if (!soundIsOn()) playAir(null)
+    else if (!live) playAir('morning')
   })
 }

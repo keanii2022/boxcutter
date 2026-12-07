@@ -80,3 +80,15 @@ export const MoonIcon = (p: P) => (
     <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
   </Svg>
 )
+export const SoundOnIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9.5h3l4.5-3.5v12L7 14.5H4z" />
+    <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" />
+  </Svg>
+)
+export const SoundOffIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9.5h3l4.5-3.5v12L7 14.5H4z" />
+    <path d="m16 9.5 5 5M21 9.5l-5 5" />
+  </Svg>
+)

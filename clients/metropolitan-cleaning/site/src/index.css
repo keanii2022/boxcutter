@@ -175,15 +175,30 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .bar-links a { color: var(--ink-2); font-size: 15px; transition: color 200ms var(--ease); }
 .bar-links a:hover, .bar-links a.current { color: var(--ink); }
 .bar-phone { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; font-weight: 600; font-size: 16px; white-space: nowrap; flex: none; }
-@media (max-width: 359px) { .bar-phone { font-size: 14px; gap: 5px; padding: 0; } .bar-phone svg { width: 15px; height: 15px; } }
 .icon-btn {
   width: 44px; height: 44px; border-radius: 999px; display: inline-grid; place-items: center; flex: none;
   transition: transform 120ms var(--ease), border-color 200ms var(--ease);
 }
 .icon-btn:active { transform: scale(0.94); }
 .theme-btn { color: var(--ink-2); margin-right: -8px; }
-/* Narrow phones: the name and number need the room; the switch is also in the footer. */
-@media (max-width: 379px) { .bar .theme-btn { display: none; } }
+.sound-btn { color: var(--ink-2); }
+/* Phones: name, number, sound and light/dark all have to fit one row, so everything tightens a
+   little as the screen narrows. Under 340px the two switches live in the footer only. */
+@media (max-width: 899px) {
+  .bar-in { gap: 8px; }
+  .bar-phone { font-size: 15px; gap: 6px; padding: 0; }
+  .bar .icon-btn { width: 30px; }
+  .bar .sound-btn { margin-right: -8px; }
+  .bar .theme-btn { margin-right: -6px; }
+}
+@media (max-width: 379px) {
+  .bar-in { gap: 6px; }
+  .bar-name { font-size: 16px; }
+  .bar-phone { font-size: 14px; gap: 5px; }
+  .bar-phone svg { width: 15px; height: 15px; }
+}
+@media (max-width: 339px) { .bar .sound-btn, .bar .theme-btn { display: none; } }
+@media (hover: hover) and (pointer: fine) { .sound-btn:hover { color: var(--ink); } }
 @media (hover: hover) and (pointer: fine) { .theme-btn:hover { color: var(--ink); } }
 .foot-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; color: var(--ink-2); }
 

@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { business, statusLine } from './business'
-import AirPicker from './components/AirPicker'
 import BeforeAfter from './components/BeforeAfter'
 import Chat from './components/Chat'
-import { CameraIcon, MoonIcon, PhoneIcon, SunIcon } from './components/Icons'
+import { CameraIcon, MoonIcon, PhoneIcon, SoundOffIcon, SoundOnIcon, SunIcon } from './components/Icons'
 import LogoStage from './components/LogoStage'
 import PhotoAsk from './components/PhotoAsk'
 import Services from './components/Services'
@@ -20,8 +19,6 @@ const NAV = [
   { id: 'contact', label: 'Contact' },
 ]
 const NAV_IDS = NAV.map((n) => n.id)
-// ?air shows a strip for trying the background sounds.
-const AIR_PICK = new URLSearchParams(location.search).has('air')
 
 export default function App() {
   const [sheet, setSheet] = useState<SheetState>(null)
@@ -87,8 +84,8 @@ export default function App() {
           <div className="wrap bar-in">
             <a href="#top" onClick={(e) => jump(e, 'top')} className="flex min-w-0 items-center gap-2.5" aria-label={business.name}>
               <img src="/logo-mark.webp" alt="" width={32} height={32} className="h-8 w-8 flex-none object-contain" />
-              <span className="truncate text-[17px] font-semibold tracking-tight">
-                Metropolitan<span className="hidden text-[color:var(--ink-2)] lg:inline"> Commercial Cleaning</span>
+              <span className="bar-name truncate text-[17px] font-semibold tracking-tight">
+                MCC SF
               </span>
             </a>
             <nav className="bar-links ml-auto hidden items-center gap-7 md:flex" aria-label="Sections">
@@ -107,6 +104,9 @@ export default function App() {
             </a>
             <button className="btn btn-red pill hidden md:inline-flex" onClick={() => quote()}>
               Get a quote
+            </button>
+            <button className="icon-btn sound-btn" data-sound="none" onClick={() => setSound(!soundOn)} aria-pressed={soundOn} aria-label={soundOn ? 'Turn sound off' : 'Turn sound on'}>
+              {soundOn ? <SoundOnIcon size={20} /> : <SoundOffIcon size={20} />}
             </button>
             <button className="icon-btn theme-btn" onClick={() => setTheme(otherTheme)} aria-label={`Switch to ${otherTheme} mode`}>
               <ThemeIcon size={19} />
@@ -278,7 +278,7 @@ export default function App() {
           </span>
           <span className="flex gap-5">
             <button className="foot-link" data-sound="none" onClick={() => setSound(!soundOn)} aria-pressed={soundOn}>
-              {soundOn ? 'Sound on' : 'Sound off'}
+              {soundOn ? <SoundOnIcon size={16} /> : <SoundOffIcon size={16} />} {soundOn ? 'Sound on' : 'Sound off'}
             </button>
             <button className="foot-link" onClick={() => setTheme(otherTheme)}>
               <ThemeIcon size={16} /> {otherTheme === 'dark' ? 'Dark mode' : 'Light mode'}
@@ -296,8 +296,6 @@ export default function App() {
           </button>
         </div>
       </div>
-
-      {AIR_PICK && <AirPicker />}
 
       <Chat open={sheet?.kind === 'chat'} onClose={closeSheet} presetJob={sheet?.kind === 'chat' ? sheet.job : null} />
     </>
