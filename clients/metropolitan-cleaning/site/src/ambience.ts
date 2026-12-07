@@ -338,13 +338,21 @@ function playAir(kind: Air | null) {
   }
 }
 
+/** True once the bed is actually sounding (the browser has let audio through). */
+export const airIsPlaying = () => !!live && live.c.state === 'running'
+
 /** Call once at startup. Browsers only allow sound after a tap, so the first one starts the bed. */
 export function wireAir() {
-  const start = () => {
-    document.removeEventListener('click', start, true)
+  // iPhones only send "click" for buttons and links, so a tap on plain text or empty space never
+  // reached a click listener (Keani, 2026-12-07: sound only started from the logo). Finger-up and
+  // key presses count as a tap everywhere. The listeners stay on: after a lock screen or a call the
+  // phone can pause audio again, and the next tap brings it back.
+  const wake = () => {
+    if (!soundIsOn()) return
     if (!live) playAir('morning')
+    if (live && live.c.state !== 'running') live.c.resume().catch(() => {})
   }
-  document.addEventListener('click', start, true)
+  for (const type of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(type, wake, { capture: true, passive: true })
   // Nothing plays to a tab nobody is looking at.
   document.addEventListener('visibilitychange', () => {
     if (live) fade(live, document.hidden ? 0 : trims[live.kind], document.hidden ? 0.6 : 2)
