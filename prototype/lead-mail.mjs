@@ -1,44 +1,31 @@
-// Emails Keani each visitor's plan through Resend (resend.com). One email when the chat goes quiet,
-// and one right away if they book a call, so a single visit doesn't fill the inbox with drafts.
+// Emails Keani each visitor's plan through Resend (resend.com): right away when they book a call,
+// and once when they leave the page (the page sends a final save then, and only when the plan
+// changed since the last one), so a single visit doesn't fill the inbox with drafts.
 // Until Keani verifies boxcuttersf.com in Resend, mail has to come from onboarding@resend.dev, and
 // Resend only delivers that to the address the Resend account was made with.
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
-const QUIET_MS = 15 * 60 * 1000;
 
-export function createLeadMail({ apiKey, to, from, quietMs = QUIET_MS, endpoint = RESEND_ENDPOINT, log = console.log }) {
-  const visits = new Map();
-
-  async function sendNow(id, record, reason) {
-    const name = record.plan.Name || 'Someone';
-    const business = record.plan.Business ? ` · ${record.plan.Business}` : '';
-    const subject = `${reason === 'booked' ? 'Booked a call' : 'New plan'}: ${name}${business} (${readOf(record)})`;
-    try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to: [to], subject, html: htmlOf(record), text: textOf(record) }),
-      });
-      if (!response.ok) throw new Error(`${response.status} ${(await response.text()).slice(0, 200)}`);
-      log(`[mail] ${id} · ${subject}`);
-    } catch (error) {
-      log(`[mail] ${id} failed: ${error.message}`);
-    }
-  }
-
+export function createLeadMail({ apiKey, to, from, endpoint = RESEND_ENDPOINT, log = console.log }) {
   return {
-    note(id, record) {
-      if (!apiKey) return;
-      const visit = visits.get(id) ?? { timer: 0, bookedSent: false };
-      visits.set(id, visit);
-      clearTimeout(visit.timer);
-      if (record.booked) {
-        if (!visit.bookedSent) {
-          visit.bookedSent = true;
-          sendNow(id, record, 'booked');
-        }
-        return;
+    enabled: Boolean(apiKey),
+    async send(id, record) {
+      if (!apiKey) return false;
+      const name = record.plan.Name || 'Someone';
+      const business = record.plan.Business ? ` · ${record.plan.Business}` : '';
+      const subject = `${record.booked ? 'Booked a call' : 'New plan'}: ${name}${business} (${readOf(record)})`;
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from, to: [to], subject, html: htmlOf(record), text: textOf(record) }),
+        });
+        if (!response.ok) throw new Error(`${response.status} ${(await response.text()).slice(0, 200)}`);
+        log(`[mail] ${id} · ${subject}`);
+        return true;
+      } catch (error) {
+        log(`[mail] ${id} failed: ${error.message}`);
+        return false;
       }
-      visit.timer = setTimeout(() => sendNow(id, record, 'quiet'), quietMs);
     },
   };
 }

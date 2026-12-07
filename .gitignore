@@ -60,3 +60,10 @@ prototype/leads/
 
 # Client private notes (receipts, accounts, family details). The repo is public.
 clients/*/private/
+
+# built from prototype/alley by scripts/copy-site.mjs
+/public/site/
+
+# Old takes and test screenshots: kept locally, not in the public repo
+/prototype/alley/lab/
+/prototype/alley/shots/
