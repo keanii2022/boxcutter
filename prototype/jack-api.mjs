@@ -47,13 +47,15 @@ const LINES = {
   },
 };
 // The instructions say Jack never calls himself these; this is the backstop in code.
-const SELF_WORDS = /\b(AI|A\.I\.|IA|bot|chatbot|LLM|language model|modelo de lenguaje|inteligencia artificial|artificial intelligence)\b/i;
+const SELF_WORDS = /\b(AIs?|A\.I\.|IA|bots?|chatbots?|robots?|LLMs?|language models?|modelos? de lenguaje|inteligencia artificial|artificial intelligence)(?=$|[^\p{L}])/iu;
 const CHAT_ID = /^[a-z0-9-]{8,40}$/;
 const DAILY_MESSAGES_TOTAL = 2000;
 const PLAN_ID = /^[a-z0-9-]{8,40}$/;
+const INVISIBLE = /[\u200B-\u200F\u2028-\u202F\u2060-\u206F\uFEFF]/g;
 // The page saves a plan a couple of seconds after each change, so faster than this is a script.
 const MIN_PLAN_GAP_MS = 1000;
 const DAILY_PLAN_MAILS_PER_IP = 12;
+const DAILY_PLAN_MAILS_TOTAL = 30;
 const MAX_PLAN_FIELDS = 20;
 const MAX_FIELD_CHARS = 300;
 const MAX_TRANSCRIPT_LINES = 80;
@@ -74,7 +76,7 @@ export function createJackApi({ env = process.env, saveRecord, log = console.log
     from: env.LEAD_EMAIL_FROM || 'Jack <onboarding@resend.dev>',
     log,
   });
-  const usage = { day: today(), total: 0, byIp: new Map(), lastAt: new Map(), strikes: new Map(), lockedNames: new Map(), planAt: new Map(), plansMailed: new Map() };
+  const usage = { day: today(), total: 0, byIp: new Map(), lastAt: new Map(), strikes: new Map(), lockedNames: new Map(), planAt: new Map(), plansMailed: new Map(), mailsTotal: 0 };
 
   async function jack(body, ip) {
     // 200, not 503: no key is the expected state until Keani adds one, not an error.
@@ -84,7 +86,7 @@ export function createJackApi({ env = process.env, saveRecord, log = console.log
 
     const lines = LINES[body.lang === 'es' ? 'es' : 'en'];
     // The page keeps one id per device per day, so a reload doesn't wipe a lock.
-    const chatId = CHAT_ID.test(body.chatId) ? body.chatId : ip;
+    const chatId = typeof body.chatId === 'string' && CHAT_ID.test(body.chatId) ? body.chatId : ip;
     const name = firstName(body.name);
     const starting = body.who === 'starting';
     resetUsageDaily();
@@ -163,34 +165,37 @@ export function createJackApi({ env = process.env, saveRecord, log = console.log
   // The plan they built with Jack. A final save (they booked, or they're leaving the page) emails
   // it to Keani; saveRecord, when given, keeps every version (the Mac server writes them to disk).
   async function plan(body, ip) {
-    if (!PLAN_ID.test(String(body?.id))) return [400, { error: 'bad id' }];
+    if (typeof body?.id !== 'string' || !PLAN_ID.test(body.id)) return [400, { error: 'bad id' }];
     resetUsageDaily();
     const now = Date.now();
-    if (now - (usage.planAt.get(ip) ?? 0) < MIN_PLAN_GAP_MS) return [429, { error: 'slow down' }];
-    usage.planAt.set(ip, now);
+    if (body.final !== true && now - (usage.planAt.get(body.id) ?? 0) < MIN_PLAN_GAP_MS) return [429, { error: 'slow down' }];
+    usage.planAt.set(body.id, now);
     const record = {
       savedAt: new Date().toISOString(),
-      booked: Boolean(body.booked),
+      booked: body.booked === true,
       lang: body.lang === 'es' ? 'es' : 'en',
       plan: cappedFields(body.plan),
       facts: cappedFields(body.facts),
       transcript: cappedTranscript(body.transcript),
     };
-    // Each final save is an email, so one network gets only so many a day.
-    let final = Boolean(body.final);
+    // Each final save is an email, so one network, and the site as a whole, gets only so many a day.
+    let final = body.final === true;
     if (final) {
       const mails = usage.plansMailed.get(ip) ?? 0;
-      if (mails >= DAILY_PLAN_MAILS_PER_IP) final = false;
-      else usage.plansMailed.set(ip, mails + 1);
+      if (mails >= DAILY_PLAN_MAILS_PER_IP || usage.mailsTotal >= DAILY_PLAN_MAILS_TOTAL) final = false;
+      else {
+        usage.plansMailed.set(ip, mails + 1);
+        usage.mailsTotal += 1;
+      }
     }
     await saveRecord?.(body.id, record);
-    log(`[plan] ${body.id}${record.booked ? ' · booked' : ''}${final ? ' · final' : ''} · ${record.plan.Name ?? 'no name'}`);
+    log(`[plan] ${body.id}${record.booked ? ' · booked' : ''}${final ? ' · final' : ''} · ${String(record.plan.Name ?? 'no name').replace(/\s+/g, ' ')}`);
     const mailed = final ? await leadMail.send(body.id, record) : false;
     return [200, { saved: true, mailed }];
   }
 
   function resetUsageDaily() {
-    if (usage.day !== today()) Object.assign(usage, { day: today(), total: 0, byIp: new Map(), lastAt: new Map(), strikes: new Map(), lockedNames: new Map(), planAt: new Map(), plansMailed: new Map() });
+    if (usage.day !== today()) Object.assign(usage, { day: today(), total: 0, byIp: new Map(), lastAt: new Map(), strikes: new Map(), lockedNames: new Map(), planAt: new Map(), plansMailed: new Map(), mailsTotal: 0 });
   }
 
   function countMessage(ip) {
@@ -241,7 +246,7 @@ function cleanHistory(raw) {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > STARTER_MESSAGE_CAP * 2 + 2) return null;
   const messages = raw
     .filter((message) => (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string')
-    .map((message) => ({ role: message.role, content: message.content.trim().slice(0, MAX_MESSAGE_CHARS) }))
+    .map((message) => ({ role: message.role, content: message.content.replace(INVISIBLE, '').trim().slice(0, MAX_MESSAGE_CHARS) }))
     .filter((message) => message.content);
   while (messages.length && messages[0].role !== 'user') messages.shift();
   return messages.length && messages.at(-1).role === 'user' ? messages : null;

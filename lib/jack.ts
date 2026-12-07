@@ -16,3 +16,12 @@ export function clientIp(request: Request) {
 export function json(status: number, payload: unknown) {
   return Response.json(payload, { status, headers: { "Cache-Control": "no-store" } });
 }
+
+// Bad or empty JSON is the caller's mistake, not a server error.
+export async function bodyOf(request: Request): Promise<unknown | null> {
+  try {
+    return await request.json();
+  } catch {
+    return null;
+  }
+}
