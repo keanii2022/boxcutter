@@ -3,7 +3,8 @@ import { CloseIcon } from './Icons'
 
 type Props = {
   open: boolean
-  onClose: () => void
+  // plain: skip the card morph (a swipe-down has already moved the sheet).
+  onClose: (plain?: boolean) => void
   title: string
   sub?: string
   id: string
@@ -106,12 +107,12 @@ export default function Sheet({ open, onClose, title, sub, id, wide, pinToKeyboa
     drag.current = null
     el.style.transition = ''
     el.style.transform = ''
-    if (dy > 120 || (dy > 40 && speed > 0.6)) onClose()
+    if (dy > 120 || (dy > 40 && speed > 0.6)) onClose(true)
   }
 
   return (
     <>
-      <div className={`scrim ${open ? 'open' : ''}`} onClick={onClose} aria-hidden="true" />
+      <div className={`scrim ${open ? 'open' : ''}`} onClick={() => onClose()} aria-hidden="true" />
       <div
         ref={ref}
         className={`sheet ${wide ? 'sheet-wide' : ''} ${open ? 'open' : ''}`}
@@ -134,7 +135,7 @@ export default function Sheet({ open, onClose, title, sub, id, wide, pinToKeyboa
             </h2>
             {sub && <p className="m-0 text-[13px] leading-tight text-[color:var(--ink-3)]">{sub}</p>}
           </div>
-          <button className="icon-btn glass" onClick={onClose} aria-label="Close">
+          <button className="icon-btn glass" onClick={() => onClose()} aria-label="Close">
             <CloseIcon size={18} />
           </button>
         </div>

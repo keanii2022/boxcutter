@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { business, statusLine } from './business'
 import Chat from './components/Chat'
 import { ArrowRight, CameraIcon, MoonIcon, PhoneIcon, SunIcon } from './components/Icons'
@@ -6,6 +7,7 @@ import LogoStage from './components/LogoStage'
 import ServiceSheet from './components/ServiceSheet'
 import { photoSlots, promises, services, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
+import { withMorph } from './morph'
 import { setSound, sound, useSound } from './sound'
 import { setTheme, themedArt, useTheme } from './theme'
 
@@ -32,21 +34,50 @@ export default function App() {
   const soundOn = useSound()
   useReveal()
 
-  // Sheets live in browser history so the phone's back button closes them.
-  const openSheet = useCallback((next: NonNullable<SheetState>) => {
-    const hash = next.kind === 'chat' ? '#quote' : `#${next.slug}`
-    if (history.state?.sheet) history.replaceState({ sheet: next }, '', hash)
-    else history.pushState({ sheet: next }, '', hash)
-    setSheet(next)
-    sound.wipe()
-  }, [])
-  const closeSheet = useCallback(() => {
-    if (history.state?.sheet) history.back()
-    else setSheet(null)
+  // A service card opens up into its sheet: the card's art carries the shared name while the sheet
+  // is closed, the sheet's art carries it while open, and the browser grows one into the other.
+  const [morphSlug, setMorphSlug] = useState<string | null>(null)
+  const sheetNow = useRef<SheetState>(null)
+  const plainClose = useRef(false)
+  const showSheet = useCallback((next: SheetState, plain = false) => {
+    const cur = sheetNow.current
+    sheetNow.current = next
+    const opens = !cur && next?.kind === 'service'
+    const closes = cur?.kind === 'service' && !next
+    if (plain || !(opens || closes)) return setSheet(next)
+    // The tapped card has to carry the name before the browser takes its "before" picture.
+    if (opens) flushSync(() => setMorphSlug(next.slug))
+    withMorph(() => setSheet(next), closes)
   }, [])
 
+  // Sheets live in browser history so the phone's back button closes them.
+  const openSheet = useCallback(
+    (next: NonNullable<SheetState>) => {
+      const hash = next.kind === 'chat' ? '#quote' : `#${next.slug}`
+      if (history.state?.sheet) history.replaceState({ sheet: next }, '', hash)
+      else history.pushState({ sheet: next }, '', hash)
+      showSheet(next)
+      sound.wipe()
+    },
+    [showSheet],
+  )
+  // plain: a swipe-down already moved the sheet by hand, so it just slides away.
+  const closeSheet = useCallback(
+    (plain = false) => {
+      if (history.state?.sheet) {
+        plainClose.current = plain
+        history.back()
+      } else showSheet(null, plain)
+    },
+    [showSheet],
+  )
+
   useEffect(() => {
-    const onPop = (e: PopStateEvent) => setSheet((e.state?.sheet as SheetState) ?? null)
+    const onPop = (e: PopStateEvent) => {
+      const plain = plainClose.current
+      plainClose.current = false
+      showSheet((e.state?.sheet as SheetState) ?? null, plain)
+    }
     window.addEventListener('popstate', onPop)
     // A shared link to #quote opens the chat; closing it lands on the page.
     if (location.hash === '#quote') {
@@ -54,7 +85,7 @@ export default function App() {
       openSheet({ kind: 'chat', job: null })
     }
     return () => window.removeEventListener('popstate', onPop)
-  }, [openSheet])
+  }, [openSheet, showSheet])
 
   useEffect(() => {
     document.body.classList.toggle('locked', !!sheet)
@@ -167,7 +198,7 @@ export default function App() {
                   onClick={() => openSheet({ kind: 'service', slug: s.slug })}
                   aria-haspopup="dialog"
                 >
-                  <span className="card-art">
+                  <span className="card-art" style={!sheet && morphSlug === s.slug ? { viewTransitionName: 'service-art' } : undefined}>
                     <img
                       src={themedArt(s.art, theme)}
                       alt=""

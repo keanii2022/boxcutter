@@ -5,7 +5,7 @@ import { PhoneIcon } from './Icons'
 import { themedArt, useTheme } from '../theme'
 import Sheet from './Sheet'
 
-type Props = { service: Service | null; onClose: () => void; onQuote: (s: Service) => void }
+type Props = { service: Service | null; onClose: (plain?: boolean) => void; onQuote: (s: Service) => void }
 
 export default function ServiceSheet({ service, onClose, onQuote }: Props) {
   // Keep the last service on screen while the sheet animates out.
@@ -19,7 +19,15 @@ export default function ServiceSheet({ service, onClose, onQuote }: Props) {
       {s && (
         <>
           <div className="sheet-body">
-            <img className="sheet-art" src={themedArt(s.art, theme)} alt="" width={1280} height={800} />
+            <img
+              className="sheet-art"
+              src={themedArt(s.art, theme)}
+              alt=""
+              width={1280}
+              height={800}
+              // Shares its name with the card it came from, so the card's art grows into this one.
+              style={service ? { viewTransitionName: 'service-art' } : undefined}
+            />
             <div className="relative grid gap-6 px-5 pb-8 pt-2">
               <div className="grid gap-3">
                 <h3 className="h2" style={{ fontSize: 'clamp(28px, 6vw, 36px)' }}>

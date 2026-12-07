@@ -212,9 +212,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   transition: transform 200ms var(--ease), border-color 200ms var(--ease);
 }
 @media (min-width: 900px) { .card { padding: 28px; } }
-.card:active { transform: scale(0.98); transition-duration: 120ms; }
+/* Touch: the card lifts and its art leans in before the sheet opens. */
+.card:active { transform: scale(1.015); transition-duration: 140ms; }
+.card:active .card-art img { scale: 1.07; }
 @media (hover: hover) and (pointer: fine) {
   .card:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+  .card:hover .card-art img { scale: 1.04; }
   .card:hover .card-more { color: var(--ink); }
   .card:hover .card-more svg { transform: translateX(3px); }
 }
@@ -226,7 +229,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 .card-art { display: block; margin: -24px -24px 2px; aspect-ratio: 16 / 10; overflow: hidden; background: var(--art-bg); border-radius: var(--r-lg) var(--r-lg) 0 0; }
 @media (min-width: 900px) { .card-art { margin: -28px -28px 2px; aspect-ratio: 16 / 10; } }
-.card-art img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
+.card-art img { width: 100%; height: 100%; object-fit: cover; display: block; transition: scale 320ms var(--ease); -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
 .dot-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; color: var(--ink-2); font-size: 16px; }
 .dot-list li { display: flex; align-items: baseline; gap: 10px; }
 .dot-list li::before { content: ""; width: 5px; height: 5px; border-radius: 99px; background: var(--red); flex: none; transform: translateY(-2px); }
@@ -294,6 +297,20 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   transition: opacity 0.4s ease, transform 0.4s var(--ease-open), visibility 0s 0.4s;
 }
 .sheet.open { opacity: 1; transform: none; visibility: visible; transition: opacity 0.4s ease, transform 0.4s var(--ease-open); }
+/* A service card opens up into its sheet (see morph.ts). While that runs the sheet's own slide is off,
+   so the browser's "after" picture is the sheet fully open. */
+.morphing .sheet, .morphing .scrim { transition: none; }
+.morphing .sheet.open { view-transition-name: sheet; }
+::view-transition-group(service-art) { z-index: 2; animation-duration: 480ms; animation-timing-function: var(--ease-open); }
+::view-transition-old(service-art), ::view-transition-new(service-art) { height: 100%; object-fit: cover; animation-duration: 150ms; }
+/* The two pictures are cropped a little differently, so a slow blend shows a double image. Swap fast instead,
+   and always while the art is small: right away on the way up, at the very end on the way down. */
+:root.morph-close::view-transition-old(service-art), :root.morph-close::view-transition-new(service-art) { animation-delay: 300ms; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 320ms; }
+::view-transition-new(sheet):only-child { animation: sheet-in 440ms var(--ease-open) both; }
+::view-transition-old(sheet):only-child { animation: sheet-out 280ms ease both; }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(5%) scale(0.97); } 45% { opacity: 1; } }
+@keyframes sheet-out { to { opacity: 0; transform: translateY(4%) scale(0.98); } }
 @media (min-width: 900px) {
   .sheet { left: auto; width: 460px; border-left: 1px solid var(--hairline); transform: translateX(32px); }
   .sheet.sheet-wide { width: 560px; }
