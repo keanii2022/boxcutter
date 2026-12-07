@@ -1,0 +1,61 @@
+.welcome {
+  position: fixed; inset: 0; z-index: 90; display: block; width: 100%; height: 100%; overflow: hidden;
+  text-align: center; color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.welcome > * { position: absolute; display: block; }
+.welcome-bg { inset: 0; background: var(--bg); transition: opacity 0.8s ease 0.2s; }
+
+/* Far off: small, soft and half lost in the fog. */
+.welcome-logo {
+  left: 50%; top: 36%; width: clamp(92px, 30vw, 150px); height: auto;
+  transform: translate(-50%, -50%); opacity: 0.6; filter: blur(1.4px); will-change: transform;
+  transition: transform 1s cubic-bezier(0.3, 0.7, 0.2, 1), filter 0.7s ease;
+}
+
+.welcome-fog { left: 0; width: 100%; overflow: hidden; pointer-events: none; transition: opacity 0.9s ease, transform 1.1s ease; }
+.welcome-fog.a { top: 2%; height: 48%; }
+.welcome-fog.b { top: 24%; height: 50%; }
+.welcome-fog.c { top: 50%; height: 54%; }
+/* Each bank keeps the strip's wide shape whatever the screen: a tile is three times as long as the
+   bank is tall, and the drift moves exactly one tile so the loop has no seam. */
+.welcome-fog i {
+  --tile: 150vh;
+  position: absolute; top: 0; left: 0; width: calc(100% + var(--tile)); height: 100%; will-change: transform;
+  -webkit-mask: url(/art/fog.webp) 0 0 / var(--tile) 100% repeat-x;
+  mask: url(/art/fog.webp) 0 0 / var(--tile) 100% repeat-x;
+  background: var(--fog-shade);
+  animation: welcome-drift 90s linear infinite;
+}
+.welcome-fog.a i { background: var(--fog-back); animation-duration: 140s; animation-direction: reverse; }
+.welcome-fog.b i { background: var(--fog-front); animation-duration: 76s; animation-delay: -20s; }
+.welcome-fog.c i + i { background: var(--fog-front); top: 16%; height: 84%; animation-duration: 62s; animation-delay: -31s; }
+@keyframes welcome-drift { to { transform: translateX(calc(-1 * var(--tile))); } }
+
+.welcome-text { left: 0; right: 0; top: 57%; transition: opacity 0.35s ease, transform 0.35s ease; }
+.welcome-text b { display: block; font-size: clamp(42px, 12vw, 76px); font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.welcome-text span {
+  display: block; margin-top: 18px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-2); animation: welcome-pulse 2.2s ease-in-out infinite;
+}
+@keyframes welcome-pulse { 50% { opacity: 0.45; } }
+
+/* Leaving: the fog thins and pulls apart, the words drop away, the logo comes to the front. */
+.welcome.leaving { pointer-events: none; }
+.welcome.leaving .welcome-bg { opacity: 0; }
+.welcome.leaving .welcome-fog { opacity: 0; }
+.welcome.leaving .welcome-fog.a { transform: translateX(-14%) scale(1.5); }
+.welcome.leaving .welcome-fog.b { transform: translateX(16%) scale(1.7); }
+.welcome.leaving .welcome-fog.c { transform: translateY(18%) scale(1.6); }
+.welcome.leaving .welcome-text { opacity: 0; transform: translateY(10px); }
+.welcome.leaving .welcome-logo { filter: blur(0); animation: welcome-land 1.15s ease forwards; }
+@keyframes welcome-land { 0% { opacity: 0.6; } 45% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
+
+/* The page's own logo waits out of sight, then fades in as the flying one lands on it. */
+.logo-stage { transition: opacity 0.45s ease; }
+.welcome-up .logo-stage { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-fog i, .welcome-text span { animation: none; }
+  .welcome.leaving .welcome-fog { transform: none; }
+  .welcome-logo { transition: none; }
+}

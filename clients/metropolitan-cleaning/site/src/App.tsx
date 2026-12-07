@@ -6,6 +6,7 @@ import { CameraIcon, MoonIcon, PhoneIcon, SoundOffIcon, SoundOnIcon, SunIcon } f
 import LogoStage from './components/LogoStage'
 import PhotoAsk from './components/PhotoAsk'
 import Services from './components/Services'
+import Welcome from './components/Welcome'
 import Why from './components/Why'
 import { beforeAfter, photoSlots, promises, type Service } from './content'
 import { prefersReducedMotion, useCurrentSection, useOnScreen, useReveal, useScrolled } from './hooks'
@@ -297,6 +298,8 @@ export default function App() {
           </button>
         </div>
       </div>
+
+      <Welcome />
 
       <Chat open={sheet?.kind === 'chat'} onClose={closeSheet} presetJob={sheet?.kind === 'chat' ? sheet.job : null} />
     </>
