@@ -83,7 +83,7 @@ export default function App() {
         <header className={`bar ${scrolled ? 'scrolled' : ''}`}>
           <div className="wrap bar-in">
             <a href="#top" onClick={(e) => jump(e, 'top')} className="flex min-w-0 items-center gap-2.5" aria-label={business.name}>
-              <img src="/logo-mark.webp" alt="" width={32} height={32} className="h-8 w-8 flex-none object-contain" />
+              <img src="/logo-mark.webp" alt="" width={36} height={36} className="h-9 w-9 flex-none object-contain" />
               <span className="bar-name truncate text-[17px] font-semibold tracking-tight">
                 MCC SF
               </span>
@@ -99,18 +99,20 @@ export default function App() {
               </a>
             </nav>
             <a href={business.phoneHref} className="bar-phone tnum ml-auto md:hidden" aria-label={`Call ${business.phoneDisplay}`}>
-              <PhoneIcon size={17} />
+              <PhoneIcon />
               {business.phoneDisplay}
             </a>
             <button className="btn btn-red pill hidden md:inline-flex" onClick={() => quote()}>
               Get a quote
             </button>
-            <button className="icon-btn sound-btn" data-sound="none" onClick={() => setSound(!soundOn)} aria-pressed={soundOn} aria-label={soundOn ? 'Turn sound off' : 'Turn sound on'}>
-              {soundOn ? <SoundOnIcon size={20} /> : <SoundOffIcon size={20} />}
-            </button>
-            <button className="icon-btn theme-btn" onClick={() => setTheme(otherTheme)} aria-label={`Switch to ${otherTheme} mode`}>
-              <ThemeIcon size={19} />
-            </button>
+            <div className="bar-switches">
+              <button className="icon-btn sound-btn" data-sound="none" onClick={() => setSound(!soundOn)} aria-pressed={soundOn} aria-label={soundOn ? 'Turn sound off' : 'Turn sound on'}>
+                {soundOn ? <SoundOnIcon size={20} /> : <SoundOffIcon size={20} />}
+              </button>
+              <button className="icon-btn theme-btn" onClick={() => setTheme(otherTheme)} aria-label={`Switch to ${otherTheme} mode`}>
+                <ThemeIcon size={19} />
+              </button>
+            </div>
           </div>
         </header>
 
