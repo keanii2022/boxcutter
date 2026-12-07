@@ -151,8 +151,8 @@ export function createJackApi({ env = process.env, saveRecord, log = console.log
         }
         return { type: 'tool_result', tool_use_id: call.id, content: 'Unknown tool', is_error: true };
       });
+      if (reply.locked || (reply.book && reply.text)) break;
       conversation.push({ role: 'user', content: toolResults });
-      if (reply.locked) break;
     }
     if (reply.locked) return [200, { text: lines.locked, book: true, locked: true }];
     if (SELF_WORDS.test(reply.text)) reply.text = lines.selfCheck;
@@ -210,14 +210,30 @@ function cappedFields(raw) {
   return Object.fromEntries(Object.entries(raw)
     .filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value))
     .slice(0, MAX_PLAN_FIELDS)
-    .map(([label, value]) => [String(label).slice(0, 40), String(value).slice(0, MAX_FIELD_CHARS)]));
+    .map(([label, value]) => [String(label).slice(0, 40), withoutCardNumbers(String(value).slice(0, MAX_FIELD_CHARS))]));
 }
 
 function cappedTranscript(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.slice(-MAX_TRANSCRIPT_LINES)
     .filter((line) => line && typeof line.text === 'string')
-    .map((line) => ({ from: line.from === 'you' ? 'you' : 'jack', text: line.text.slice(0, MAX_MESSAGE_CHARS) }));
+    .map((line) => ({ from: line.from === 'you' ? 'you' : 'jack', text: withoutCardNumbers(line.text.slice(0, MAX_MESSAGE_CHARS)) }));
+}
+
+// People sometimes paste a card number into the chat; it shouldn't land in an email or on disk.
+// The checksum keeps long phone numbers (some countries' run to 13 digits) from being caught.
+function withoutCardNumbers(text) {
+  return text.replace(/\b\d(?:[ -]?\d){12,18}\b/g, (match) => (passesLuhn(match.replace(/\D/g, '')) ? '[card number removed]' : match));
+}
+
+function passesLuhn(digits) {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let digit = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) digit = digit * 2 > 9 ? digit * 2 - 9 : digit * 2;
+    sum += digit;
+  }
+  return sum % 10 === 0;
 }
 
 // Only plain text turns from the page; trimmed, capped, and starting with the visitor.
