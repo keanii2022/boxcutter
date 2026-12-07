@@ -279,14 +279,6 @@ export default function App() {
           <span>
             © {new Date().getFullYear()} {business.name} · {business.city}, CA
           </span>
-          <span className="flex gap-5">
-            <button className="foot-link" data-sound="none" onClick={() => setSound(!soundOn)} aria-pressed={soundOn}>
-              {soundOn ? <SoundOnIcon size={16} /> : <SoundOffIcon size={16} />} {soundOn ? 'Sound on' : 'Sound off'}
-            </button>
-            <button className="foot-link" onClick={toggleTheme}>
-              <ThemeIcon size={16} /> {otherTheme === 'dark' ? 'Dark mode' : 'Light mode'}
-            </button>
-          </span>
           <a className="foot-credit" href={madeBy.href} target="_blank" rel="noopener">
             {madeBy.lead} <b>{madeBy.name}</b>
           </a>
