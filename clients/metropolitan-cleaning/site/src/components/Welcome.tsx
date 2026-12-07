@@ -115,7 +115,7 @@ export default function Welcome() {
         <i />
       </span>
       <span ref={flyer} className="welcome-logo">
-        <img ref={logo} src="/logo-still.webp" alt="" width={840} height={840} draggable={false} />
+        <img ref={logo} src="/logo-front.webp" alt="" width={840} height={840} draggable={false} />
       </span>
       <span className="welcome-fog b">
         <i />

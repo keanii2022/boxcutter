@@ -68,7 +68,7 @@ export default function LogoStage({ paused }: { paused: boolean }) {
       </div>
       <img
         className="logo-fallback"
-        src="/logo-still.webp"
+        src="/logo-front.webp"
         alt=""
         width={840}
         height={840}
