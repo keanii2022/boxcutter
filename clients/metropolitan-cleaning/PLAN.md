@@ -12,7 +12,7 @@ Stack: Vite + React + TS + Tailwind v4 + three.js (R3F), in `site/`.
 - Theme: colours are tokens at the top of `site/src/index.css` (`:root` = light, `[data-theme="dark"]` = dark); the switch lives in `site/src/theme.ts`.
 
 ## Rules
-- Real facts only: phone 415-678-6348, San Francisco, Mon–Fri 8–5, 25+ years, up to 100 miles around SF (all from the current site). No testimonials, stats, certifications or client names.
+- Real facts only: phone 415-678-6348, San Francisco, Mon–Sat 3am–9pm and closed Sunday (owner, via Keani 2026-12-06), 25+ years, up to 100 miles around SF. No testimonials, stats, certifications or client names.
 - From the owner (2026-12-06): "25+ years" is right; the walkthrough is free and a quote/proposal is sent after it; he walks the finished job with the client; cleans are timed to the contractor's schedule.
 - Quote requests go to the email in `site/src/business.ts` (owner's, 2026-12-06). The chat offers "Send by email" (opens the visitor's mail app, filled in). The address is also printed in the Contact section (Keani, 2026-12-06).
 - 415-678-6348 takes text messages (Keani confirmed 2026-12-05), so "Send by text" stays the chat's main button on phones.
