@@ -5,6 +5,8 @@ body {
   overflow: hidden;
   background: #05060a;
   touch-action: none;
+  /* A sideways touchpad swipe spins the box; this stops the Mac reading it as "go back". */
+  overscroll-behavior-x: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;

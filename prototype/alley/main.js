@@ -803,7 +803,8 @@ function squirtTask(now) {
   popTask(x, y);
 }
 
-function spreadSnap(now) {
+// x/y: where the task pops from (between the fingers, or the cursor for a touchpad pinch).
+function spreadSnap(now, x = (touches[0].x + touches[1].x) / 2, y = (touches[0].y + touches[1].y) / 2) {
   pointer.squirted = true;
   // Measure from here on, so the fingers staying apart doesn't stretch it straight back out.
   pointer.pinchStartDistance = pinchDistance();
@@ -815,8 +816,6 @@ function spreadSnap(now) {
   sound.snap(1);
   sound.done();
   haptic(25);
-  const x = (touches[0].x + touches[1].x) / 2;
-  const y = (touches[0].y + touches[1].y) / 2;
   snapFlash(x, y);
   popTask(x, y);
 }
@@ -860,6 +859,10 @@ function endPrimaryGesture(now) {
 canvas.addEventListener('pointerdown', (event) => {
   flushHaptic();
   sound.unlock();
+  if (shapeHeld) {
+    letGoOfHeldShape(event.clientX, event.clientY);
+    return;
+  }
   if (!interacted) window.bcTrack('box_touched');
   markInteracted();
   loadJack();
@@ -888,6 +891,7 @@ canvas.addEventListener('pointerdown', (event) => {
     pointer.pinchStartAngle = pinchAngle();
     pointer.boxWidthPx = boxWidthOnScreen();
     pointer.squirted = false;
+    pointer.spreadArmed = false;
     retune(squeeze.spring, 'squeeze');
     updateSqueezeAxis();
     return;
@@ -979,7 +983,9 @@ canvas.addEventListener('pointermove', (event) => {
       : -(distance - pointer.pinchStartDistance) * SPREAD_GAIN / pointer.boxWidthPx;
     squeeze.target = THREE.MathUtils.clamp(pinched, -SPREAD_MAX, SQUEEZE_MAX);
     if (squeeze.target >= SQUIRT_AT && !pointer.squirted) squirtTask(now);
-    else if (squeeze.target <= -SPREAD_SNAP_AT && !pointer.squirted) spreadSnap(now);
+    // Stretched far enough, it's ready to pop a task, but holds the stretch until the fingers let go.
+    else if (squeeze.target <= -SPREAD_SNAP_AT) pointer.spreadArmed = true;
+    else if (squeeze.target > -SPREAD_SNAP_AT * 0.5) pointer.spreadArmed = false;
     // Wrapped so turning past straight up doesn't jump a full circle.
     const turned = Math.atan2(Math.sin(pinchAngle() - pointer.pinchStartAngle), Math.cos(pinchAngle() - pointer.pinchStartAngle));
     pinchTwist = THREE.MathUtils.clamp(-turned * PINCH_TWIST_PER_RADIAN, -PINCH_TWIST_MAX, PINCH_TWIST_MAX);
@@ -1008,14 +1014,18 @@ function releasePointer(event) {
   const touch = touches[slot];
 
   if (pointer.gesture === GESTURE_PINCH) {
+    pointer.spreadArmed = false;
     const tossed = tossFromPinch(event.timeStamp / 1000);
-    squeeze.target = 0;
+    // Not flung: the box keeps the shape it was pinched to until the next tap snaps it back.
+    if (!tossed && !pointer.squirted) {
+      shapeHeld = true;
+    } else {
+      squeeze.target = 0;
+      retune(squeeze.spring, 'squeezeRelease');
+      jelly.squash.v -= squeeze.spring.x * 1.5;
+      ripple(PINCH_RIPPLE_POINT, 0.018, now);
+    }
     pinchTwist = 0;
-    retune(squeeze.spring, 'squeezeRelease');
-    jelly.squash.v -= squeeze.spring.x * 1.5;
-    ripple(PINCH_RIPPLE_POINT, 0.018, now);
-    // A toss gets its whoosh and spin sound instead of the squish.
-    if (!tossed) sound.squish(0.6 + Math.abs(squeeze.spring.x));
     pointer.gesture = GESTURE_NONE;
   } else if (slot === 0 && pointer.gesture === GESTURE_PRESS) {
     // Tap: the dent springs back past flat and the whole body rings. Longer, faster presses ring harder.
@@ -1643,6 +1653,21 @@ function flingScroll() {
 window.addEventListener('wheel', (event) => {
   // Over the room's conversation the wheel scrolls the messages, not the page.
   if (entry.open || pausedBy.size > 0 || event.target.closest?.('#chat .log')) return;
+  // A sideways two-finger swipe on a touchpad spins the box, the way a two-finger twist does on a
+  // phone. preventDefault also keeps the Mac's swipe-to-go-back from firing.
+  // A touchpad pinch arrives as a wheel with ctrlKey held: squeeze or stretch the box with it.
+  if (event.ctrlKey && boxTouchable()) {
+    event.preventDefault();
+    squeezeFromPinch(event.deltaY);
+    return;
+  }
+  // While the box is still spinning, every swipe direction keeps spinning it; once it slows, an
+  // up/down swipe goes back to moving the page.
+  if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || (boxTouchable() && spinModeOn())) {
+    event.preventDefault();
+    if (boxTouchable() && !reducedMotion) spinFromSwipe(event.deltaX, event.deltaY);
+    return;
+  }
   const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1);
   const at = performance.now();
   if (at - wheelBurst.lastAt > WHEEL_BURST_GAP_MS) startGesture();
@@ -1650,7 +1675,7 @@ window.addEventListener('wheel', (event) => {
   moveGesture(pixels / window.innerHeight);
   clearTimeout(wheelBurst.timer);
   wheelBurst.timer = setTimeout(endGesture, WHEEL_BURST_GAP_MS);
-}, { passive: true });
+}, { passive: false });
 window.addEventListener('keydown', (event) => {
   if (entry.open || pausedBy.size > 0 || event.target.closest?.('input, textarea, button, a')) return;
   const direction = ['ArrowDown', 'PageDown', ' '].includes(event.key) ? 1 : ['ArrowUp', 'PageUp'].includes(event.key) ? -1 : 0;
@@ -2148,7 +2173,7 @@ function frame(now) {
   updateIdleLife(t, dt);
   updateTouchLife(t);
   updateFingerResponse(t);
-  const pinchStretch = pointer.gesture === GESTURE_PINCH ? Math.max(0, -squeeze.spring.x / SPREAD_SNAP_AT, 0.8 * squeeze.spring.x / SQUIRT_AT, Math.abs(pinchTwist) / PINCH_TWIST_MAX) : 0;
+  const pinchStretch = pointer.gesture === GESTURE_PINCH || shapeHeld ? Math.max(0, -squeeze.spring.x / SPREAD_SNAP_AT, 0.8 * squeeze.spring.x / SQUIRT_AT, Math.abs(pinchTwist) / PINCH_TWIST_MAX) : 0;
   // Past the box (Jack, the site, the chat) its looping voices stay shut.
   const boxAudible = boxShown() && pausedBy.size === 0;
   sound.drag(!boxAudible ? 0 : grab.mode === GRAB_DRAG ? Math.min(1, grab.offset.length() / GRAB_MAX_LENGTH) : Math.min(1, pinchStretch));
@@ -2158,7 +2183,9 @@ function frame(now) {
   for (let i = 0; i < steps; i++) stepPhysics(dt / steps);
 
   updateToss(dt);
-  sound.spin(boxAudible ? tossSpin.length() : 0, dt);
+  swipeSpinSpeed *= Math.exp(-8 * dt);
+  if (swipeSpinSpeed < 0.05) swipeSpinSpeed = 0;
+  sound.spin(boxAudible ? Math.max(tossSpin.length(), swipeSpinSpeed) : 0, dt);
   sound.aura(boxShown() ? 1 : AURA_PAST_BOX, Math.min(1, mood.excitement + tossSpin.length() / TOSS_MAX_SPIN));
   updateIdleTurn(dt);
   placeBoxBody(t);
@@ -2247,6 +2274,96 @@ function tossFromPinch(stamp) {
   return true;
 }
 
+const PINCH_SQUEEZE_PER_PX = 0.012;
+
+let shapeHeld = false;
+// The box turns exactly as far as the fingers move on each swipe event, with no momentum of its own:
+// the touchpad's own coasting after the fingers lift carries it, so it feels glued to the fingers.
+const SWIPE_RADIANS_PER_PX = 0.008;
+// Swipes this soon after the last one stay locked to turning the box, in every direction.
+const SPIN_MODE_HOLD_MS = 350;
+let lastSwipeAt = -Infinity;
+const swipeTurn = new THREE.Quaternion();
+const swipeEuler = new THREE.Euler();
+// How fast swipes are turning it, for the spin sound (radians per second), easing off once they stop.
+let swipeSpinSpeed = 0;
+// A fling (fingers fast, then easing off) tosses the box at the fling's speed and it coasts down
+// like a phone toss; a swipe the other way slows or reverses it sooner.
+const FLING_MIN_SPEED = 3;
+const COUNTER_SWIPE_GAIN = 0.08;
+const FLING_FRICTION = 0.3;
+const SPIN_STOP_BELOW = 0.8;
+const flingVel = new THREE.Vector3();
+const swipeVel = new THREE.Vector3();
+let spinFlung = false;
+function spinFromSwipe(deltaX, deltaY = 0) {
+  const at = performance.now();
+  const sinceLast = at - lastSwipeAt;
+  if (sinceLast > 1000) sound.whoosh(0.3);
+  const dt = THREE.MathUtils.clamp(sinceLast / 1000, 0.008, 0.05);
+  swipeVel.set(-deltaY * SWIPE_RADIANS_PER_PX / dt, -deltaX * SWIPE_RADIANS_PER_PX / dt, 0);
+  swipeSpinSpeed = Math.max(swipeSpinSpeed, Math.hypot(deltaX, deltaY) * SWIPE_RADIANS_PER_PX * 60);
+  lastSwipeAt = at;
+
+  if (spinFlung) {
+    const along = swipeVel.dot(tossSpin);
+    if (along < 0) {
+      tossSpin.addScaledVector(swipeVel, COUNTER_SWIPE_GAIN);
+      jelly.squash.v -= Math.min(0.15, swipeVel.length() / 200);
+      if (tossSpin.length() < SPIN_STOP_BELOW) stopFling();
+    } else if (swipeVel.length() > tossSpin.length()) {
+      tossSpin.lerp(swipeVel, 0.5);
+    }
+    if (tossSpin.length() > TOSS_MAX_SPIN) tossSpin.setLength(TOSS_MAX_SPIN);
+    return;
+  }
+
+  if (sinceLast > 150) flingVel.set(0, 0, 0);
+  swipeEuler.set(-deltaY * SWIPE_RADIANS_PER_PX, -deltaX * SWIPE_RADIANS_PER_PX, 0);
+  tossQuat.premultiply(swipeTurn.setFromEuler(swipeEuler)).normalize();
+  if (swipeVel.length() >= flingVel.length() * 0.8) flingVel.lerp(swipeVel, 0.6);
+  // The fingers easing off after a fast swipe is the fling letting go.
+  else if (flingVel.length() > FLING_MIN_SPEED && swipeVel.length() < flingVel.length() * 0.5) {
+    tossSpin.copy(flingVel);
+    if (tossSpin.length() > TOSS_MAX_SPIN) tossSpin.setLength(TOSS_MAX_SPIN);
+    flingVel.set(0, 0, 0);
+    spinFlung = true;
+    // The body jiggles from the launch, so it reads as squishy rather than rigid.
+    jelly.squash.v += Math.min(1, tossSpin.length() / 15) * 0.8;
+  }
+}
+function stopFling() {
+  tossSpin.set(0, 0, 0);
+  spinFlung = false;
+}
+const spinModeOn = () => performance.now() - lastSwipeAt < SPIN_MODE_HOLD_MS;
+
+// Pinching in squeezes, spreading stretches; the box springs back once the fingers stop.
+function squeezeFromPinch(deltaY) {
+  squeeze.target = THREE.MathUtils.clamp(squeeze.target + deltaY * PINCH_SQUEEZE_PER_PX, -SPREAD_MAX, SQUEEZE_MAX * 0.9);
+  updateSqueezeAxis();
+  shapeHeld = true;
+}
+
+// A pinch (phone or touchpad) leaves the box in whatever shape it was pinched to; the next tap or
+// click snaps it back.
+function letGoOfHeldShape(x = cursorX, y = cursorY) {
+  if (!shapeHeld) return;
+  shapeHeld = false;
+  // Stretched far enough, it snaps back into a box and pops a task out.
+  if (squeeze.target <= -SPREAD_SNAP_AT) return spreadSnap(goo.uTime.value, x, y);
+  retune(squeeze.spring, 'squeezeRelease');
+  // Same as letting go of a phone pinch: the squish as it springs back.
+  sound.squish(0.6 + Math.abs(squeeze.spring.x));
+  squeeze.target = 0;
+}
+let cursorX = window.innerWidth / 2;
+let cursorY = window.innerHeight / 2;
+window.addEventListener('pointermove', (event) => {
+  cursorX = event.clientX;
+  cursorY = event.clientY;
+});
+
 // Left alone, it tumbles slowly like something floating on display, so it reads as an object you
 // can pick up and move. The axis drifts to a new random direction every few seconds, so it turns
 // every way, not just round and round. A finger on it, a toss or the pour takes over.
@@ -2255,7 +2372,7 @@ const IDLE_TURN_EASE = 1.2;
 const IDLE_AXIS_DRIFT = 0.5;
 const idleTurn = { speed: 0, axis: new THREE.Vector3(0, 1, 0), goal: new THREE.Vector3(0, 1, 0), nextGoalAt: 0 };
 function updateIdleTurn(dt) {
-  const free = !reducedMotion && boxTouchable() && sink <= 0 && pour.value < 0.005 && !fingerOnBox() && tossSpin.lengthSq() === 0;
+  const free = !reducedMotion && boxTouchable() && sink <= 0 && pour.value < 0.005 && !fingerOnBox() && tossSpin.lengthSq() === 0 && !spinModeOn();
   // Eases in when left alone, but stops dead under a finger: still coasting, it turned the grabbed
   // spot away from the finger and the stretch snapped far too early.
   if (fingerOnBox()) idleTurn.speed = 0;
@@ -2275,11 +2392,15 @@ function updateIdleTurn(dt) {
 
 function updateToss(dt) {
   const speed = tossSpin.length();
-  if (speed === 0) return;
+  if (speed === 0) {
+    spinFlung = false;
+    return;
+  }
   tossAxis.copy(tossSpin).divideScalar(speed);
   tossStep.setFromAxisAngle(tossAxis, speed * dt);
   tossQuat.premultiply(tossStep).normalize();
-  tossSpin.multiplyScalar(Math.exp(-TOSS_FRICTION * dt));
+  // A touchpad fling is heavier than a phone toss: it coasts much longer.
+  tossSpin.multiplyScalar(Math.exp(-(spinFlung ? FLING_FRICTION : TOSS_FRICTION) * dt));
   if (tossSpin.length() < TOSS_STOP_BELOW) tossSpin.set(0, 0, 0);
 }
 
