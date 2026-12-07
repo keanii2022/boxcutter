@@ -39,6 +39,9 @@ function noiseBuffer(c: AudioContext): AudioBuffer {
   return noise
 }
 
+// One knob for every sound. 1 was the first pass; Keani asked for a touch louder (2026-12-06).
+const LEVEL = 1.4
+
 function tone(from: number, to: number, ms: number, gain: number, delay = 0) {
   const c = audio()
   if (!c) return
@@ -49,7 +52,7 @@ function tone(from: number, to: number, ms: number, gain: number, delay = 0) {
   osc.frequency.setValueAtTime(from, t)
   osc.frequency.exponentialRampToValueAtTime(to, t + ms / 1000)
   g.gain.setValueAtTime(0.0001, t)
-  g.gain.exponentialRampToValueAtTime(gain, t + 0.008)
+  g.gain.exponentialRampToValueAtTime(gain * LEVEL, t + 0.008)
   g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000)
   osc.connect(g).connect(c.destination)
   osc.start(t)
@@ -69,7 +72,7 @@ function hiss(type: BiquadFilterType, from: number, to: number, ms: number, gain
   filter.frequency.exponentialRampToValueAtTime(to, t + ms / 1000)
   const g = c.createGain()
   g.gain.setValueAtTime(0.0001, t)
-  g.gain.exponentialRampToValueAtTime(gain, t + ms / 3000)
+  g.gain.exponentialRampToValueAtTime(gain * LEVEL, t + ms / 3000)
   g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000)
   src.connect(filter).connect(g).connect(c.destination)
   src.start(t)
