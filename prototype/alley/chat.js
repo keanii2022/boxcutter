@@ -13,6 +13,8 @@ const CALENDLY_SCRIPT = 'https://assets.calendly.com/assets/external/widget.js';
 // builds can reach them.
 // Replies write themselves out a word at a time.
 const WORD_MS = 38;
+// How long a finished answer stays the newest card before Jack follows up with a question of his own.
+const READ_PAUSE_MS = { min: 1200, perWord: 150, max: 5000 };
 // Saved to the server this long after the last change, so a burst of answers is one save.
 const PLAN_SAVE_DELAY_MS = 1500;
 const FIRST_CHIPS = ['chip.moreCustomers', 'chip.keepingUp', 'chip.missedCalls'];
@@ -836,7 +838,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     if (room && !plan.contact && !askedName && (reply.estimate || chips?.includes('chip.book') || ++jackTurns >= NAME_AFTER_TURNS)) {
       askedName = true;
       resumeChips = chips ?? [];
-      await askName();
+      await askName(line);
       return;
     }
     showChips(chips);
@@ -854,9 +856,11 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     showChips(WHO_CHIPS);
   }
 
-  async function askName() {
+  async function askName(after = null) {
     busy = true;
     showChips();
+    // Let his last answer finish writing and be read first, or the ask pushes it up and fades it out.
+    if (after) await wait(readingTimeFor(after));
     setThinking(true);
     await wait(MIN_TYPING_MS);
     setThinking(false);
@@ -865,6 +869,11 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     busy = false;
     setReplyField();
     showChips(['chip.skipName']);
+  }
+
+  function readingTimeFor(item) {
+    const words = item.querySelectorAll('.word').length;
+    return words * WORD_MS + Math.min(READ_PAUSE_MS.max, Math.max(READ_PAUSE_MS.min, words * READ_PAUSE_MS.perWord));
   }
 
   function skipName() {
