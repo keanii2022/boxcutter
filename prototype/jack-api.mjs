@@ -62,6 +62,13 @@ const MAX_TRANSCRIPT_LINES = 80;
 
 const SYSTEM = buildSystemPrompt();
 const STARTER_SYSTEM = buildSystemPrompt({ starting: true });
+// Tools + the English prompt are the same for every visitor, so they get their own cache breakpoint and
+// every chat shares one cached copy. The Spanish note goes after it so it doesn't split that cache.
+function systemBlocks(starting, lang) {
+  const blocks = [{ type: 'text', text: starting ? STARTER_SYSTEM : SYSTEM, cache_control: { type: 'ephemeral' } }];
+  if (lang === 'es') blocks.push({ type: 'text', text: SPANISH_SITE.trim() });
+  return blocks;
+}
 const SPANISH_SITE = `
 
 The visitor is on the Spanish version of the site. Reply in natural, casual Latin American Spanish (tú), like a friendly local, never stiff or machine-translated. Keep the names Jack and Jacques and the prices exactly as they are.`;
@@ -119,10 +126,14 @@ export function createJackApi({ env = process.env, saveRecord, log = console.log
         model: MODEL,
         max_tokens: MAX_TOKENS,
         output_config: { effort: 'low' },
-        system: (starting ? STARTER_SYSTEM : SYSTEM) + (body.lang === 'es' ? SPANISH_SITE : ''),
+        system: systemBlocks(starting, body.lang),
         tools: TOOLS,
         messages: conversation,
+        // Caches the growing conversation, so each tool round and the visitor's next message reread it cheaply.
+        cache_control: { type: 'ephemeral' },
       });
+      const { cache_read_input_tokens: cacheRead = 0, cache_creation_input_tokens: cacheWrite = 0, input_tokens: fresh = 0 } = result.usage ?? {};
+      log(`[jack] tokens · cache read ${cacheRead} · cache write ${cacheWrite} · uncached ${fresh}`);
       if (result.stop_reason === 'refusal') return [200, { text: lines.refusal, book: true }];
 
       const text = result.content.filter((block) => block.type === 'text').map((block) => block.text).join(' ').trim();
