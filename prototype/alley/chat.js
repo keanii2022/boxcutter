@@ -54,6 +54,13 @@ function chatId() {
   }
 }
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// "ok" to "what should I call you?" isn't a name; Jack asks again instead of calling them Ok.
+const COPY_MIN_WORDS = 35;
+// The plan tab's bar reads full at about this many lines (who, the business, a few numbers, a price).
+const PLAN_FULL_AT = 6;
+const PLAN_SPARK_MS = 1100;
+const PLAN_PEEK_MS = 2400;
+const FILLER = /^(ok(ay)?|k|sure|yes|yeah|yep|no|nope|cool|alright|fine|s[ií]|va|vale|claro|bueno)[.!]*$/i;
 // "Delete this chat", "forget my info", "borra la conversación": they want nothing kept.
 const FORGET = /\b(delete|erase|forget|remove|wipe|borra|b[oó]rral[ao]s?|elimina|olvida)\s+(?:(?:this|the|that|my|our|all|of|everything|la|esta|mi|mis|el|este|todo|toda)\s+){0,2}(chat|conversation|convo|messages|info|information|data|details|plan|me|everything|conversaci[oó]n|mensajes|datos|informaci[oó]n|todo|esto)\b/i;
 // A full number: 10 digits (US), 11 starting with 1, or +country code and 8-15 digits.
@@ -92,7 +99,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   const log = sheet.querySelector('.log');
   const quick = sheet.querySelector('.quick');
   const form = sheet.querySelector('.reply');
-  const [mainField, secondField] = form.querySelectorAll('input');
+  const [mainField, secondField] = form.querySelectorAll('textarea, input');
   const mock = createMockBrain();
   const history = [];
   let mode = 'live';
@@ -106,6 +113,8 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   let jackTurns = 0;
   // The chips Jack's reply had when he paused to ask their name; they come back afterwards.
   let resumeChips = [];
+  // The question Jack had just asked when he stopped for their name, so he can come back to it.
+  let resumeQuestion = '';
   // What each of their answers told Jack, so his later lines can thread back to it.
   const answerFor = new Map();
   const threadTo = new WeakMap();
@@ -157,6 +166,11 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       if (event.pointerType === 'mouse') return;
       // The answer chips under the talk count as part of it for swiping.
       const card = event.target.closest?.('#chat .log > *, #chat .quick');
+      // A long answer with its own scroll takes the finger to scroll itself, not to rewind.
+      if (card?.classList.contains('overflows')) {
+        card.readByHand = true;
+        return;
+      }
       if (!card && !steersTalk(event)) return;
       if (!card) event.stopPropagation();
       drag = { id: event.pointerId, card, x: event.clientX, y: event.clientY, lastY: event.clientY, carry: 0, active: false, atPresent: rewind === 0 };
@@ -206,6 +220,12 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     });
     let wheelCarry = 0;
     log.addEventListener('wheel', (event) => {
+      const long = event.target.closest?.('#chat .log > .overflows');
+      if (long) {
+        long.readByHand = true;
+        const canScroll = event.deltaY < 0 ? long.scrollTop > 0 : long.scrollTop + long.clientHeight < long.scrollHeight - 1;
+        if (canScroll) return;
+      }
       wheelCarry -= event.deltaY;
       const steps = Math.trunc(wheelCarry / REWIND_STEP_PX);
       if (!steps) return;
@@ -318,8 +338,15 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     let spotlightTop = head;
     let jackBottom = head;
     if (latestJack) {
+      // A long answer can't run under your card or off the screen: it gets a scroll of its own.
+      // Room for your card and the answer pills under it, or a Book a call pill ends up off screen.
+      const pills = quick.hidden ? 0 : quick.offsetHeight + 12;
+      const roomBelow = (latestYou ? latestYou.offsetHeight + 16 : 0) + pills;
+      latestJack.style.maxHeight = `${Math.max(120, floor - top - roomBelow)}px`;
+      latestJack.classList.toggle('overflows', latestJack.scrollHeight > latestJack.clientHeight + 2);
+      if (latestJack.classList.contains('overflows')) followWriting(latestJack);
       const h = latestJack.offsetHeight;
-      const y = Math.max(top, chin.y - h * 0.75);
+      const y = Math.max(top, Math.min(chin.y - h * 0.75, floor - roomBelow - h));
       placeFloating(latestJack, columnX, y, 1, 1, 0);
       jackEnd = { x: columnX + 8, y: y + h * 0.78 };
       spotlightTop = y;
@@ -331,6 +358,8 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       const h = latestYou.offsetHeight;
       const x = columnRight - w;
       let y = Math.max(jackBottom + 16, chest.y - h * 0.5);
+      const pills = quick.hidden ? 0 : quick.offsetHeight + 12;
+      if (y + h + pills > floor) y = Math.max(jackBottom + 16, floor - h - pills);
       if (y + h > floor) y = Math.max(top, floor - h);
       placeFloating(latestYou, x, y, 1, 1, 0);
       youEnd = { x, y: y + h * 0.5 };
@@ -384,6 +413,19 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     }
     drawThread(threads.link, linkFrom ?? chin, linkTo);
     laidOut = true;
+  }
+
+  // While a long answer is still writing out, its scroll keeps the newest words in view, until
+  // they scroll it themselves.
+  function followWriting(item) {
+    if (item.readByHand || !item.writeStart) return;
+    const words = item.querySelectorAll('.word');
+    const index = Math.min(words.length - 1, Math.floor((performance.now() - item.writeStart) / WORD_MS));
+    if (index < 0) return;
+    const word = words[index];
+    const target = word.offsetTop + word.offsetHeight - item.clientHeight + 12;
+    if (target > item.scrollTop) item.scrollTop = target;
+    if (index === words.length - 1) item.writeStart = 0;
   }
 
   // The answer pills float as a loose cluster under your card, or above it when the keyboard
@@ -445,7 +487,10 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       item.append(word);
       shown += 1;
     }
-    requestAnimationFrame(() => requestAnimationFrame(() => item.classList.add('writing')));
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      item.classList.add('writing');
+      item.writeStart = performance.now();
+    }));
   }
 
   // A new card starts where it comes from (yours from the reply box, his out of Jack) and the
@@ -472,6 +517,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   const plan = { id: planId(), name: '', contact: '', who: '', site: '', idea: '', booked: false, estimate: null };
   const planUi = room ? createPlanCard() : null;
   let planSaveTimer = 0;
+  let planPeekTimer = 0;
   let lastFinalPlan = '';
 
   function planId() {
@@ -486,14 +532,22 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     tab.type = 'button';
     tab.className = 'room-plan-tab';
     tab.setAttribute('aria-expanded', 'false');
-    tab.innerHTML = '<i></i><span></span><b>0</b>';
+    tab.innerHTML = '<i></i><span></span><span class="meter"><span></span></span><b>0</b>';
     tab.querySelector('span').textContent = t('plan.tab');
     tab.setAttribute('aria-label', t('plan.your'));
     const panel = document.createElement('div');
     panel.className = 'room-plan-panel';
     panel.setAttribute('role', 'region');
     panel.setAttribute('aria-label', t('plan.your'));
-    tab.addEventListener('click', () => togglePlan());
+    tab.addEventListener('click', () => {
+      // A tap while it's peeking keeps it open instead of shutting it on them.
+      if (wrap.classList.contains('peeking')) {
+        wrap.classList.remove('peeking');
+        clearTimeout(planPeekTimer);
+        return;
+      }
+      togglePlan();
+    });
     wrap.append(tab, panel);
     sheet.append(wrap);
     // The room hides the page's own cues while chatting, so this is the way on to the rest of the site.
@@ -504,7 +558,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     more.addEventListener('click', () => document.dispatchEvent(new CustomEvent('chat:rest')));
     onLangChange(() => retext(more, t('chat.seeRest')));
     sheet.append(more);
-    return { wrap, tab, panel, count: tab.querySelector('b') };
+    return { wrap, tab, panel, count: tab.querySelector('b'), meter: tab.querySelector('.meter span'), shown: null, peeked: false };
   }
 
   function togglePlan(open = !planUi.wrap.classList.contains('open')) {
@@ -552,20 +606,41 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     title.className = 'room-plan-title';
     title.textContent = plan.name ? t('plan.whose', { first: plan.name.split(' ')[0] }) : t('plan.your');
     planUi.panel.append(title);
-    for (const [label, value] of rows) {
+    // Lines that are new or changed since the card last drew get a glow, so it reads as being built.
+    const english = planRows('en').map(([label, value]) => `${label}|${value}`);
+    const before = planUi.shown;
+    planUi.shown = new Set(english);
+    rows.forEach(([label, value], i) => {
       const row = document.createElement('div');
+      if (before && !before.has(english[i])) row.className = 'fresh';
       const name = document.createElement('span');
       const amount = document.createElement('strong');
       name.textContent = label;
       amount.textContent = value;
       row.append(name, amount);
       planUi.panel.append(row);
-    }
+    });
     const note = document.createElement('p');
     note.className = 'room-plan-note';
     note.textContent = t(plan.estimate ? 'plan.noteReal' : 'plan.noteEmpty');
     planUi.panel.append(note);
     planUi.count.textContent = String(rows.length - 1);
+    planUi.meter.style.width = `${Math.min(1, (rows.length - 1) / PLAN_FULL_AT) * 100}%`;
+  }
+
+  // The first fact to land opens the card for a moment so people see what the tab is, then it folds back.
+  function peekPlan() {
+    if (planUi.peeked || planUi.wrap.classList.contains('open')) return;
+    planUi.peeked = true;
+    planPeekTimer = setTimeout(() => {
+      planUi.wrap.classList.add('peeking');
+      togglePlan(true);
+      planPeekTimer = setTimeout(() => {
+        if (!planUi.wrap.classList.contains('peeking')) return;
+        planUi.wrap.classList.remove('peeking');
+        togglePlan(false);
+      }, PLAN_PEEK_MS);
+    }, PLAN_SPARK_MS);
   }
 
   // A new fact flies from the card that said it up into the plan tab, which glows as it lands.
@@ -576,6 +651,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     planUi.tab.classList.remove('landed');
     void planUi.tab.offsetWidth;
     planUi.tab.classList.add('landed');
+    if (label) peekPlan();
     if (!fromItem || !label || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const from = fromItem.getBoundingClientRect();
     const to = planUi.tab.getBoundingClientRect();
@@ -589,7 +665,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       { transform: `translate(${startX}px, ${startY}px) translate(-50%, -50%) scale(1)`, opacity: 0 },
       { transform: `translate(${startX}px, ${startY - 30}px) translate(-50%, -50%) scale(1)`, opacity: 1, offset: 0.25 },
       { transform: `translate(${to.left + to.width / 2}px, ${to.top + to.height / 2}px) translate(-50%, -50%) scale(0.4)`, opacity: 0.2 },
-    ], { duration: 1100, easing: 'cubic-bezier(0.5, 0, 0.3, 1)' }).finished.then(() => spark.remove());
+    ], { duration: PLAN_SPARK_MS, easing: 'cubic-bezier(0.5, 0, 0.3, 1)' }).finished.then(() => spark.remove());
   }
 
   // Which slots this answer filled: they go on the plan, flying up from the card that said them.
@@ -635,9 +711,11 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     busy = true;
     const yours = bubble(text, 'you');
     showChips();
-    mainField.value = '';
+    clearField();
     let reply;
-    if (stage === 'name') {
+    if (stage === 'name' && FILLER.test(text)) {
+      reply = () => t('chat.nameAgain');
+    } else if (stage === 'name') {
       plan.name = text.replace(/[^\p{L}\p{M}' .-]/gu, '').trim().slice(0, 40) || text.slice(0, 40);
       addToPlan(yours, `${t('plan.name').toLowerCase()} · ${plan.name}`);
       stage = 'contact';
@@ -648,7 +726,8 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       addToPlan(yours, `${t('plan.contact').toLowerCase()} · ${text}`);
       stage = 'chat';
       const first = plan.name.split(' ')[0];
-      reply = () => t('chat.contactSaved', { first });
+      const q = resumeQuestion;
+      reply = () => (q ? t('chat.contactSavedBackTo', { first, q }) : t('chat.contactSaved', { first }));
     } else if (stage === 'who') {
       // The chip text in either language, or their own words. Running one solo still counts as running one.
       const isChip = (key) => text === t(key, {}, 'en') || text === t(key, {}, 'es');
@@ -670,7 +749,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     busy = false;
     setReplyField();
     if (stage === 'who') showChips(WHO_CHIPS);
-    if (stage === 'contact') showChips(['chip.skipName']);
+    if (stage === 'name' || stage === 'contact') showChips(['chip.skipName']);
     if (stage === 'chat' && plan.contact) showChips(resumeChips);
     else if (stage === 'chat') showChips(plan.who === 'starting' ? STARTER_CHIPS : BUSINESS_CHIPS);
   }
@@ -679,7 +758,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   function setReplyField() {
     // A plain text field with the email keyboard: a type="email" field would refuse a phone number.
     const asks = { name: ['field.name', 'given-name', 'text'], contact: ['field.contact', 'email', 'email'], who: ['field.chat', 'off', 'text'], site: ['field.chat', 'off', 'text'], chat: ['field.chat', 'off', 'text'] }[stage];
-    mainField.placeholder = t(asks[0]);
+    mainField.placeholder = t(asks[0] === 'field.chat' && !quick.hidden ? 'field.orOwn' : asks[0]);
     mainField.autocomplete = asks[1];
     mainField.inputMode = asks[2];
   }
@@ -695,6 +774,10 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     quick.hidden = chips.length === 0;
     // Chips are string keys (or free text from a live reply), sent in whatever language is showing.
     for (const key of chips) quick.append(chipButton(key));
+    // With choices showing, the box says you can still write your own; people took the choices as the only way in.
+    if ((stage === 'chat' || stage === 'who') && !mainField.disabled && !form.classList.contains('two')) {
+      mainField.placeholder = t(chips.length ? 'field.orOwn' : 'field.chat');
+    }
     // The chips take height from the messages, so the newest one would end up half under them.
     if (chips.length) requestAnimationFrame(scrollDown);
   }
@@ -715,8 +798,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     form.hidden = false;
     form.classList.remove('two');
     secondField.hidden = true;
-    mainField.type = 'text';
-    mainField.value = '';
+    clearField();
     mainField.placeholder = t('field.chat');
     mainField.autocomplete = 'off';
     // In the room it opens by itself, and a keyboard jumping up uninvited would cover Jack.
@@ -797,8 +879,8 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   async function send(raw, isFirstAnswer = false) {
     const text = raw.trim().slice(0, MAX_MESSAGE_CHARS);
     if (busy || booking || locked || !text) return;
-    if ((stage === 'name' || stage === 'contact') && (text === t('chip.skipName') || text.endsWith('?'))) skipName();
-    if (text === t('chip.skipName')) return;
+    if ((stage === 'name' || stage === 'contact') && text.endsWith('?')) skipName();
+    if ((stage === 'name' || stage === 'contact') && text === t('chip.skipName')) return skipName(true);
     if (FORGET.test(text)) return forgetChat(text);
     if (stage !== 'chat') return introduce(text);
     busy = true;
@@ -810,7 +892,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     }
     history.push({ role: 'user', content: text });
     showChips();
-    mainField.value = '';
+    clearField();
     setThinking(true);
     const dots = bubble('', 'jack typing');
     dots.setAttribute('aria-label', t('chat.typing'));
@@ -819,6 +901,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     setThinking(false);
     noteAnswers(slotsBefore, yours);
     const line = bubble(reply.text, 'jack', reply.say);
+    if (reply.text.split(/\s+/).length >= COPY_MIN_WORDS) addCopyButton(line, reply.text);
     const source = (reply.refers ?? []).map((name) => answerFor.get(name)).find((item) => item && item.isConnected);
     if (source) threadTo.set(line, source);
     history.push({ role: 'assistant', content: reply.text });
@@ -834,7 +917,12 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       return;
     }
     if (reply.book) {
-      startBooking(reply.summary || mock.summary);
+      // In the room his answer stays up with a Book a call pill, so they can finish reading (and
+      // copy) it; opening the calendar straight over it left people stuck mid-plan.
+      if (room) {
+        offerBooking(reply.summary || mock.summary);
+        mainField.focus({ preventScroll: true });
+      } else startBooking(reply.summary || mock.summary);
       return;
     }
     const chips = reply.estimate ? AFTER_PRICE_CHIPS : reply.chips;
@@ -842,6 +930,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     if (room && !plan.contact && !askedName && (reply.estimate || chips?.includes('chip.book') || ++jackTurns >= NAME_AFTER_TURNS)) {
       askedName = true;
       resumeChips = chips ?? [];
+      resumeQuestion = lastQuestion(reply.text);
       await askName(line);
       return;
     }
@@ -868,7 +957,8 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     setThinking(true);
     await wait(MIN_TYPING_MS);
     setThinking(false);
-    bubble(t('chat.askName'), 'jack', () => t('chat.askName'));
+    const ask = resumeQuestion ? 'chat.askNameFirst' : 'chat.askName';
+    bubble(t(ask), 'jack', () => t(ask));
     stage = 'name';
     busy = false;
     setReplyField();
@@ -886,7 +976,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     busy = true;
     bubble(text, 'you');
     showChips();
-    mainField.value = '';
+    clearField();
     const alreadySent = Boolean(lastFinalPlan);
     clearTimeout(planSaveTimer);
     Object.assign(plan, { forgotten: true, name: '', contact: '', who: '', idea: '', estimate: null });
@@ -903,16 +993,62 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     setReplyField();
   }
 
-  function skipName() {
+  // Out loud (they tapped Not now) Jack says so and picks his question back up, or they're left
+  // wondering whether to answer the ask or the question before it.
+  async function skipName(outLoud = false) {
     stage = 'chat';
+    if (outLoud) {
+      busy = true;
+      bubble(t('chip.skipName'), 'you');
+      showChips();
+      setThinking(true);
+      await wait(MIN_TYPING_MS);
+      setThinking(false);
+      const q = resumeQuestion;
+      const say = () => (q ? t('chat.skippedBackTo', { q }) : t('chat.skipped'));
+      bubble(say(), 'jack', say);
+      busy = false;
+    }
     setReplyField();
     showChips(resumeChips);
+  }
+
+  // Drafts and longer answers get a Copy pill once they've written out: the cards take a drag to
+  // rewind the talk, so pressing on the text to select it doesn't work.
+  function addCopyButton(item, text) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy-line';
+    button.textContent = t('chat.copy');
+    item.retell = () => { button.textContent = t(button.classList.contains('done') ? 'chat.copied' : 'chat.copy'); };
+    button.addEventListener('click', async (event) => {
+      event.stopPropagation();
+      try {
+        await navigator.clipboard.writeText(text);
+        button.classList.add('done');
+        button.textContent = t('chat.copied');
+      } catch {
+        button.textContent = t('chat.copyFailed');
+      }
+    });
+    setTimeout(() => {
+      if (!item.isConnected) return;
+      item.append(button);
+      // Scrolled along with the writing, the end of the answer would sit under the pill.
+      if (!item.readByHand) item.scrollTop = item.scrollHeight;
+    }, item.querySelectorAll('.word').length * WORD_MS + 300);
+  }
+
+  // The last sentence of his that asks something, if it's short enough to repeat.
+  function lastQuestion(text = '') {
+    const question = text.split(/(?<=[.!?])\s+/).findLast((sentence) => sentence.trim().endsWith('?'))?.trim() ?? '';
+    return question.length <= 200 ? question : '';
   }
 
   function lockChat() {
     locked = true;
     window.bcTrack('chat_locked');
-    mainField.value = '';
+    clearField();
     mainField.disabled = true;
     mainField.placeholder = t('field.locked');
     // Jack's last line points to a call, so that stays open: a real customer he misread isn't stuck.
@@ -956,7 +1092,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     showChips();
     form.hidden = false;
     form.classList.add('two');
-    mainField.value = '';
+    clearField();
     mainField.placeholder = t('field.name');
     // Booking is the one place autofill helps; the chat line keeps it off so iOS hides its bar.
     mainField.autocomplete = 'name';
@@ -1094,6 +1230,24 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     embedCalendly();
   });
   secondField.addEventListener('input', () => secondField.setCustomValidity(''));
+
+  // Return sends, like the one-line box it replaced; Shift+Return still makes a new line.
+  mainField.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    form.requestSubmit();
+  });
+  mainField.addEventListener('input', fitField);
+
+  function fitField() {
+    mainField.style.height = '';
+    if (mainField.value) mainField.style.height = `${mainField.scrollHeight}px`;
+  }
+
+  function clearField() {
+    mainField.value = '';
+    fitField();
+  }
 
   // iOS keeps fixed elements under the keyboard; pin the sheet to the visible viewport instead.
   // --kb (keyboard height) lets the scene lift Jack clear of it; --vvh sizes the room's talk area.
