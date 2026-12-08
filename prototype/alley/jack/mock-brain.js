@@ -257,6 +257,10 @@ export function createMockBrain() {
     },
     get summary() { return summary(); },
     get slots() { return { ...slots }; },
+    // A reload brings back what the visitor already told him (the topic holds a regex, so it stays behind).
+    restore(saved = {}) {
+      for (const key of Object.keys(slots)) if (key !== 'topic' && key in saved) slots[key] = saved[key];
+    },
   };
 }
 

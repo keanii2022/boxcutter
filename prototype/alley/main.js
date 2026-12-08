@@ -8,7 +8,7 @@ import { createSpring, tuneSpring, stepSpring } from './springs.js';
 import { createSound } from './sound.js';
 import { createTaskPops } from './pops.js';
 import { createJack, jackStudioFragment } from './jack.js';
-import { createChat } from './chat.js';
+import { createChat, readSavedChat } from './chat.js';
 import { createIdeas } from './ideas.js';
 import { createCorner } from './corner.js';
 import { createEntry } from './entry.js';
@@ -90,7 +90,8 @@ const motionScale = reducedMotion ? 0.35 : 1;
 const params = new URLSearchParams(location.search);
 const fixedRaymarchDpr = Number(params.get('dpr')) || 0;
 // Test jump: ?jack starts with the pour finished, Jack out and his chat card up.
-const startWithJack = params.has('jack');
+// A reload mid-chat (often the phone reloading a heavy page) goes the same way, back to the talk.
+const startWithJack = params.has('jack') || (!params.has('sheet') && Boolean(readSavedChat()));
 // The box is cut apart and its pieces form Jack; ?melt brings back the old melt into a puddle.
 const SHATTER = !params.has('melt');
 // The chat keeps Jack in the scene, lifted into the top half, with the conversation floating

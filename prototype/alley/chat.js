@@ -94,6 +94,21 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 // room: the chat is part of Jack's page (it opens on its own when he arrives, has no close, and
 // never takes over the screen), rather than a sheet opened from his card.
 // sounds: optional { messageIn, messageOut, roomEnter, thinking(on) } cues for the conversation.
+// The room's conversation is kept for the tab, so a reload (iPhones reload a heavy page when they
+// run short on memory) lands back in the same chat instead of the opening screen.
+const SAVED_CHAT_KEY = 'bc-chat';
+const SAVED_CHAT_MAX_AGE_MS = 30 * 60 * 1000;
+
+export function readSavedChat() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(SAVED_CHAT_KEY) || 'null');
+    const fresh = saved && Date.now() - saved.at < SAVED_CHAT_MAX_AGE_MS;
+    return fresh && saved.lines?.some((line) => line.from === 'you') ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createChat({ onOpen, onClose, room = false, sounds }) {
   const sheet = document.getElementById('chat');
   const log = sheet.querySelector('.log');
@@ -463,6 +478,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     scrollDown();
     if (from === 'jack' || from === 'you') {
       if (text) transcript.push({ from, text });
+      if (text) saveChat();
       if (from === 'jack') sounds?.messageIn?.();
       else sounds?.messageOut?.();
       document.dispatchEvent(new CustomEvent('chat:message', { detail: { from, element: item } }));
@@ -518,6 +534,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   const planUi = room ? createPlanCard() : null;
   let planSaveTimer = 0;
   let planPeekTimer = 0;
+  let offeredSummary = null;
   let lastFinalPlan = '';
 
   function planId() {
@@ -770,6 +787,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   }
 
   function showChips(chips = []) {
+    offeredSummary = null;
     quick.replaceChildren();
     quick.hidden = chips.length === 0;
     // Chips are string keys (or free text from a live reply), sent in whatever language is showing.
@@ -780,6 +798,74 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     }
     // The chips take height from the messages, so the newest one would end up half under them.
     if (chips.length) requestAnimationFrame(scrollDown);
+    saveChat();
+  }
+
+  // A reload cuts off Jack's reply mid-fetch and the fallback answer would get saved in its place.
+  let leaving = false;
+  // A tel: or mailto: link fires beforeunload without leaving, so saving picks back up after a beat.
+  window.addEventListener('beforeunload', () => {
+    leaving = true;
+    setTimeout(() => { leaving = false; }, 1500);
+  });
+  window.addEventListener('pagehide', () => { leaving = true; });
+  window.addEventListener('pageshow', () => { leaving = false; });
+
+  function saveChat() {
+    if (!room || !started || leaving) return;
+    try {
+      if (plan.forgotten) {
+        sessionStorage.removeItem(SAVED_CHAT_KEY);
+        return;
+      }
+      sessionStorage.setItem(SAVED_CHAT_KEY, JSON.stringify({
+        at: Date.now(), lines: transcript, history, plan, slots: mock.slots, stage, askedName, jackTurns,
+        resumeQuestion, resumeChips, chips: [...quick.children].map((chip) => chip.dataset.key),
+        offer: offeredSummary, locked, lastFinalPlan, mode,
+      }));
+    } catch {
+      // Private mode or a full store: the chat just won't survive a reload.
+    }
+  }
+
+  // Lines come back as they were said, without the write-out; a message they sent that Jack never
+  // got to answer goes back into the box for them to send again.
+  function restoreChat(saved) {
+    let lines = saved.lines;
+    let said = saved.history;
+    let unsent = '';
+    if (lines.at(-1)?.from === 'you') {
+      unsent = lines.at(-1).text;
+      lines = lines.slice(0, -1);
+      if (said.at(-1)?.role === 'user') said = said.slice(0, -1);
+    }
+    for (const { from, text } of lines) {
+      const item = document.createElement('p');
+      item.className = `bubble ${from}`;
+      item.textContent = text;
+      log.append(item);
+      transcript.push({ from, text });
+      if (from === 'jack' && text.split(/\s+/).length >= COPY_MIN_WORDS) addCopyButton(item, text);
+    }
+    history.push(...said);
+    Object.assign(plan, saved.plan);
+    mock.restore(saved.slots);
+    if (plan.who === 'starting') mock.startingOut();
+    ({ stage, askedName, jackTurns, resumeQuestion, resumeChips, lastFinalPlan, mode } = saved);
+    planUi.peeked = true;
+    renderPlan();
+    if (saved.locked) {
+      lockChat();
+      return;
+    }
+    showTextReply();
+    setReplyField();
+    if (saved.offer) offerBooking(saved.offer);
+    else showChips(saved.chips);
+    if (unsent) {
+      mainField.value = unsent;
+      fitField();
+    }
   }
 
   function chipButton(key) {
@@ -1058,6 +1144,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
   // A lone "Book a call" chip that opens the calendar straight away (send() is shut while locked).
   function offerBooking(summary) {
     showChips();
+    offeredSummary = summary;
     const book = document.createElement('button');
     book.type = 'button';
     book.dataset.key = 'chip.book';
@@ -1066,6 +1153,7 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
     quick.append(book);
     for (const key of [CORNER_CHIP, REST_CHIP]) quick.append(chipButton(key));
     quick.hidden = false;
+    saveChat();
   }
 
   // The calendar's iframe swallows every touch on a phone, so its own bar is the only way out.
@@ -1319,6 +1407,11 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       }
       started = true;
       if (room) {
+        const saved = readSavedChat();
+        if (saved) {
+          restoreChat(saved);
+          return;
+        }
         bubble(t('chat.askWho'), 'jack', () => t('chat.askWho'));
         showTextReply();
         setReplyField();
