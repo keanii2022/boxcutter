@@ -1,0 +1,112 @@
+/* Connect accounts: progress, one card per account, and the sign-in hand-off sheet. */
+
+.back {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -6px 0 0 -4px; padding: 0 4px;
+  color: var(--p-orange-soft); font-weight: 550; font-size: 15px;
+}
+
+/* ---------- Progress ---------- */
+.progress { display: flex; align-items: center; gap: 16px; padding: 14px 18px 14px 14px; }
+.ring { position: relative; flex: none; width: 64px; height: 64px; }
+.ring svg { transform: rotate(-90deg); }
+.ringTrack { fill: none; stroke: var(--p-surface-2); stroke-width: 6; }
+.ringFill {
+  fill: none; stroke: var(--p-green); stroke-width: 6; stroke-linecap: round;
+  transition: stroke-dashoffset var(--p-slow) var(--p-smooth);
+  filter: drop-shadow(0 0 6px rgba(74, 217, 145, 0.35));
+}
+.ringLabel { position: absolute; inset: 0; display: grid; place-items: center; font: 700 14px/1 var(--p-mono); }
+.progressText { display: grid; gap: 3px; min-width: 0; }
+.progressCount { font: 650 18px/1.2 var(--p-font); letter-spacing: -0.015em; }
+
+/* ---------- Cards ---------- */
+.cards { display: grid; gap: 12px; margin-top: 18px; }
+.card { display: grid; gap: 12px; animation: card-in var(--p-med) var(--p-smooth) both; transition: border-color var(--p-med); }
+.card[data-status="connected"] { border-color: rgba(74, 217, 145, 0.22); }
+@keyframes card-in { from { opacity: 0; transform: translateY(8px); } }
+.cardHead { display: flex; align-items: center; gap: 12px; }
+.cardIcon {
+  flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+  background: var(--p-surface-2); color: var(--p-orange-soft);
+}
+.card[data-status="connected"] .cardIcon { background: var(--p-green-tint); color: var(--p-green); }
+.cardName { flex: 1; min-width: 0; font: 600 17px/1.2 var(--p-font); }
+.cardFoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.disconnect { min-height: 44px; padding: 0 4px; color: var(--p-red); font-size: 14px; font-weight: 600; }
+.disconnect:active { opacity: 0.6; }
+
+.scopes { display: grid; gap: 7px; font-size: 14.5px; }
+.scopes li { display: flex; align-items: flex-start; gap: 9px; }
+.scopes svg { flex: none; margin-top: 2px; color: var(--p-green); }
+.scopesCentered { justify-items: center; margin: 4px 0 6px; }
+
+.steps { display: grid; gap: 8px; counter-reset: step; font-size: 14.5px; color: var(--p-text-2); }
+.steps li { display: flex; gap: 10px; counter-increment: step; }
+.steps li::before {
+  content: counter(step); flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px;
+  background: var(--p-orange-tint); color: var(--p-orange-soft); font: 700 11.5px/1 var(--p-mono);
+}
+
+.add { margin-top: 12px; }
+.footnote { display: flex; gap: 8px; margin: 22px 6px 0; font-size: 13px; color: var(--p-text-3); }
+.footnote svg { flex: none; margin-top: 1px; }
+.pickList { margin-top: 14px; }
+
+/* ---------- Sheets ---------- */
+.stage { display: grid; gap: 10px; animation: stage-in var(--p-med) var(--p-smooth) both; }
+@keyframes stage-in { from { opacity: 0; transform: translateX(14px); } }
+.actions { display: grid; gap: 6px; margin-top: 12px; }
+
+.handoff { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 14px; }
+.node {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px;
+  background: var(--p-surface-2); border: 1px solid var(--p-hairline); color: var(--p-text);
+}
+.nodeKey { width: 44px; height: 44px; border-radius: 999px; background: var(--p-orange-tint); border-color: rgba(255, 154, 60, 0.4); color: var(--p-orange-soft); }
+.dots {
+  width: 28px; height: 2px;
+  background: repeating-linear-gradient(90deg, var(--p-text-3) 0 3px, transparent 3px 7px);
+  background-size: 14px 2px; animation: flow 0.9s linear infinite;
+}
+@keyframes flow { to { background-position: 14px 0; } }
+
+/* A neutral "their page" frame: reads as somewhere else without copying anyone's look. */
+.page { border-radius: var(--p-radius); overflow: hidden; border: 1px solid var(--p-hairline-strong); background: var(--p-bg); }
+.pageBar {
+  display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px;
+  background: var(--p-surface-2); color: var(--p-text-2); font-size: 12.5px; border-bottom: 1px solid var(--p-hairline);
+}
+.pageBar svg { color: var(--p-green); }
+.pageBody { display: grid; gap: 12px; padding: 20px 18px; }
+.pageLogo { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--p-surface-2); color: var(--p-text); }
+.pageTitle { font: 650 20px/1.2 var(--p-font); letter-spacing: -0.015em; }
+.pageAccount {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border-radius: var(--p-radius-s);
+  border: 1px solid var(--p-hairline); font-size: 14px; overflow-wrap: anywhere;
+}
+.pageAvatar {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px;
+  background: var(--p-orange-tint); color: var(--p-orange-soft); font-weight: 700; font-size: 13px;
+}
+.pageAsk { font-size: 15px; padding-top: 4px; border-top: 1px solid var(--p-hairline); padding-top: 14px; }
+
+.spinner {
+  width: 16px; height: 16px; border-radius: 999px; border: 2px solid rgba(22, 11, 0, 0.25); border-top-color: #160b00;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.success { justify-items: center; text-align: center; padding-top: 8px; }
+.successMark {
+  display: grid; place-items: center; width: 76px; height: 76px; border-radius: 999px; margin-bottom: 6px;
+  background: var(--p-green); color: #06130c; box-shadow: 0 0 0 10px var(--p-green-tint), 0 12px 40px -8px rgba(74, 217, 145, 0.5);
+  animation: pop-in var(--p-slow) var(--p-spring) both;
+}
+.successMark svg { animation: pop-in var(--p-slow) var(--p-spring) 120ms both; }
+@keyframes pop-in { from { transform: scale(0.3); opacity: 0; } }
+.success .actions { width: 100%; }
+
+.warnMark {
+  display: grid; place-items: center; width: 54px; height: 54px; border-radius: 18px; margin-bottom: 4px;
+  background: var(--p-red-tint); color: var(--p-red);
+}

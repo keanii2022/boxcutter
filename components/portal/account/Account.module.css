@@ -1,0 +1,80 @@
+/* Account tab: profile, plan, Keani's checklist and the settings sheets. */
+
+.profile { display: flex; align-items: center; gap: 16px; margin: -6px 0 22px; }
+.avatar {
+  flex: none; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 999px;
+  background: radial-gradient(circle at 30% 25%, rgba(255, 154, 60, 0.32), var(--p-orange-tint) 70%);
+  border: 1px solid rgba(255, 154, 60, 0.4);
+  color: var(--p-orange-soft); font: 700 28px/1 var(--p-font); letter-spacing: -0.02em;
+}
+.who { min-width: 0; display: grid; gap: 2px; justify-items: start; }
+.who p { overflow-wrap: anywhere; }
+.business { font: 650 20px/1.2 var(--p-font); letter-spacing: -0.015em; }
+.founding {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; height: 26px; padding: 0 11px; border-radius: 999px;
+  font: 700 10.5px/1 var(--p-mono); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--p-orange-soft); background: var(--p-orange-tint); border: 1px solid rgba(255, 154, 60, 0.35);
+  box-shadow: 0 0 22px -4px var(--p-orange-glow);
+  animation: glow 3.6s var(--p-smooth) infinite alternate;
+}
+@keyframes glow { to { box-shadow: 0 0 30px -2px var(--p-orange-glow); } }
+
+/* ---------- Plan ---------- */
+.plan {
+  display: grid; gap: 10px; padding: 18px;
+  background: linear-gradient(155deg, rgba(255, 154, 60, 0.12), var(--p-surface) 55%);
+}
+.planName { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.prices { display: grid; gap: 8px; margin: 4px 0 0; padding: 12px 0 2px; border-top: 1px solid var(--p-hairline); }
+.prices div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.prices dt { color: var(--p-text-2); font-size: 14px; }
+.prices dd { margin: 0; text-align: right; font-size: 15px; }
+.prices s { color: var(--p-text-3); margin-right: 4px; }
+.prices strong { font-weight: 650; }
+.freeUntil { color: var(--p-green); font-weight: 600; font-size: 15px; }
+
+/* ---------- Checklist ---------- */
+.tasks { display: grid; }
+.task {
+  display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 0 12px 0 6px;
+  animation: task-in var(--p-med) var(--p-smooth) both;
+}
+.task + .task { border-top: 1px solid var(--p-hairline); }
+@keyframes task-in { from { opacity: 0; transform: translateY(6px); } }
+.check {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; position: relative;
+}
+.check::before {
+  content: ""; position: absolute; inset: 10px; border-radius: 999px; border: 1.75px solid var(--p-hairline-strong);
+  transition: background var(--p-med) var(--p-spring), border-color var(--p-med), transform var(--p-med) var(--p-spring);
+}
+.check svg { position: relative; color: #06130c; animation: pop var(--p-med) var(--p-spring) both; }
+.check[data-checked="true"]::before { background: var(--p-green); border-color: var(--p-green); transform: scale(1.06); }
+.check:active::before { transform: scale(0.86); }
+@keyframes pop { from { transform: scale(0.2); opacity: 0; } }
+.taskMain {
+  flex: 1; min-width: 0; display: grid; gap: 2px; padding: 12px 4px; text-align: left; border-radius: 10px;
+}
+.taskTitle { font-weight: 550; }
+.taskDetail { font-size: 13px; color: var(--p-text-2); }
+.taskChevron { flex: none; color: var(--p-text-3); }
+.tasksDone .task { min-height: 52px; opacity: 0.55; }
+.tasksDone .taskTitle { text-decoration: line-through; text-decoration-color: var(--p-text-3); }
+.doneTitle { margin: 18px 4px 8px; font: 600 12px/1 var(--p-font); letter-spacing: 0.02em; text-transform: uppercase; color: var(--p-text-3); }
+.caughtUp { display: flex; align-items: center; gap: 8px; padding: 4px 4px; color: var(--p-text-2); font-size: 14px; }
+.caughtUp svg { flex: none; color: var(--p-green); }
+
+/* ---------- Bottom ---------- */
+.bottom { display: grid; gap: 6px; margin-top: 36px; }
+
+/* ---------- Sheets ---------- */
+.times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 18px 0 20px; }
+.times > button { justify-content: center; min-height: 44px; }
+.sheetList { margin-top: 14px; }
+.sheetHeading { margin: 22px 4px 0; font: 650 13px/1 var(--p-font); letter-spacing: 0.02em; text-transform: uppercase; color: var(--p-text-2); }
+.amount { flex: none; display: grid; justify-items: end; gap: 2px; font-size: 15px; }
+.amount s { font-size: 12.5px; color: var(--p-text-3); }
+.howList { display: grid; gap: 8px; margin: 12px 4px 4px; font-size: 14px; color: var(--p-text-2); }
+.howList li { position: relative; padding-left: 16px; }
+.howList li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 6px; height: 6px; border-radius: 99px; background: var(--p-orange); }
+.locked { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--p-green); font-weight: 600; }
