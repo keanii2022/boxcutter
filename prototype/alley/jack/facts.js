@@ -51,6 +51,17 @@ export const REFUNDS = [
   'If setup questions go unanswered for 14 days, the order pauses: pick it back up, or take half the first month back.',
 ];
 
+// Control and safety promises (Keani, 2026-12-08). The portal agreement shows these and Jack may
+// quote them; each one has to stay true in how Keani runs things.
+export const TRUST = [
+  'Jack starts at Level 1: every email, text, post and reply waits for their OK before it goes out.',
+  'Cold outreach to people who haven\'t contacted them always needs their OK, whatever his level.',
+  'Giving Jack more freedom is a signed request. Keani reviews and tests it before it goes live. Taking a freedom away is instant.',
+  'One tap pauses Jack. While paused, nothing goes out.',
+  'They connect each account on that company\'s own sign-in page and choose exactly what Jack may do there, account by account. Keani never sees or stores their passwords.',
+  'They can disconnect any account anytime, from the portal or from that company\'s own settings.',
+];
+
 // Paying ahead (PLAN.md billing, 2026-11-29): quarterly takes 5% off; yearly is 12 months for the
 // price of 10.
 export const QUARTERLY_DISCOUNT = 0.05;

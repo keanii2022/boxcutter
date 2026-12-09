@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Caveat } from 'next/font/google';
-import { PAYING, REFUNDS } from '../../../prototype/alley/jack/facts.js';
+import { PAYING, REFUNDS, TRUST } from '../../../prototype/alley/jack/facts.js';
 import { usePortal } from '@/lib/portal/store';
 import type { IconName } from '@/lib/portal/types';
 import type { StepProps } from './steps';
@@ -16,41 +16,22 @@ const POINTS: { icon: IconName; title: string; line: string }[] = [
   { icon: 'send', title: 'Jack asks first', line: 'He starts at Level 1. Nothing goes out until you say OK.' },
   { icon: 'pause', title: 'Pause him anytime', line: 'One tap stops everything, and one tap starts him again.' },
   { icon: 'signature', title: 'You decide his freedom', line: 'Giving him more is a request you sign. Taking it away is instant.' },
-  { icon: 'lock', title: 'Keani never sees your passwords', line: 'You connect each account on that company’s own page, and can disconnect anytime.' },
-  { icon: 'card', title: 'Paying and refunds', line: 'Pay setup now and the first month is free, or pay setup when he goes live. Change your mind within 48 hours and it all comes back.' },
+  { icon: 'lock', title: 'You pick what he can touch', line: 'Connect each account on that company’s own page and choose what Jack may do there. Keani never sees your passwords.' },
+  { icon: 'card', title: 'Paying and refunds', line: 'Pay setup now and the first month is free, or pay setup when he goes live. Change your mind within 48 hours, before setup starts, and you get your money back.' },
   { icon: 'repeat', title: 'Cancel the monthly anytime', line: 'Stop whenever you want. The month already started isn’t refunded.' },
 ];
 
 // The facts file talks about clients in the third person; the agreement talks to them.
 const toYou = (text: string) =>
-  text.replace(/\bthey\b/g, 'you').replace(/\bThey\b/g, 'You').replace(/\bthem\b/g, 'you');
+  text.replace(/\bthey\b/g, 'you').replace(/\bThey\b/g, 'You').replace(/\bthem\b/g, 'you').replace(/\btheir\b/g, 'your');
+
+const [LEVEL_ONE, COLD_OUTREACH, FREEDOM, PAUSE, ACCOUNTS, DISCONNECT] = TRUST.map(toYou);
 
 const FULL_AGREEMENT: { title: string; lines: string[] }[] = [
-  {
-    title: 'What Jack does',
-    lines: [
-      'Jack works for your business on the tasks you picked. He starts at Level 1: every email, text, post and reply waits for your OK before it goes out.',
-      'Cold outreach to people who haven’t contacted you always needs your OK, whatever his level.',
-    ],
-  },
-  {
-    title: 'Pausing',
-    lines: ['You can pause Jack in one tap from the portal at any time. While paused, nothing goes out. Resume whenever you’re ready.'],
-  },
-  {
-    title: 'Freedom and levels',
-    lines: [
-      'To let Jack do something on his own, you send a signed request from the portal. Keani reviews it and tests it before it goes live.',
-      'Taking a freedom away needs no request. It stops right away.',
-    ],
-  },
-  {
-    title: 'Your accounts',
-    lines: [
-      'You connect each account on that company’s own sign-in page and choose what Jack may do there. Keani never sees or stores your passwords.',
-      'You can disconnect any account at any time from the portal or from the company’s own settings.',
-    ],
-  },
+  { title: 'What Jack does', lines: [`Jack works for your business on the tasks you picked. ${LEVEL_ONE}`, COLD_OUTREACH] },
+  { title: 'Pausing', lines: [`${PAUSE} Resume whenever you’re ready.`] },
+  { title: 'Freedom and levels', lines: [FREEDOM] },
+  { title: 'Your accounts', lines: [ACCOUNTS, DISCONNECT] },
   { title: 'Paying', lines: PAYING.map(toYou) },
   { title: 'Refunds', lines: REFUNDS.map(toYou) },
   {

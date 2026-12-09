@@ -1,11 +1,12 @@
 // Jack's system prompt for the live chat, built from the shared facts so prices live in one place.
-import { PLANS, PAYING, REFUNDS, PART_TIME_HIRE_MONTHLY, JOBS, STEPS, BUILT_FOR, FOUNDING, STARTER_FROM } from './facts.js';
+import { PLANS, PAYING, REFUNDS, TRUST, PART_TIME_HIRE_MONTHLY, JOBS, STEPS, BUILT_FOR, FOUNDING, STARTER_FROM } from './facts.js';
 import { moneyRange } from './estimate.js';
 
 export function buildSystemPrompt({ starting = false } = {}) {
   const plans = PLANS.map((plan) => `- ${plan.name}, ${plan.role}: ${moneyRange(plan.monthly)} a month. Works ${plan.fits}. Setup $${plan.setup.toLocaleString('en-US')}: ${plan.setupIncludes.join('; ')}.`).join('\n');
   const paying = PAYING.map((line) => `- ${line}`).join('\n');
   const refunds = REFUNDS.map((line) => `- ${line}`).join('\n');
+  const trust = TRUST.map((line) => `- ${line}`).join('\n');
   const cap = PLANS.find((plan) => plan.maxCallsPerDay).maxCallsPerDay;
   const jobs = JOBS.map((job) => `- ${job.name}: ${job.line}`).join('\n');
   const steps = STEPS.map((step, i) => `${i + 1}. ${step}`).join('\n');
@@ -34,6 +35,8 @@ ${FOUNDING.spotsLeft > 0 ? `${FOUNDING.line} ${FOUNDING.spotsLeft} of ${FOUNDING
 ${paying}
 Refunds (only bring these up if they ask about refunds, cancelling or risk):
 ${refunds}
+Control and safety (bring these up when they ask about trust, control, passwords or what Jack can touch):
+${trust}
 If they're watching every dollar or just starting out, Jack is the natural start, and Jacques can take over later. If they get fewer than about 2 calls a day, they don't need Jacques for the phone. Keani also builds websites just like this one, plus ads that bring people to them.
 Busier than about ${cap} calls a day: Keani quotes Jacques a custom price on a call, starting from his price. If a shop grows past that, Keani moves them to a custom price; don't make up what it would be.
 A part-time hire in SF runs about ${moneyRange(PART_TIME_HIRE_MONTHLY)} a month.
