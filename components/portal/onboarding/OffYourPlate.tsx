@@ -1,14 +1,120 @@
 'use client';
 
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { StepProps } from './steps';
-import { Button } from '../ui';
+import { Button, PickTile, haptic } from '../ui';
+import { Icon } from '../Icon';
+import { tasksFor } from '@/lib/portal/catalog';
+import type { Goal, IconName, TaskId } from '@/lib/portal/types';
+import styles from './OffYourPlate.module.css';
 
-// Stub: built in Step 64.2.
-export function OffYourPlate({ next }: StepProps) {
+const GOALS: { id: Goal; icon: IconName; title: string; line: string }[] = [
+  { id: 'money', icon: 'trendUp', title: 'More money', line: 'More customers, more jobs' },
+  { id: 'time', icon: 'hourglass', title: 'More time', line: 'Less busywork, more evenings back' },
+];
+
+const slot = (i: number) => ({ '--i': i }) as CSSProperties;
+
+// Long enough for the chosen card's pop to land before the picker slides in.
+const PICK_DELAY_MS = 280;
+
+export function OffYourPlate({ ob, set, next }: StepProps) {
+  const [phase, setPhase] = useState<'goal' | 'pick'>(ob.goal ? 'pick' : 'goal');
+  const [choosing, setChoosing] = useState<Goal | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const chooseGoal = (goal: Goal) => {
+    if (choosing) return;
+    haptic(12);
+    setChoosing(goal);
+    set({ goal });
+    timer.current = setTimeout(() => {
+      setChoosing(null);
+      setPhase('pick');
+      window.scrollTo({ top: 0 });
+    }, PICK_DELAY_MS);
+  };
+
+  if (phase === 'goal') {
+    return (
+      <div key="goal" className={styles.phase}>
+        <span className={`p-eyebrow ${styles.rise}`} style={slot(0)}>One quick question</span>
+        <h1 className={`p-title ${styles.title} ${styles.rise}`} style={slot(1)}>What do you want more of?</h1>
+        <p className={`${styles.sub} ${styles.rise}`} style={slot(2)}>Pick one. I&apos;ll start with the work that gets you there.</p>
+        <div className={styles.goals}>
+          {GOALS.map((g, n) => (
+            <button
+              key={g.id}
+              type="button"
+              className={`${styles.goal} ${styles.rise}`}
+              style={slot(3 + n)}
+              aria-pressed={(choosing ?? ob.goal) === g.id}
+              data-choosing={choosing === g.id || undefined}
+              onClick={() => chooseGoal(g.id)}
+            >
+              <span className={styles.goalIcon}><Icon name={g.icon} size={30} /></span>
+              <span className={styles.goalText}>
+                <span className={styles.goalTitle}>{g.title}</span>
+                <span className={styles.goalLine}>{g.line}</span>
+              </span>
+              <span className={styles.goalArrow}><Icon name="arrowRight" size={20} /></span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return <Picker ob={ob} set={set} next={next} onChangeGoal={() => setPhase('goal')} />;
+}
+
+function Picker({ ob, set, next, onChangeGoal }: Pick<StepProps, 'ob' | 'set' | 'next'> & { onChangeGoal: () => void }) {
+  const goal = ob.goal ?? 'money';
+  const tasks = tasksFor(goal);
+  const firstOther = tasks.findIndex((t) => t.goal !== goal);
+  const groups = [
+    { title: goal === 'money' ? 'Best for more money' : 'Best for more time', items: tasks.slice(0, firstOther) },
+    { title: 'Also handy', items: tasks.slice(firstOther) },
+  ];
+  const count = ob.tasks.length;
+  const goalLabel = GOALS.find((g) => g.id === goal)!.title;
+
+  const toggle = (id: TaskId) =>
+    set({ tasks: ob.tasks.includes(id) ? ob.tasks.filter((t) => t !== id) : [...ob.tasks, id] });
+
+  let tile = 0;
+
   return (
-    <div>
-      <h1 className="p-title">What do you want off your plate?</h1>
-      <div className="p-step-footer"><Button block onClick={next}>Continue</Button></div>
+    <div key="pick" className={styles.phase}>
+      <button type="button" className={`${styles.change} ${styles.rise}`} style={slot(0)} onClick={onChangeGoal}>
+        <Icon name={goal === 'money' ? 'trendUp' : 'hourglass'} size={15} />
+        {goalLabel}
+        <span className={styles.changeHint}>Change</span>
+      </button>
+      <h1 className={`p-title ${styles.title} ${styles.rise}`} style={slot(1)}>Pick what you want off your plate</h1>
+      <p className={`${styles.sub} ${styles.rise}`} style={slot(2)}>Tap as many as you like. You can change these later.</p>
+
+      {groups.map((group) => (
+        <section key={group.title} className={styles.group} aria-label={group.title}>
+          <h2 className={`${styles.groupTitle} ${styles.rise}`} style={slot(3 + tile * 0.5)}>{group.title}</h2>
+          <div className={styles.grid}>
+            {group.items.map((t) => (
+              <div key={t.id} className={styles.tile} style={slot(3 + 0.5 * tile++)}>
+                <PickTile icon={t.icon} label={t.label} line={t.line} picked={ob.tasks.includes(t.id)} onToggle={() => toggle(t.id)} />
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+
+      <div className="p-step-footer">
+        <Button block onClick={next} disabled={count === 0}>
+          {count === 0 ? 'Pick at least one' : (
+            <>Continue with <span key={count} className={styles.count}>{count}</span></>
+          )}
+        </Button>
+      </div>
     </div>
   );
 }

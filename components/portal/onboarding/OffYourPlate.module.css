@@ -1,0 +1,71 @@
+.phase { display: grid; padding-top: 12px; }
+
+.rise { animation: rise var(--p-slow) var(--p-smooth) both; animation-delay: calc(var(--i, 0) * 70ms + 40ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); filter: blur(4px); } }
+
+.title { margin-top: 10px; text-wrap: balance; }
+.sub { margin-top: 10px; font-size: 17px; color: var(--p-text-2); text-wrap: pretty; }
+
+/* ---------- Phase A: the two big answers ---------- */
+.goals { display: grid; gap: 14px; margin-top: 32px; }
+@media (min-width: 520px) { .goals { grid-template-columns: 1fr 1fr; } }
+
+.goal {
+  position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px;
+  min-height: 128px; padding: 22px 20px; text-align: left;
+  border-radius: var(--p-radius-l); background: var(--p-surface); border: 1px solid var(--p-hairline);
+  overflow: hidden;
+  transition: transform var(--p-fast) var(--p-spring), background var(--p-med) var(--p-smooth), border-color var(--p-med), box-shadow var(--p-med);
+}
+.goal::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 90% at 0% 0%, rgba(255, 154, 60, 0.16), transparent 60%);
+  opacity: 0; transition: opacity var(--p-med) var(--p-smooth);
+}
+.goal:active { transform: scale(0.97); }
+.goal[aria-pressed="true"] {
+  border-color: rgba(255, 154, 60, 0.6);
+  background: linear-gradient(160deg, rgba(255, 154, 60, 0.18), rgba(255, 154, 60, 0.04));
+  box-shadow: 0 16px 40px -18px var(--p-orange-glow);
+}
+.goal[aria-pressed="true"]::after { opacity: 1; }
+.goal[data-choosing] { animation: chosen var(--p-med) var(--p-spring) both; }
+@keyframes chosen { 50% { transform: scale(1.03); } }
+
+.goalIcon {
+  display: grid; place-items: center; width: 60px; height: 60px; border-radius: 19px;
+  background: var(--p-orange-tint); color: var(--p-orange-soft);
+  transition: background var(--p-med), color var(--p-med);
+}
+.goal[aria-pressed="true"] .goalIcon { background: var(--p-orange); color: #160b00; }
+.goalText { display: grid; gap: 4px; min-width: 0; }
+.goalTitle { font: 650 22px/1.15 var(--p-font); letter-spacing: -0.02em; }
+.goalLine { font-size: 14px; color: var(--p-text-2); line-height: 1.35; }
+.goalArrow { color: var(--p-text-3); transition: transform var(--p-med) var(--p-spring), color var(--p-med); }
+.goal[aria-pressed="true"] .goalArrow { color: var(--p-orange); transform: translateX(3px); }
+
+/* ---------- Phase B: the picker ---------- */
+.change {
+  justify-self: start; display: inline-flex; align-items: center; gap: 7px;
+  min-height: 44px; padding: 0 6px 0 12px; margin: -6px 0 0 -2px; border-radius: 999px;
+  font-size: 14px; font-weight: 600; color: var(--p-orange-soft);
+  transition: transform var(--p-fast) var(--p-spring), background var(--p-fast);
+}
+.change:active { transform: scale(0.95); background: var(--p-surface-press); }
+.changeHint {
+  display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px;
+  background: var(--p-surface-2); color: var(--p-text-2); font-size: 12.5px; font-weight: 550;
+}
+
+.group { margin-top: 28px; }
+.groupTitle { font: 650 13px/1 var(--p-font); letter-spacing: 0.02em; color: var(--p-text-2); text-transform: uppercase; margin: 0 4px 12px; }
+
+/* Tiles pop in one after another, like cards being dealt. */
+.tile { display: grid; animation: deal var(--p-slow) var(--p-spring) both; animation-delay: calc(var(--i, 0) * 45ms + 120ms); }
+@keyframes deal { from { opacity: 0; transform: translateY(18px) scale(0.92); } }
+
+.count { display: inline-block; min-width: 1ch; animation: bump var(--p-med) var(--p-spring); }
+@keyframes bump { from { transform: scale(1.5); } }
+
+/* Two columns even on a 320px phone; the shared grid drops to one there, which makes the spread feel like a list. */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, calc(50% - 5px)), 1fr)); gap: 10px; }
