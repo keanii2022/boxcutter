@@ -1,12 +1,76 @@
 'use client';
 
-import { PageHeader } from '../ui';
+import type { CSSProperties } from 'react';
+import { usePortal } from '@/lib/portal/store';
+import { Icon } from '../Icon';
+import { Button, Row, Section, useToast } from '../ui';
+import { NeedsYou } from './NeedsYou';
+import { PauseCard } from './PauseCard';
+import { Timeline } from './Timeline';
+import styles from './Home.module.css';
 
-// Stub: built in Step 64.5.
+const greeting = (hour: number) => (hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening');
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const rise = (i: number) => ({ '--i': i }) as CSSProperties;
+
 export function Home() {
+  const { state, setPaused } = usePortal();
+  const toast = useToast();
+  const now = new Date();
+  const today = now.toDateString();
+
+  const waiting = state.drafts.filter((d) => d.status === 'waiting').length;
+  const todays = state.activity
+    .filter((a) => new Date(a.at).toDateString() === today)
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const handled = todays.filter((a) => a.kind !== 'paused' && a.kind !== 'system').length;
+  const fromKeani = state.checklist.filter((t) => !t.done);
+
+  const needs = waiting === 0 ? 'Nothing needs you right now.' : `${plural(waiting, 'thing needs', 'things need')} you.`;
+  const did = handled > 0 ? ` Jack handled ${handled} on his own today.` : '';
+  const name = state.user?.firstName;
+
   return (
-    <main className="p-screen">
-      <PageHeader title="Good morning" />
+    <main className={`p-screen ${styles.home}`}>
+      <header className={`p-page-header ${styles.rise}`} style={rise(0)}>
+        <h1 className="p-title">{greeting(now.getHours())}{name ? `, ${name}` : ''}</h1>
+        <p className="p-body-2">{needs}{did}</p>
+      </header>
+
+      {state.paused && (
+        <div className={styles.paused} role="status">
+          <span className={styles.pausedIcon}><Icon name="pause" size={20} stroke={2.2} /></span>
+          <p className={styles.pausedText}>Jack is paused. Nothing goes out until you resume.</p>
+          <Button small icon="play" onClick={() => { setPaused(false); toast('Jack is back to work.'); }}>Resume</Button>
+        </div>
+      )}
+
+      <div className={styles.rise} style={rise(1)}>
+        <Section title="Needs you" action={waiting > 0 ? <span className="p-badge">{waiting}</span> : undefined}>
+          <NeedsYou />
+        </Section>
+      </div>
+
+      {fromKeani.length > 0 && (
+        <div className={`p-list ${styles.keani} ${styles.rise}`} style={rise(2)}>
+          <Row
+            icon="user"
+            title={plural(fromKeani.length, 'thing from Keani', 'things from Keani')}
+            sub={fromKeani[0].title}
+            href="/portal/account"
+          />
+        </div>
+      )}
+
+      <div className={styles.rise} style={rise(3)}>
+        <Section title="What Jack did today">
+          <Timeline items={todays} />
+        </Section>
+      </div>
+
+      <div className={`${styles.pause} ${styles.rise}`} style={rise(4)}>
+        <PauseCard />
+      </div>
     </main>
   );
 }

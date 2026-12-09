@@ -1,0 +1,41 @@
+.card { padding: 8px 16px; }
+.quiet { padding: 18px; text-align: center; }
+
+.list { display: grid; }
+.item {
+  position: relative;
+  display: grid; grid-template-columns: 62px 28px 1fr; align-items: start; gap: 10px;
+  padding: 12px 0;
+  animation: item-in var(--p-med) var(--p-smooth) both;
+}
+@keyframes item-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* The thread that links one moment to the next. */
+.item + .item::before {
+  content: ""; position: absolute; left: calc(62px + 10px + 13.5px); top: -12px; height: 24px; width: 1px;
+  background: var(--p-hairline-strong);
+}
+
+.time { padding-top: 5px; font: 400 12px/1.2 var(--p-mono); color: var(--p-text-3); text-align: right; white-space: nowrap; }
+.dot {
+  position: relative; z-index: 1;
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px;
+  background: var(--p-surface-2); color: var(--p-text-2);
+}
+.item[data-kind="sent"] .dot { background: var(--p-green-tint); color: var(--p-green); }
+.item[data-kind="booked"] .dot, .item[data-kind="found"] .dot { background: var(--p-orange-tint); color: var(--p-orange-soft); }
+.item[data-kind="paused"] .dot { background: var(--p-red-tint); color: var(--p-red); }
+.text { padding-top: 3px; font-size: 15px; line-height: 1.4; }
+
+.more {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; min-height: 44px; border-top: 1px solid var(--p-hairline);
+  font-size: 14px; font-weight: 600; color: var(--p-orange-soft);
+}
+.more svg { transition: transform var(--p-med) var(--p-spring); }
+.flip { transform: rotate(180deg); }
+
+@media (max-width: 340px) {
+  .item { grid-template-columns: 54px 28px 1fr; gap: 8px; }
+  .item + .item::before { left: calc(54px + 8px + 13.5px); }
+}

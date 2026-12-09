@@ -1,0 +1,27 @@
+.home .rise { animation: rise var(--p-slow) var(--p-smooth) backwards; animation-delay: calc(var(--i) * 70ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+
+.paused {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: -6px 0 6px; padding: 14px 14px 14px 16px;
+  border-radius: var(--p-radius);
+  background: var(--p-red-tint); border: 1px solid rgba(255, 99, 99, 0.3); color: var(--p-text);
+  animation: banner-in var(--p-med) var(--p-spring) both;
+}
+@keyframes banner-in { from { opacity: 0; transform: translateY(-8px) scale(0.98); } }
+.pausedIcon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgba(255, 99, 99, 0.2); color: var(--p-red); }
+.pausedText { flex: 1 1 160px; font-size: 15px; font-weight: 550; line-height: 1.35; }
+
+.caughtUp { display: grid; justify-items: center; gap: 6px; padding: 32px 20px; text-align: center; animation: settle var(--p-slow) var(--p-smooth) both; }
+.caughtUpIcon { margin-bottom: 8px; animation: pop var(--p-slow) var(--p-spring) 120ms both; }
+.caughtUpTitle { font: 650 19px/1.25 var(--p-font); letter-spacing: -0.015em; }
+@keyframes settle { from { opacity: 0; transform: translateY(8px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.4); } }
+
+.swipeHint { margin-top: 2px; text-align: center; font-size: 12.5px; color: var(--p-text-3); }
+
+.keani { margin-top: 24px; }
+.pause { margin-top: 36px; }
+
+.editField { margin: 14px 0 16px; min-height: 180px; resize: vertical; line-height: 1.5; user-select: text; }
+.editActions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
