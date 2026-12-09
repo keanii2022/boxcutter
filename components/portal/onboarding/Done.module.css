@@ -1,0 +1,48 @@
+.done { flex: 1; display: flex; flex-direction: column; min-height: calc(100dvh - var(--p-safe-top) - var(--p-safe-bottom) - 56px); }
+
+.hero { flex: 1; display: grid; align-content: center; justify-items: center; gap: 10px; text-align: center; padding: 24px 0 28px; }
+.lede { max-width: 320px; }
+
+.burst { position: relative; display: grid; place-items: center; width: 180px; height: 180px; margin-bottom: 6px; }
+.glow {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 154, 60, 0.45), rgba(255, 154, 60, 0.12) 45%, transparent 70%);
+  animation: glow-burst 1.4s var(--p-smooth) both;
+}
+@keyframes glow-burst {
+  0% { transform: scale(0.3); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: scale(1); opacity: 0.55; }
+}
+
+/* Line sparks: each sits on the circle at its own angle and shoots outward once. */
+.spark {
+  position: absolute; left: 50%; top: 50%; width: 2px; height: 16px; margin: -8px 0 0 -1px; border-radius: 2px;
+  background: linear-gradient(var(--p-orange-soft), transparent);
+  opacity: 0;
+  transform: rotate(var(--angle)) translateY(-38px) scaleY(0.4);
+  animation: spark 900ms var(--p-smooth) calc(220ms + var(--delay)) both;
+}
+@keyframes spark {
+  0% { opacity: 0; transform: rotate(var(--angle)) translateY(-38px) scaleY(0.4); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--angle)) translateY(-84px) scaleY(1); }
+}
+
+.mark {
+  position: relative; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 26px;
+  background: var(--p-orange); color: #160b00;
+  box-shadow: 0 14px 44px -10px var(--p-orange-glow);
+  animation: mark-pop 640ms var(--p-spring) 120ms both;
+}
+@keyframes mark-pop { from { transform: scale(0.4) rotate(-8deg); opacity: 0; } }
+
+.hint { display: flex; gap: 14px; align-items: flex-start; animation: hint-in var(--p-slow) var(--p-smooth) 500ms both; }
+@keyframes hint-in { from { opacity: 0; transform: translateY(10px); } }
+.hintIcon {
+  flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px;
+  background: var(--p-surface-2); color: var(--p-orange-soft);
+}
+.hintText { display: grid; gap: 3px; }
+.hintTitle { font-weight: 600; }
+.hintLine { font-size: 14px; color: var(--p-text-2); line-height: 1.4; }

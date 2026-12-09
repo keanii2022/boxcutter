@@ -1,0 +1,23 @@
+/* Card-to-card view transitions for the sign-up flow. Global on purpose: the ::view-transition-*
+   pseudo-elements hang off <html>, which a CSS module can't target. Flow.tsx sets data-ob-dir on
+   <html> only while its own transition runs, so other portal transitions are untouched. */
+
+html[data-ob-dir]::view-transition-old(root),
+html[data-ob-dir]::view-transition-new(root) { animation: none; }
+
+/* The bar stays put and fills live instead of cross-fading. */
+html[data-ob-dir]::view-transition-old(ob-bar) { display: none; }
+html[data-ob-dir]::view-transition-new(ob-bar) { animation: none; }
+
+/* Cards swap in place; the step also scrolls to top, so the group must not slide between positions. */
+html[data-ob-dir]::view-transition-group(ob-card) { animation: none; }
+
+html[data-ob-dir]::view-transition-old(ob-card) { animation: ob-out-left 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+html[data-ob-dir]::view-transition-new(ob-card) { animation: ob-in-right 440ms cubic-bezier(0.25, 1.15, 0.4, 1) both; }
+html[data-ob-dir="back"]::view-transition-old(ob-card) { animation-name: ob-out-right; }
+html[data-ob-dir="back"]::view-transition-new(ob-card) { animation-name: ob-in-left; }
+
+@keyframes ob-out-left { to { opacity: 0; transform: translateX(-36px) scale(0.98); } }
+@keyframes ob-out-right { to { opacity: 0; transform: translateX(36px) scale(0.98); } }
+@keyframes ob-in-right { from { opacity: 0; transform: translateX(48px) scale(0.98); } }
+@keyframes ob-in-left { from { opacity: 0; transform: translateX(-48px) scale(0.98); } }

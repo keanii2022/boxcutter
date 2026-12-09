@@ -1,18 +1,154 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import { usePortal } from '@/lib/portal/store';
+import { FRESH_ONBOARDING } from '@/lib/portal/seed';
+import type { Onboarding } from '@/lib/portal/types';
+import { Button, haptic } from '../ui';
+import { Icon } from '../Icon';
 import { STEPS } from './steps';
+import s from './Flow.module.css';
+import './Flow.transitions.css';
 
-// Stub: built in Step 64.4.
+// The progress bar covers the cards they answer; Getting ready and Done play on their own.
+const PROGRESS_STEPS = STEPS.findIndex((step) => step.id === 'ready');
+const EDGE_SWIPE_ZONE = 28;
+const EDGE_SWIPE_DISTANCE = 80;
+
+type Dir = 'forward' | 'back';
+
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export function Flow() {
   const { state, update } = usePortal();
   const ob = state.onboarding;
-  const step = Math.min(ob.done ? 0 : ob.step, STEPS.length - 1);
+  // Decided once: finishing the flow flips done to true, and that should not swap in the "all set" screen.
+  const [doneOnArrival, setDoneOnArrival] = useState(ob.done);
+  const [welcomeBack, setWelcomeBack] = useState(!ob.done && ob.step > 0);
+  // Only set when the browser can't do view transitions, so the card animates itself instead.
+  const [cssDir, setCssDir] = useState<Dir | null>(null);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!welcomeBack) return;
+    const t = setTimeout(() => setWelcomeBack(false), 3800);
+    return () => clearTimeout(t);
+  }, [welcomeBack]);
+
+  const set = (patch: Partial<Onboarding>) => update((st) => ({ ...st, onboarding: { ...st.onboarding, ...patch } }));
+
+  if (doneOnArrival) {
+    return (
+      <AllSet
+        onRestart={() => {
+          update((st) => ({ ...st, onboarding: { ...FRESH_ONBOARDING } }));
+          setDoneOnArrival(false);
+        }}
+      />
+    );
+  }
+
+  const step = Math.min(Math.max(ob.step, 0), STEPS.length - 1);
   const { Component } = STEPS[step];
-  const set = (patch: Partial<typeof ob>) => update((s) => ({ ...s, onboarding: { ...s.onboarding, ...patch } }));
+  const inProgress = step < PROGRESS_STEPS;
+  const canGoBack = step > 0 && inProgress;
+
+  const go = (target: number, dir: Dir) => {
+    const apply = () => {
+      set({ step: target });
+      window.scrollTo(0, 0);
+    };
+    const root = document.documentElement;
+    if (typeof document.startViewTransition === 'function' && !prefersReducedMotion()) {
+      root.dataset.obDir = dir;
+      const transition = document.startViewTransition(() => flushSync(apply));
+      transition.finished.finally(() => { delete root.dataset.obDir; });
+    } else {
+      setCssDir(dir);
+      apply();
+    }
+  };
+
+  const next = () => go(Math.min(step + 1, STEPS.length - 1), 'forward');
+  const back = () => { if (step > 0) go(step - 1, 'back'); };
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    swipe.current = canGoBack && t.clientX <= EDGE_SWIPE_ZONE ? { x: t.clientX, y: t.clientY } : null;
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    if (dx > EDGE_SWIPE_DISTANCE && Math.abs(t.clientY - start.y) < dx * 0.6) {
+      haptic();
+      back();
+    }
+  };
+
   return (
-    <main className="p-screen p-screen--bare">
-      <Component ob={ob} set={set} next={() => set({ step: step + 1 })} back={() => set({ step: Math.max(0, step - 1) })} firstName={state.user?.firstName} gift={state.invite === 'founding-gift'} />
+    <main className={`p-screen p-screen--bare ${s.flow}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      {inProgress && (
+        <div className={s.bar}>
+          <button
+            type="button"
+            className={`p-icon-btn ${s.back}`}
+            aria-label="Back"
+            onClick={() => { haptic(); back(); }}
+            disabled={!canGoBack}
+            data-hidden={!canGoBack}
+          >
+            <Icon name="arrowLeft" size={20} />
+          </button>
+          <div
+            className={s.progress}
+            role="progressbar"
+            aria-label="Sign-up progress"
+            aria-valuemin={1}
+            aria-valuemax={PROGRESS_STEPS}
+            aria-valuenow={step + 1}
+            aria-valuetext={`${STEPS[step].label}, step ${step + 1} of ${PROGRESS_STEPS}`}
+          >
+            {STEPS.slice(0, PROGRESS_STEPS).map((card, i) => (
+              <span key={card.id} className={s.segment}>
+                <span className={s.fill} data-filled={i <= step} />
+              </span>
+            ))}
+          </div>
+          {welcomeBack && <p className={s.welcomeBack} role="status">Welcome back, picking up where you left off.</p>}
+        </div>
+      )}
+      <div key={step} className={s.card} data-dir={cssDir ?? undefined}>
+        <Component
+          ob={ob}
+          set={set}
+          next={next}
+          back={back}
+          firstName={state.user?.firstName}
+          gift={state.invite === 'founding-gift'}
+        />
+      </div>
+    </main>
+  );
+}
+
+function AllSet({ onRestart }: { onRestart: () => void }) {
+  const router = useRouter();
+  return (
+    <main className={`p-screen p-screen--bare ${s.allSet}`}>
+      <div className={s.allSetBody}>
+        <span className={s.allSetMark}><Icon name="check" size={30} stroke={2.2} /></span>
+        <h1 className="p-title">You’re all set up</h1>
+        <p className="p-body-2">Your sign-up is done. Jack is already working from your answers.</p>
+      </div>
+      <div className="p-step-footer">
+        <Button block icon="arrowRight" onClick={() => router.push('/portal')}>Go to your portal</Button>
+        <Button variant="ghost" block onClick={onRestart}>Start the sign-up over (demo)</Button>
+      </div>
     </main>
   );
 }
