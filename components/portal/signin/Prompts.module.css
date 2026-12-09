@@ -1,0 +1,80 @@
+.prompt {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--p-radius-l);
+  background: linear-gradient(160deg, rgba(255, 154, 60, 0.1), var(--p-surface) 55%);
+  animation: prompt-in var(--p-slow) var(--p-spring) both;
+  transition: opacity 260ms var(--p-smooth), transform 260ms var(--p-smooth);
+}
+.prompt[data-leaving] { opacity: 0; transform: scale(0.96) translateY(-6px); }
+@keyframes prompt-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+
+.head { display: flex; align-items: flex-start; gap: 12px; }
+.headText { flex: 1; min-width: 0; display: grid; gap: 3px; padding-top: 2px; }
+.appIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, var(--p-orange-soft), var(--p-orange));
+  color: #160b00;
+  box-shadow: 0 8px 22px -10px var(--p-orange-glow);
+}
+.bell { background: var(--p-orange-tint); color: var(--p-orange-soft); box-shadow: none; }
+.title { font: 650 16px/1.25 var(--p-font); letter-spacing: -0.012em; }
+.line { font-size: 13.5px; line-height: 1.4; color: var(--p-text-2); }
+.close { position: relative; flex: none; width: 32px; height: 32px; margin: -4px -4px 0 0; background: transparent; border-color: transparent; color: var(--p-text-3); }
+/* Keep a 44px touch area around the smaller visible button. */
+.close::before { content: ""; position: absolute; inset: -6px; }
+
+.steps { display: grid; gap: 2px; padding: 4px; border-radius: var(--p-radius-s); background: rgba(0, 0, 0, 0.22); }
+.steps li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 10px; font-size: 14.5px; }
+.steps li + li { border-top: 1px solid var(--p-hairline); }
+.num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  background: var(--p-surface-2);
+  font: 700 12px/1 var(--p-mono);
+  color: var(--p-text-2);
+}
+.glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0 2px;
+  vertical-align: middle;
+  border-radius: 8px;
+  background: var(--p-surface-2);
+  color: var(--p-blue);
+}
+
+.action { margin-top: -2px; }
+.actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: -4px; }
+
+.on { display: flex; align-items: center; gap: 12px; background: var(--p-green-tint); border-color: rgba(74, 217, 145, 0.3); }
+.onCheck {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 99px;
+  background: var(--p-green);
+  color: #04130b;
+  animation: on-pop var(--p-slow) var(--p-spring) both;
+}
+@keyframes on-pop { from { transform: scale(0.3); } }
+
+@media (max-width: 360px) {
+  .head { gap: 10px; }
+  .appIcon { width: 36px; height: 36px; border-radius: 10px; }
+  .title { font-size: 15px; }
+}
