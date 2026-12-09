@@ -1,7 +1,2 @@
-/* Base reset, type scale, tokens and body styles all come from
-   styles/scrollcraft.css + styles/tokens.css. This file is intentionally
-   near-empty so nothing here fights the engine's own floor. */
-
-html {
-  color-scheme: light;
-}
+/* The public site is plain HTML in public/site/ with its own styles. App routes (the portal) bring
+   their own stylesheet, so nothing global lives here. */

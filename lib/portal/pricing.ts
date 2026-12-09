@@ -1,0 +1,60 @@
+// Prices come from the same facts Jack quotes on the site, so the portal can never disagree with him.
+// (PLAN.md Step 64's older $2,500 setup was replaced by these on 2026-12-04.)
+import { PLANS, FOUNDING, QUARTERLY_DISCOUNT, YEARLY_MONTHS_PAID } from '../../prototype/alley/jack/facts.js';
+import type { CallsPerDay, Cycle, PlanId } from './types';
+
+export interface PlanPrice {
+  id: PlanId;
+  name: string;
+  role: string;
+  monthly: number;
+  setup: number;
+  phone: boolean;
+}
+
+export function planPrice(id: PlanId, { founding = false } = {}): PlanPrice {
+  const plan = PLANS.find((p: { id: string }) => p.id === id)!;
+  const isFounding = founding && FOUNDING.plan === id;
+  return {
+    id,
+    name: plan.name,
+    role: plan.role,
+    monthly: isFounding ? FOUNDING.monthly : plan.monthly[0],
+    setup: isFounding ? FOUNDING.setup : plan.setup,
+    phone: plan.phone,
+  };
+}
+
+/** The one tap question picks the hire: phone calls need Jacques; past ~15 a day Keani quotes it. */
+export function planFor(calls: CallsPerDay | undefined): PlanId | 'quote' {
+  if (calls === 'packed') return 'quote';
+  if (calls === 'some' || calls === 'busy') return 'jacques';
+  return 'jack';
+}
+
+export interface CyclePrice {
+  cycle: Cycle;
+  /** What they pay each time they're billed. */
+  charge: number;
+  /** Months that charge covers. */
+  months: number;
+  /** Per-month equivalent, rounded. */
+  perMonth: number;
+  saving: number;
+  label: string;
+  note: string;
+}
+
+export function cyclePrice(monthly: number, cycle: Cycle): CyclePrice {
+  if (cycle === 'quarterly') {
+    const charge = Math.round(monthly * 3 * (1 - QUARTERLY_DISCOUNT));
+    return { cycle, charge, months: 3, perMonth: Math.round(charge / 3), saving: monthly * 3 - charge, label: 'Quarterly', note: '5% off' };
+  }
+  if (cycle === 'yearly') {
+    const charge = monthly * YEARLY_MONTHS_PAID;
+    return { cycle, charge, months: 12, perMonth: Math.round(charge / 12), saving: monthly * 12 - charge, label: 'Yearly', note: '2 months free' };
+  }
+  return { cycle, charge: monthly, months: 1, perMonth: monthly, saving: 0, label: 'Monthly', note: 'Cancel anytime' };
+}
+
+export const money = (n: number) => `$${n.toLocaleString('en-US')}`;

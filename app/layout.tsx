@@ -1,11 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Space_Grotesk, Space_Mono } from "next/font/google";
-import "../styles/scrollcraft.css";
-import "../styles/tokens.css";
-import "../styles/site.css";
 import "./globals.css";
-import ScrollCraftMount from "../components/ScrollCraftMount";
-import ScrollPulse from "../components/ScrollPulse";
 
 const fraunces = Fraunces({
   variable: "--font-fraunces",
@@ -61,11 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${fraunces.variable} ${spaceGrotesk.variable} ${spaceMono.variable}`}
     >
       <body>
-        <span data-sc-progress />
-        <div className="sc-grain" aria-hidden="true" />
         {children}
-        <ScrollCraftMount />
-        <ScrollPulse />
       </body>
     </html>
   );
