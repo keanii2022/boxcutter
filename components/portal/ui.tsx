@@ -3,6 +3,7 @@
 // Shared building blocks for every portal screen. Styles are in app/portal/portal.css (p-* classes).
 import Link from 'next/link';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import type { IconName } from '@/lib/portal/types';
 
@@ -152,7 +153,8 @@ export function Sheet({ open, onClose, title, children, label }: { open: boolean
     if (dy > 110) onClose();
   };
 
-  return (
+  // Portaled to the app root so a sheet opened inside a screen still sits above the tab bar.
+  return createPortal(
     <>
       <div className="p-sheet-backdrop" data-closing={closing} onClick={onClose} />
       <div
@@ -172,7 +174,8 @@ export function Sheet({ open, onClose, title, children, label }: { open: boolean
         {title && <h2 className="p-sheet-title">{title}</h2>}
         {children}
       </div>
-    </>
+    </>,
+    document.querySelector('.p-app') ?? document.body,
   );
 }
 

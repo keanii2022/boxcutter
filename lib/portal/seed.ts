@@ -97,3 +97,25 @@ export function demoState(): PortalState {
     support: [],
   };
 }
+
+/** A brand-new client right after sign-in: none of the demo business's drafts, history or connections. */
+export function freshClient(email: string): PortalState {
+  return {
+    ...demoState(),
+    user: { firstName: '', business: '', email },
+    invite: null,
+    onboarding: { ...FRESH_ONBOARDING },
+    plan: null,
+    paused: false,
+    drafts: [],
+    activity: [],
+    chat: [],
+    connections: [],
+    level: 1,
+    freedoms: FREEDOMS,
+    requests: [],
+    history: [],
+    checklist: [],
+    support: [],
+  };
+}

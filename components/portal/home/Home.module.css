@@ -25,3 +25,7 @@
 
 .editField { margin: 14px 0 16px; min-height: 180px; resize: vertical; line-height: 1.5; user-select: text; }
 .editActions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+
+/* Home Screen + notification nudges: quiet setup cards under everything else; each hides itself once done. */
+.setup { display: grid; gap: 12px; margin-top: 28px; }
+.setup:empty { display: none; }

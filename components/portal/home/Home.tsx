@@ -7,6 +7,8 @@ import { Button, Row, Section, useToast } from '../ui';
 import { NeedsYou } from './NeedsYou';
 import { PauseCard } from './PauseCard';
 import { Timeline } from './Timeline';
+import { InstallPrompt } from '../signin/InstallPrompt';
+import { NotifyPrompt } from '../signin/NotifyPrompt';
 import styles from './Home.module.css';
 
 const greeting = (hour: number) => (hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening');
@@ -70,6 +72,11 @@ export function Home() {
 
       <div className={`${styles.pause} ${styles.rise}`} style={rise(4)}>
         <PauseCard />
+      </div>
+
+      <div className={`${styles.setup} ${styles.rise}`} style={rise(5)}>
+        <InstallPrompt />
+        <NotifyPrompt />
       </div>
     </main>
   );

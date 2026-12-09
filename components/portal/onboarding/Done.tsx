@@ -25,6 +25,21 @@ export function Done({ ob }: StepProps) {
       onboarding: { ...st.onboarding, done: true },
       plan: { id: planFor(st.onboarding.callsPerDay) === 'jacques' ? 'jacques' : 'jack', cycle: ob.cycle, since: now },
       activity: [{ id: newId(), at: now, kind: 'system', text: 'Your plan went to Keani for review' }, ...st.activity],
+      history: [{ id: newId(), at: now, who: 'you', text: 'Sent your plan to Keani' }, ...st.history],
+      // Each account they picked becomes a card on the Connect checklist.
+      connections: [
+        ...st.connections,
+        ...st.onboarding.accounts
+          .filter((account) => !st.connections.some((c) => c.account === account))
+          .map((account) => ({ account, status: 'todo' as const, scopes: [] })),
+      ],
+      checklist: st.onboarding.accounts.length && !st.checklist.some((t) => t.id === 'connect-accounts')
+        ? [{ id: 'connect-accounts', title: 'Connect your accounts', detail: 'So Jack can start the moment Keani approves your plan.', from: 'Keani' as const, done: false, href: '/portal/connect' }, ...st.checklist]
+        : st.checklist,
+      chat: st.chat.length ? st.chat : [{
+        id: newId(), from: 'jack' as const, at: now,
+        text: `Hi${st.user?.firstName ? ` ${st.user.firstName}` : ''}, I'm reading your answers now. Keani reviews your plan within 1 business day. While you wait, connecting your accounts lets me start right away.`,
+      }],
     }));
     router.push('/portal');
   };

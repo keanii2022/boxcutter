@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { usePortal } from '@/lib/portal/store';
-import { demoState, FRESH_ONBOARDING } from '@/lib/portal/seed';
+import { demoState, freshClient } from '@/lib/portal/seed';
 import { Icon } from '../Icon';
 import { Button, haptic, useToast } from '../ui';
 import { CODE_LENGTH, CodeInput } from './CodeInput';
@@ -97,12 +97,8 @@ export function SignIn() {
     (document.activeElement as HTMLElement | null)?.blur();
     go('done');
     setTimeout(() => {
-      update((s) => ({
-        ...s,
-        user: { firstName: '', business: '', email: email.trim() },
-        onboarding: { ...FRESH_ONBOARDING },
-        plan: null,
-      }));
+      // Keep an invite link's gift through sign-in.
+      update((s) => ({ ...freshClient(email.trim()), invite: s.invite }));
       router.push('/portal/welcome');
     }, 1100);
   };
