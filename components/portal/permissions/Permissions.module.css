@@ -1,0 +1,96 @@
+/* Level ladder */
+.levelCard { padding: 18px 16px 8px; }
+.levelHead { display: grid; gap: 8px; margin-bottom: 16px; }
+.levelNow { font: 650 22px/1.15 var(--p-font); letter-spacing: -0.02em; }
+
+.ladder { display: grid; }
+.rung { position: relative; display: flex; gap: 14px; padding-bottom: 16px; }
+/* The rail joining the rungs; skipped after the last one. */
+.rung:not(:last-child)::before {
+  content: ""; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; border-radius: 2px;
+  background: var(--p-hairline-strong);
+}
+.rung[data-reached="true"]:not(:last-child)::before { background: linear-gradient(var(--p-orange), var(--p-hairline-strong)); }
+.rungMark {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px;
+  font: 700 14px/1 var(--p-mono); color: var(--p-text-3);
+  background: var(--p-surface-2); border: 1px solid var(--p-hairline);
+}
+.rung[data-reached="true"] .rungMark { color: var(--p-orange-soft); border-color: rgba(255, 154, 60, 0.5); }
+.rung[data-here="true"] .rungMark {
+  background: var(--p-orange); color: #160b00; border-color: var(--p-orange);
+  box-shadow: 0 0 0 6px var(--p-orange-tint);
+}
+.rungBody { flex: 1; min-width: 0; padding-top: 4px; }
+.rungTitle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
+.rung[data-reached="false"] .rungTitle { color: var(--p-text-2); }
+.rungLine { margin-top: 2px; font-size: 13.5px; color: var(--p-text-2); }
+.rungFreedoms { display: grid; gap: 4px; margin-top: 8px; }
+.rungFreedoms li { display: flex; align-items: flex-start; gap: 7px; line-height: 1.35; font-size: 13px; color: var(--p-text-3); }
+.rungFreedoms li[data-on="true"] { color: var(--p-green); }
+.rungFreedoms svg { flex: none; margin-top: 2px; }
+
+/* Locked rule */
+.rule { display: flex; gap: 14px; align-items: flex-start; margin-top: 12px; }
+.ruleIcon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--p-surface-2); color: var(--p-text-2); }
+.ruleTitle { font-weight: 600; margin-bottom: 2px; }
+
+/* Freedom rows */
+.freedom { padding: 14px 16px; animation: rise var(--p-med) var(--p-smooth) both; }
+.freedom + .freedom { border-top: 1px solid var(--p-hairline); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+.freedomTop { display: flex; align-items: center; gap: 14px; }
+.freedomText { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.freedomLabel { font-weight: 600; line-height: 1.25; }
+.freedomLevel { margin-top: 2px; font: 700 10.5px/1.4 var(--p-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--p-text-3); }
+.freedomTop :global(.p-btn) { flex: none; min-height: 44px; }
+/* Small phones: the ask button drops under the text so the description keeps its width. */
+@media (max-width: 359px) {
+  .freedomTop:has(:global(.p-btn)) { flex-wrap: wrap; }
+  .freedomTop:has(:global(.p-btn)) .freedomText { flex-basis: 100%; }
+}
+
+.pending { margin-top: 12px; padding: 12px; border-radius: var(--p-radius-s); background: var(--p-orange-tint); animation: rise var(--p-med) var(--p-smooth) both; }
+.stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.stages li { display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 12px; color: var(--p-text-3); line-height: 1.2; }
+.stages li[data-done="true"] { color: var(--p-text-2); }
+.stages li[data-current="true"] { color: var(--p-orange-soft); font-weight: 600; }
+.stageDot {
+  display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px;
+  border: 1.5px solid var(--p-hairline-strong);
+  transition: all var(--p-med) var(--p-spring);
+}
+.stages li[data-done="true"] .stageDot { background: var(--p-green); border-color: var(--p-green); color: #04140b; }
+.stages li[data-current="true"] .stageDot { border-color: var(--p-orange); box-shadow: 0 0 0 4px var(--p-orange-tint); animation: breathe 2s var(--p-smooth) infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 7px rgba(255, 154, 60, 0.05); } }
+.demoNudge { display: block; margin: 4px auto -6px; min-height: 44px; padding: 0 10px; font-size: 12.5px; color: var(--p-text-3); text-decoration: underline; text-underline-offset: 3px; }
+
+/* History */
+.historyNote { margin: -4px 4px 10px; }
+.event { display: flex; gap: 12px; padding: 12px 16px; align-items: flex-start; }
+.event + .event { border-top: 1px solid var(--p-hairline); }
+.avatar {
+  flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin-top: 1px; border-radius: 999px;
+  font: 700 11px/1 var(--p-font); background: var(--p-surface-2); color: var(--p-text-2);
+}
+.avatar[data-who="Keani"] { background: var(--p-orange-tint); color: var(--p-orange-soft); }
+.avatar[data-who="Jack"] { background: var(--p-green-tint); color: var(--p-green); }
+.eventMain { min-width: 0; }
+.eventText { font-size: 15px; line-height: 1.35; }
+.eventMeta { margin-top: 3px; font-size: 12.5px; color: var(--p-text-3); }
+.showAll { display: block; margin: 10px auto 0; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 600; color: var(--p-orange); }
+
+/* Sign-off sheet */
+.sign { display: grid; gap: 14px; margin-top: 10px; }
+.signChange { display: grid; gap: 6px; padding: 14px; border-radius: var(--p-radius-s); background: var(--p-surface); border: 1px solid var(--p-hairline); }
+.signReview { display: flex; gap: 10px; align-items: flex-start; color: var(--p-green); }
+.signReview p { color: var(--p-text-2); }
+.signLabel { font-size: 13px; font-weight: 600; color: var(--p-text-2); margin: 4px 2px -6px; }
+.signPreview { display: grid; gap: 6px; padding: 16px 16px 12px; border-radius: var(--p-radius-s); background: rgba(255, 255, 255, 0.03); border: 1px dashed var(--p-hairline-strong); }
+.signInk {
+  min-height: 38px; font: italic 500 28px/1.3 Georgia, "Times New Roman", serif; letter-spacing: -0.01em;
+  color: var(--p-orange-soft); overflow-wrap: anywhere;
+}
+.signPreview[data-empty="true"] .signInk { color: var(--p-text-3); }
+.signLine { height: 1px; background: var(--p-hairline-strong); }
+.signStamp { font: 400 11.5px/1.3 var(--p-mono); color: var(--p-text-3); }

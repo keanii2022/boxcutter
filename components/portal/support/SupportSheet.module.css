@@ -1,0 +1,69 @@
+/* Pause: the biggest thing on the sheet, so stopping Jack is never a hunt. */
+.pause {
+  display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 16px;
+  border-radius: var(--p-radius); background: var(--p-surface-2); border: 1px solid var(--p-hairline);
+  transition: background var(--p-med) var(--p-smooth), border-color var(--p-med);
+}
+.pause[data-paused="true"] { background: var(--p-red-tint); border-color: rgba(255, 99, 99, 0.35); }
+/* Paused reads as "stop is on", so the switch goes red instead of the usual green. */
+.pause[data-paused="true"] :global(.p-switch[aria-checked="true"]) { background: var(--p-red); }
+.pauseText { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.pauseTitle { display: flex; align-items: center; gap: 8px; font: 650 18px/1.2 var(--p-font); }
+.pause[data-paused="true"] .pauseTitle { color: var(--p-red); }
+
+.heading { font: 650 18px/1.2 var(--p-font); letter-spacing: -0.01em; margin: 24px 2px 12px; }
+
+.form { display: grid; gap: 12px; }
+.form .heading { margin-bottom: 0; }
+.problems { display: grid; gap: 8px; }
+.problem {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 12px 14px; text-align: left;
+  border-radius: var(--p-radius-s); background: var(--p-surface); border: 1px solid var(--p-hairline);
+  font-weight: 550;
+  transition: transform var(--p-fast) var(--p-spring), background var(--p-med), border-color var(--p-med);
+}
+.problem:active { transform: scale(0.98); }
+.problem[aria-checked="true"] { background: var(--p-orange-tint); border-color: rgba(255, 154, 60, 0.55); }
+.radio {
+  flex: none; width: 20px; height: 20px; border-radius: 999px; border: 1.5px solid var(--p-hairline-strong);
+  transition: all var(--p-med) var(--p-spring);
+}
+.problem[aria-checked="true"] .radio { border: 6px solid var(--p-orange); }
+
+.accounts { display: grid; gap: 8px; padding: 12px; border-radius: var(--p-radius-s); background: var(--p-surface); animation: rise var(--p-med) var(--p-smooth) both; }
+.accountChips { display: flex; flex-wrap: wrap; gap: 8px; }
+.accountChips :global(.p-chip) { min-height: 44px; }
+.details { resize: vertical; min-height: 84px; line-height: 1.4; }
+
+/* After sending */
+.handled { animation: rise var(--p-med) var(--p-smooth) both; }
+.checklist { display: grid; gap: 4px; }
+.checklist li {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 550; color: var(--p-text-3);
+  transition: color var(--p-med);
+}
+.checklist li[data-done="true"] { color: var(--p-text); }
+.tick {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px;
+  border: 1.5px solid var(--p-hairline-strong); color: #04140b;
+}
+.checklist li[data-done="true"] .tick { background: var(--p-green); border-color: var(--p-green); animation: pop var(--p-med) var(--p-spring) both; }
+@keyframes pop { from { transform: scale(0.4); } }
+.at { margin-left: 4px; font-size: 13px; font-weight: 400; color: var(--p-text-3); white-space: nowrap; }
+.callback {
+  display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 14px;
+  border-radius: var(--p-radius-s); background: var(--p-green-tint); color: var(--p-green);
+  animation: rise var(--p-med) var(--p-smooth) both;
+}
+.callback p { color: var(--p-text); }
+
+.tickets { display: grid; gap: 10px; margin-top: 28px; }
+.tickets > h3 { margin: 0 4px; }
+.ticket { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.ticket + .ticket { border-top: 1px solid var(--p-hairline); }
+.ticketMain { flex: 1; min-width: 0; }
+.ticketText { font-size: 14.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.ticketMeta { margin-top: 2px; font-size: 12.5px; color: var(--p-text-3); }
+.ticket :global(.p-badge) { flex: none; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
