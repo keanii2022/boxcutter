@@ -1,0 +1,72 @@
+/* Always two across: account tiles are short labels, one column would be a long scroll on small phones. */
+.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile { position: relative; display: grid; }
+/* No description line here, so the shared tile can be shorter. */
+.tile > :global(.p-pick) { min-height: 88px; }
+
+/* Picked tile: one soft ring that swells out and fades. */
+.ring {
+  position: absolute; inset: 0; border-radius: var(--p-radius); pointer-events: none;
+  border: 2px solid var(--p-orange);
+  animation: ring 520ms var(--p-smooth) both;
+}
+@keyframes ring {
+  from { opacity: 0.9; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.08); }
+}
+
+.reassure {
+  display: flex; align-items: flex-start; gap: 10px; margin: 22px 4px 0;
+  font-size: 13px; line-height: 1.45; color: var(--p-text-2);
+}
+.reassure svg { flex: none; margin-top: 1px; color: var(--p-green); }
+
+.tray {
+  display: grid; gap: 10px; padding: 12px 12px 12px 14px;
+  background: var(--p-bg-raised); border: 1px solid var(--p-hairline-strong); border-radius: var(--p-radius);
+  box-shadow: 0 -10px 30px -18px rgba(0, 0, 0, 0.8);
+}
+.trayHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.trayTitle { display: inline-flex; align-items: center; gap: 7px; font-weight: 650; font-size: 14px; }
+.trayTitle svg { color: var(--p-orange-soft); }
+.count {
+  font: 700 11px/1 var(--p-mono); letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 5px 9px; border-radius: 999px; background: var(--p-orange-tint); color: var(--p-orange-soft);
+  animation: bump 360ms var(--p-spring);
+}
+.count[data-empty="true"] { background: var(--p-surface-2); color: var(--p-text-3); animation: none; }
+@keyframes bump { 40% { transform: scale(1.18); } }
+
+.trayEmpty {
+  display: grid; place-items: center; min-height: 40px; border-radius: var(--p-radius-s);
+  border: 1.5px dashed var(--p-hairline-strong); font-size: 13px; color: var(--p-text-3);
+}
+
+.chips {
+  display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain;
+  scrollbar-width: none; margin: 0 -12px 0 -14px; padding: 2px 12px 2px 14px; min-height: 40px;
+  mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+}
+.chips::-webkit-scrollbar { display: none; }
+
+.chip {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 2px 0 11px;
+  border-radius: 999px; background: var(--p-orange-tint); border: 1px solid rgba(255, 154, 60, 0.45);
+  color: var(--p-orange-soft); font-size: 13.5px; font-weight: 550; white-space: nowrap;
+  animation: drop 520ms var(--p-spring) both;
+}
+.chip[data-leaving="true"] { animation: out 200ms var(--p-smooth) both; }
+@keyframes drop {
+  0% { opacity: 0; transform: translateY(-28px) scale(0.6); }
+  60% { opacity: 1; transform: translateY(2px) scale(1.04); }
+  100% { transform: none; }
+}
+@keyframes out { to { opacity: 0; transform: translateY(8px) scale(0.7); } }
+
+/* 44px tap area around a small visual x. */
+.chipX {
+  display: grid; place-items: center; width: 32px; height: 32px; margin: -4px 0; border-radius: 999px;
+  color: var(--p-text-2); position: relative;
+}
+.chipX::before { content: ""; position: absolute; inset: -6px; }
+.chipX:active { background: rgba(255, 255, 255, 0.08); }
