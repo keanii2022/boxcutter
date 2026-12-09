@@ -1,0 +1,275 @@
+/* Jack tab: a full-height chat between the app header and the tab bar (or the keyboard while typing). */
+
+.root {
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--p-tabbar-h) + var(--p-safe-bottom));
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding-top: calc(var(--p-safe-top) + var(--p-header-h));
+  animation: chat-in var(--p-med) var(--p-smooth) both;
+}
+/* While typing, sit above the tab bar as it slides out. The header strip above stays clickable. */
+.root[data-typing] { bottom: var(--chat-keyboard, 0px); z-index: 21; pointer-events: none; }
+.root[data-typing] > * { pointer-events: auto; }
+@keyframes chat-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* The tab bar slides away while typing on a phone so the keyboard gets the room. */
+html.chatOpen :global(.p-tabbar) { transition: transform var(--p-med) var(--p-smooth), opacity var(--p-fast); }
+html.tabsAway :global(.p-tabbar) { transform: translateY(100%); opacity: 0; pointer-events: none; }
+
+/* ---------- Header line ---------- */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 4px var(--p-pad) 10px;
+  border-bottom: 1px solid var(--p-hairline);
+}
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--p-orange);
+  color: #160b00;
+}
+.headText { display: grid; gap: 1px; min-width: 0; }
+.name { font: 650 16px/1.15 var(--p-font); letter-spacing: -0.01em; }
+.status { font-size: 12.5px; color: var(--p-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status[data-paused="true"] { color: var(--p-red); font-weight: 600; }
+
+/* ---------- Thread ---------- */
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(transparent, #000 14px);
+  padding: 6px 14px 10px;
+}
+.thread { display: flex; flex-direction: column; justify-content: flex-end; min-height: 100%; }
+.empty { margin: auto; max-width: 260px; text-align: center; color: var(--p-text-2); font-size: 15px; }
+
+.item { margin-top: 2px; }
+.item[data-first] { margin-top: 10px; }
+
+.separator {
+  margin: 16px 0 8px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--p-text-3);
+  letter-spacing: 0.01em;
+}
+
+.bubbleWrap { position: relative; display: flex; justify-content: flex-start; }
+.bubbleWrap[data-from="you"] { justify-content: flex-end; }
+.bubbleWrap[data-fresh] { animation: bubble-in var(--p-slow) var(--p-spring) both; transform-origin: bottom left; }
+.bubbleWrap[data-fresh][data-from="you"] { transform-origin: bottom right; }
+@keyframes bubble-in { from { opacity: 0; transform: translateY(12px) scale(0.92); } }
+
+.bubble {
+  max-width: 80%;
+  padding: 9px 14px 10px;
+  border-radius: 20px;
+  font-size: 16px;
+  line-height: 1.38;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  transition: transform var(--p-fast) var(--p-spring), background var(--p-fast);
+}
+.bubble[data-from="jack"] {
+  background: var(--p-surface-2);
+  border: 1px solid var(--p-hairline);
+  color: var(--p-text);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: default;
+}
+.bubble[data-from="you"] {
+  background: var(--p-orange-tint);
+  border: 1px solid rgba(255, 154, 60, 0.28);
+  color: var(--p-orange-soft);
+}
+.bubble[data-from="jack"][data-tail] { border-bottom-left-radius: 6px; }
+.bubble[data-from="you"][data-tail] { border-bottom-right-radius: 6px; }
+.bubble[data-held] { transform: scale(1.03); background: var(--p-surface-press); }
+
+.bubbleMenu {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  bottom: calc(100% + 6px);
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--p-bg-raised);
+  border: 1px solid var(--p-hairline-strong);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+  animation: menu-in var(--p-med) var(--p-spring) both;
+  transform-origin: bottom left;
+}
+.bubbleMenu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 550;
+}
+.bubbleMenu button:active { background: var(--p-surface-press); }
+@keyframes menu-in { from { opacity: 0; transform: translateY(6px) scale(0.9); } }
+
+.typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 40px;
+  padding: 0 15px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--p-surface-2);
+  border: 1px solid var(--p-hairline);
+  animation: bubble-in var(--p-med) var(--p-spring) both;
+  transform-origin: bottom left;
+}
+.typing span {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--p-text-2);
+  animation: dot 1.2s ease-in-out infinite;
+}
+.typing span:nth-child(2) { animation-delay: 0.15s; }
+.typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dot { 0%, 60%, 100% { opacity: 0.35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+
+/* ---------- Footer: chips, limit line, composer ---------- */
+.footer {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px 10px;
+}
+.root[data-typing] .footer { padding-bottom: calc(10px + max(0px, var(--p-safe-bottom) - var(--chat-keyboard, 0px))); }
+
+.newPill, .toast {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.newPill {
+  min-height: 36px;
+  padding: 0 14px 0 11px;
+  background: var(--p-orange);
+  color: #160b00;
+  box-shadow: 0 8px 24px -6px var(--p-orange-glow);
+  animation: pill-in var(--p-med) var(--p-spring) both;
+}
+.newPill:active { transform: translateX(-50%) scale(0.95); }
+.toast {
+  min-height: 34px;
+  padding: 0 16px;
+  background: rgba(32, 34, 40, 0.92);
+  border: 1px solid var(--p-hairline-strong);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  animation: pill-in var(--p-med) var(--p-spring) both;
+}
+@keyframes pill-in { from { opacity: 0; transform: translate(-50%, 10px) scale(0.9); } }
+
+.chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -12px;
+  padding: 0 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chips :global(.p-chip) { flex: none; min-height: 40px; white-space: nowrap; }
+.chips :global(.p-chip):disabled { opacity: 0.45; cursor: default; }
+
+.limit { text-align: center; font-size: 12.5px; color: var(--p-text-3); }
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 2px 2px 2px 16px;
+  border-radius: 23px;
+  background: var(--p-surface-2);
+  border: 1px solid var(--p-hairline);
+  transition: border-color var(--p-fast), background var(--p-fast);
+}
+.composer:focus-within { border-color: rgba(255, 154, 60, 0.5); background: rgba(255, 255, 255, 0.09); }
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 11px 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  resize: none;
+  font-size: 16px; /* 16px+ keeps iPhone Safari from zooming in on focus */
+  line-height: 22px;
+}
+.input::placeholder { color: var(--p-text-3); }
+.input:focus-visible { outline: none; }
+
+.send {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #160b00;
+  transition: transform var(--p-fast) var(--p-spring);
+}
+.send::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 999px;
+  background: var(--p-orange);
+  transition: background var(--p-fast), transform var(--p-med) var(--p-spring);
+}
+.send:disabled { color: var(--p-text-3); cursor: default; }
+.send:disabled::before { background: var(--p-surface-2); transform: scale(0.9); }
+.send:active:not(:disabled) { transform: scale(0.88); }
+.sendIcon { position: relative; transform: rotate(-90deg); }
+
+.limitCard {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 14px 16px;
+  border-radius: var(--p-radius);
+  background: var(--p-surface);
+  border: 1px solid var(--p-hairline);
+  font-size: 14.5px;
+  color: var(--p-text-2);
+}
+.limitCard strong { color: var(--p-text); font-weight: 600; }
