@@ -7,6 +7,8 @@ import { Button, Row, Section, useToast } from '../ui';
 import { NeedsYou } from './NeedsYou';
 import { PauseCard } from './PauseCard';
 import { Timeline } from './Timeline';
+import { HomeScoreboard } from '../desk/money/HomeScoreboard';
+import { MissedCalls } from '../desk/calls/MissedCalls';
 import { InstallPrompt } from '../signin/InstallPrompt';
 import { NotifyPrompt } from '../signin/NotifyPrompt';
 import styles from './Home.module.css';
@@ -21,7 +23,7 @@ export function Home() {
   const now = new Date();
   const today = now.toDateString();
 
-  const waiting = state.drafts.filter((d) => d.status === 'waiting').length;
+  const waiting = state.drafts.filter((d) => d.status === 'waiting').length + state.desk.missedCalls.filter((c) => !c.textedBack).length;
   const todays = state.activity
     .filter((a) => new Date(a.at).toDateString() === today)
     .sort((a, b) => b.at.localeCompare(a.at));
@@ -29,7 +31,7 @@ export function Home() {
   const fromKeani = state.checklist.filter((t) => !t.done);
 
   const needs = waiting === 0 ? 'Nothing needs you right now.' : `${plural(waiting, 'thing needs', 'things need')} you.`;
-  const did = handled > 0 ? ` Jack handled ${handled} on his own today.` : '';
+  const did = handled > 0 ? ` Jack did ${handled} ${handled === 1 ? 'thing' : 'things'} today.${state.level === 1 ? ' Nothing went out without you.' : ''}` : '';
   const name = state.user?.firstName;
 
   return (
@@ -48,9 +50,14 @@ export function Home() {
       )}
 
       <div className={styles.rise} style={rise(1)}>
-        <Section title="Needs you" action={waiting > 0 ? <span className="p-badge">{waiting}</span> : undefined}>
+        <Section title="Needs you">
+          <MissedCalls />
           <NeedsYou />
         </Section>
+      </div>
+
+      <div className={styles.rise} style={rise(2)}>
+        <HomeScoreboard />
       </div>
 
       {fromKeani.length > 0 && (

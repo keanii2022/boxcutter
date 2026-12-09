@@ -27,7 +27,7 @@ function GMark() {
 export function SignIn() {
   const router = useRouter();
   const toast = useToast();
-  const { update } = usePortal();
+  const { state, update } = usePortal();
   const [stage, setStage] = useState<Stage>('choose');
   const [direction, setDirection] = useState<'forward' | 'back'>('forward');
   const [email, setEmail] = useState('');
@@ -68,10 +68,22 @@ export function SignIn() {
 
   const continueWithGoogle = () => {
     setGoogleBusy(true);
-    // Demo: Google hands back the demo owner.
+    // Pretend Google handed back an email: same path as the email code, so a returning owner resumes and a new one signs up.
+    // The sample business opens only from a ?demo link.
+    const demo = new URLSearchParams(window.location.search).has('demo');
     setTimeout(() => {
-      update((s) => ({ ...s, user: s.user ?? demoState().user }));
-      router.push('/portal');
+      if (demo) {
+        update(() => demoState());
+        router.push('/portal');
+        return;
+      }
+      if (state.user && state.signedOut) {
+        update((s) => ({ ...s, signedOut: false }));
+        router.push(state.onboarding.done ? '/portal' : '/portal/welcome');
+        return;
+      }
+      update((s) => ({ ...freshClient('owner@gmail.example'), invite: s.invite }));
+      router.push('/portal/welcome');
     }, 650);
   };
 
@@ -97,6 +109,12 @@ export function SignIn() {
     (document.activeElement as HTMLElement | null)?.blur();
     go('done');
     setTimeout(() => {
+      const same = state.user?.email.toLowerCase() === email.trim().toLowerCase();
+      if (same) {
+        update((s) => ({ ...s, signedOut: false }));
+        router.push(state.onboarding.done ? '/portal' : '/portal/welcome');
+        return;
+      }
       // Keep an invite link's gift through sign-in.
       update((s) => ({ ...freshClient(email.trim()), invite: s.invite }));
       router.push('/portal/welcome');

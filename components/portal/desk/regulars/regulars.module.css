@@ -1,0 +1,129 @@
+/* Regulars: every regular is a ring that fills toward their usual gap. Calm grid, one big send. */
+
+.screen { animation: rise 420ms var(--p-spring) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(26px) scale(0.98); } }
+
+
+/* ---------- Total ---------- */
+.total { display: grid; gap: 2px; margin: -6px 0 18px; }
+.totalNum { font: 700 44px/1 var(--p-font); letter-spacing: -0.03em; color: var(--p-orange-soft); font-variant-numeric: tabular-nums; min-height: 44px; }
+.totalLine { font-size: 15px; color: var(--p-text-2); }
+.everyone { margin-bottom: 6px; }
+.calmLine { font-size: 14px; color: var(--p-text-3); margin-bottom: 6px; }
+
+/* ---------- Groups ---------- */
+.group { margin-top: 28px; }
+.groupHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 4px 12px; }
+.groupTitle { font: 650 13px/1 var(--p-font); letter-spacing: 0.02em; color: var(--p-text-2); text-transform: uppercase; }
+.groupHint { font: 600 12px/1 var(--p-mono); color: var(--p-text-3); }
+
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 6px; }
+.tile {
+  position: relative; display: grid; justify-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 10px 2px 8px;
+  border-radius: var(--p-radius); text-align: center;
+  transition: transform var(--p-fast) var(--p-spring), background var(--p-fast);
+}
+.tile:active { transform: scale(0.94); background: var(--p-surface); }
+.tileName { font-weight: 600; font-size: 15px; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tileStatus { font-size: 12.5px; color: var(--p-text-3); line-height: 1.1; }
+.tileStatus[data-late="true"] { color: var(--p-orange-soft); }
+.tileStatus[data-texted="true"] { color: var(--p-green); }
+
+/* ---------- Ring ---------- */
+.ring { position: relative; display: grid; place-items: center; border-radius: 50%; flex: none; }
+.ring > svg { position: absolute; inset: 0; transform: rotate(-90deg); overflow: visible; }
+.ringTrack { fill: none; stroke: var(--p-hairline-strong); }
+.ringFill {
+  fill: none; stroke: var(--ring); stroke-linecap: round;
+  transition: stroke-dashoffset 640ms var(--p-spring), stroke 400ms var(--p-smooth);
+  animation: fill 1100ms var(--p-smooth) backwards;
+  animation-delay: calc(160ms + var(--i, 0) * 60ms);
+}
+@keyframes fill { from { stroke-dashoffset: var(--len); } }
+.ringCore {
+  display: grid; place-items: center; width: 72%; height: 72%; border-radius: 50%;
+  background: var(--p-surface); font-weight: 650; letter-spacing: 0.01em; color: var(--p-text);
+  transition: background var(--p-med), color var(--p-med);
+}
+.ring[data-quiet="true"] .ringCore { color: var(--p-text-2); }
+.ring[data-quiet="true"] .ringFill { stroke-dasharray: 2 7; }
+.ring[data-overdue="true"] { animation: due 2.4s var(--p-smooth) infinite; }
+@keyframes due {
+  0% { box-shadow: 0 0 0 0 rgba(255, 154, 60, 0.45); }
+  70% { box-shadow: 0 0 0 12px rgba(255, 154, 60, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 154, 60, 0); }
+}
+.tile .ring:has(.ringCore svg) .ringCore,
+.sheetHead .ring:has(.ringCore svg) .ringCore { background: var(--p-green-tint); color: var(--p-green); }
+
+/* Sending: the ring pops and a little plane flies off. */
+.plane { position: absolute; top: 10px; left: calc(50% + 14px); color: var(--p-green); opacity: 0; pointer-events: none; }
+.tile[data-pop="true"] .ring { animation: pop 620ms var(--p-spring); }
+.tile[data-pop="true"] .plane { animation: fly 700ms var(--p-smooth); }
+@keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.16); } 70% { transform: scale(0.97); } 100% { transform: scale(1); } }
+@keyframes fly {
+  0% { opacity: 0; transform: translate(0, 10px) scale(0.6); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(28px, -26px) rotate(-10deg) scale(1); }
+}
+
+/* ---------- Sheet ---------- */
+.sheetHead { display: flex; align-items: center; gap: 16px; margin: 4px 0 14px; }
+.sheetWho { min-width: 0; display: grid; gap: 4px; }
+.sheetName { font: 650 24px/1.15 var(--p-font); letter-spacing: -0.02em; }
+.sheetStatus { font-size: 14px; color: var(--p-text-2); }
+.sheetStatus[data-late="true"] { color: var(--p-orange-soft); }
+
+.note {
+  padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.04);
+  border-left: 2px solid var(--p-orange); font-size: 15px; line-height: 1.4; margin-bottom: 14px;
+}
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; }
+.stats div { padding: 12px 10px; border-radius: 14px; background: var(--p-surface); border: 1px solid var(--p-hairline); min-width: 0; }
+.stats dt { font: 700 10px/1 var(--p-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--p-text-3); margin-bottom: 7px; white-space: nowrap; }
+.stats dd { margin: 0; font: 650 18px/1 var(--p-font); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+
+.apps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 20px; }
+.appsLabel { font-size: 13px; color: var(--p-text-3); margin-right: 2px; }
+.appChip {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px;
+  background: var(--p-surface-2); border: 1px solid var(--p-hairline); font-size: 12.5px; color: var(--p-text-2);
+}
+
+.draftLabel { display: block; font-size: 13px; font-weight: 600; color: var(--p-text-2); margin: 0 4px 8px; }
+.draft {
+  display: block; width: 100%; resize: none; padding: 14px 16px; border-radius: 20px 20px 6px 20px;
+  background: linear-gradient(160deg, rgba(255, 154, 60, 0.18), rgba(255, 154, 60, 0.08));
+  border: 1px solid rgba(255, 154, 60, 0.35); outline: none; font-size: 16px; line-height: 1.45;
+  transition: border-color var(--p-fast), background var(--p-fast);
+}
+.draft:focus { border-color: rgba(255, 154, 60, 0.7); }
+.draft:disabled { opacity: 0.7; }
+.draftTo { display: flex; align-items: center; gap: 6px; justify-content: flex-end; font-size: 12.5px; color: var(--p-text-3); margin: 8px 4px 16px; }
+.sentLine { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--p-green-tint); color: var(--p-green); font-size: 14.5px; font-weight: 550; }
+
+/* ---------- Empty: before the inbox read ---------- */
+.empty { display: grid; justify-items: center; gap: 12px; padding: 18px 8px 0; text-align: center; }
+.orbit { position: relative; width: 168px; height: 168px; margin-bottom: 10px; }
+.orbit span { position: absolute; inset: 0; border-radius: 50%; border: 1.5px dashed var(--p-hairline-strong); animation: spin 24s linear infinite; }
+.orbit span:nth-child(2) { inset: 26px; animation-duration: 18s; animation-direction: reverse; border-color: rgba(74, 217, 145, 0.35); }
+.orbit span:nth-child(3) { inset: 52px; animation-duration: 12s; border-style: solid; border-color: rgba(255, 154, 60, 0.4); }
+.orbit i {
+  position: absolute; top: 50%; left: 50%; width: 12px; height: 12px; margin: -6px; border-radius: 50%;
+  background: var(--p-orange); box-shadow: 0 0 18px var(--p-orange-glow);
+  animation: circle 4.8s var(--p-smooth) infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes circle { from { transform: rotate(0deg) translateX(58px); } to { transform: rotate(360deg) translateX(58px); } }
+.emptyTitle { font: 650 22px/1.2 var(--p-font); letter-spacing: -0.015em; }
+.emptyLine { color: var(--p-text-2); max-width: 30ch; }
+.emptyBtn { margin-top: 14px; min-height: 56px; font-size: 17px; }
+.emptyFine { font-size: 13px; color: var(--p-text-3); }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen { animation: fade 200ms ease both; }
+  .ring[data-overdue="true"] { animation: none; box-shadow: 0 0 0 3px rgba(255, 154, 60, 0.3); }
+  .orbit span, .orbit i { animation: none; }
+}
+@keyframes fade { from { opacity: 0; } }

@@ -1,6 +1,7 @@
 // Invented demo business so the portal can be tapped through before real accounts exist.
 // Public repo: nothing here is a real person or company.
 import type { Freedom, Onboarding, PortalState } from './types';
+import { demoDesk, emptyDesk } from './desk';
 
 const today = (h: number, m: number) => {
   const d = new Date();
@@ -26,10 +27,13 @@ export const FREEDOMS: Freedom[] = [
   { id: 'post-social', label: 'Post to social', detail: 'Posts go up on the schedule you set, no tap needed.', level: 3, on: false },
 ];
 
+/** The sample business's email; only this owner sees Reset demo. */
+export const DEMO_EMAIL = 'sam@brightpaws.example';
+
 export function demoState(): PortalState {
   return {
     version: 1,
-    user: { firstName: 'Sam', business: 'Bright Paws Mobile Grooming', email: 'sam@brightpaws.example', founding: 1 },
+    user: { firstName: 'Sam', business: 'Bright Paws Mobile Grooming', email: DEMO_EMAIL, trade: 'groomer', founding: 1 },
     invite: null,
     onboarding: {
       ...FRESH_ONBOARDING,
@@ -95,6 +99,7 @@ export function demoState(): PortalState {
       { id: 't2', title: 'Approve your morning time', detail: 'Jack checks in at 7:30am. Change it anytime.', from: 'Keani', done: false, href: '/portal/account' },
     ],
     support: [],
+    desk: demoDesk(),
   };
 }
 
@@ -117,5 +122,6 @@ export function freshClient(email: string): PortalState {
     history: [],
     checklist: [],
     support: [],
+    desk: emptyDesk(),
   };
 }

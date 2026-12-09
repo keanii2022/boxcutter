@@ -14,9 +14,9 @@ const MORNING_TIMES = ['06:30', '07:00', '07:30', '08:00', '08:30', '09:00'];
 
 const CALL_OPTIONS: { id: CallsPerDay; label: string; line: string }[] = [
   { id: 'none', label: 'No calls', line: 'Texts, email and DMs' },
-  { id: 'some', label: 'A few', line: 'Jacques picks up' },
+  { id: 'some', label: 'A few', line: 'Jacques plan answers your phone' },
   { id: 'busy', label: 'Busy', line: 'Up to about 15 a day' },
-  { id: 'packed', label: 'Packed, 15+', line: 'Keani quotes it' },
+  { id: 'packed', label: 'Packed, 15+', line: 'We price it with you' },
 ];
 
 const CYCLES: Cycle[] = ['monthly', 'quarterly', 'yearly'];
@@ -84,7 +84,7 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
         </div>
       </Section>
 
-      <Section title="Your box">
+      <Section title="Apps Jack can read">
         {ob.accounts.length ? (
           <ul className={styles.boxRow}>
             {ob.accounts.map((id) => {
@@ -123,7 +123,7 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
           <div className={styles.priceCard}>
             <div className={styles.hire}>
               <span className={styles.hireName}>Jacques</span>
-              <span className={styles.hireRole}>with a bigger phone line</span>
+              <span className={styles.hireRole}>the pro · a bigger phone line</span>
             </div>
             <p className={styles.quoteBig}>Keani will quote this</p>
             <p className={styles.noteSub}>Past about 15 calls a day the setup is custom. The price comes with his review.</p>
@@ -132,7 +132,7 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
           <div className={styles.priceCard}>
             <div className={styles.hire}>
               <span className={styles.hireName}>{plan.name}</span>
-              <span className={styles.hireRole}>{plan.role}</span>
+              <span className={styles.hireRole}>{plan.role} · {plan.does}</span>
               <span className={`p-badge p-badge--green ${styles.giftBadge}`}><Icon name="gift" size={14} />Founding gift</span>
             </div>
             <dl className={styles.receipt}>
@@ -175,7 +175,7 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
               </div>
               <div className={styles.hire}>
                 <span className={styles.hireName}>{plan.name}</span>
-                <span className={styles.hireRole}>{plan.role}</span>
+                <span className={styles.hireRole}>{plan.role} · {plan.does}</span>
                 {plan.phone && <span className={`p-badge p-badge--quiet ${styles.giftBadge}`}><Icon name="phone" size={13} />Phone line</span>}
               </div>
               <p className={styles.big}>
@@ -218,7 +218,7 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
             <p className={styles.noteSub}>
               {plan.phone
                 ? 'His phone line needs a texting registration with the phone carriers. That can add a few days to a few weeks.'
-                : 'He learns your business from a short form, then gets to work.'}
+                : 'He reads the apps you connect (read-only), learns who your clients are, then gets to work.'}
             </p>
           </div>
         </div>

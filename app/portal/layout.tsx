@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   manifest: '/portal/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'BoxCutter', statusBarStyle: 'black-translucent' },
+  // iPhones turn phone numbers, dates and addresses into links by rewriting the page, which breaks React's
+  // match with the server HTML. The portal links its own phone numbers.
+  formatDetection: { telephone: false, date: false, email: false, address: false },
 };
 
 export const viewport: Viewport = {

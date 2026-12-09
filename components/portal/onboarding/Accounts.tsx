@@ -73,9 +73,9 @@ export function Accounts({ ob, set, next }: StepProps) {
       </p>
 
       <div className="p-step-footer">
-        <section className={styles.tray} aria-label="Your box">
+        <section className={styles.tray} aria-label="Apps Jack can read">
           <div className={styles.trayHead}>
-            <span className={styles.trayTitle}><Icon name="box" size={16} />Your box</span>
+            <span className={styles.trayTitle}><Icon name="box" size={16} />Apps Jack can read</span>
             <span key={count} className={styles.count} data-empty={count === 0} aria-live="polite">
               {count === 0 ? 'Empty' : `${count} ${count === 1 ? 'account' : 'accounts'}`}
             </span>

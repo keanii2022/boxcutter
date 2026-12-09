@@ -82,11 +82,16 @@ export function Connect() {
 
   return (
     <main className="p-screen">
-      <Link href="/portal/account" className={styles.back} onClick={() => haptic()}>
+      <Link href="/portal/account" className="p-back" onClick={() => haptic()}>
         <Icon name="arrowLeft" size={18} /> Account
       </Link>
       <PageHeader title="Connect your accounts" sub="So Jack can read and draft where you already work. You stay in charge of each one." />
 
+      {total === 0 ? (
+        <div className={`p-list ${styles.add}`}>
+          <Row icon="plus" title="Connect your first account" sub="Jack can’t start until he can read something." onClick={() => setPicking(true)} chevron />
+        </div>
+      ) : (
       <section className={`p-card ${styles.progress}`} aria-label={`${connected} of ${total} connected`}>
         <ProgressRing done={connected} total={total} />
         <div className={styles.progressText}>
@@ -94,6 +99,7 @@ export function Connect() {
           <span className="p-small">{next ? `Next up: ${accountInfo(next.account).label}` : 'All set. Jack has what he needs.'}</span>
         </div>
       </section>
+      )}
 
       <ul className={styles.cards}>
         {state.connections.map((c, i) => (
@@ -108,7 +114,7 @@ export function Connect() {
         ))}
       </ul>
 
-      {notListed.length > 0 && (
+      {total > 0 && notListed.length > 0 && (
         <div className={`p-list ${styles.add}`}>
           <Row icon="plus" title="Add another account" onClick={() => setPicking(true)} chevron />
         </div>

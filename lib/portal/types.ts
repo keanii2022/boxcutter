@@ -126,10 +126,14 @@ export interface SupportTicket {
   status: 'open' | 'handled' | 'waiting-keani';
 }
 
+export type Trade = 'groomer' | 'cleaner' | 'landscaper' | 'handyman';
+
 export interface PortalUser {
   firstName: string;
   business: string;
   email: string;
+  /** Picks the sample text the portal shows; guessed from the business name when missing. */
+  trade?: Trade;
   /** Founding client number, if they are one. */
   founding?: number;
 }
@@ -137,6 +141,8 @@ export interface PortalUser {
 export interface PortalState {
   version: 1;
   user: PortalUser | null;
+  /** Signed out keeps everything saved, so signing back in with the same email picks up where they left off. */
+  signedOut?: boolean;
   /** Set from an invite link; the founding gift crosses the real prices out to $0. */
   invite: 'founding-gift' | null;
   onboarding: Onboarding;
@@ -152,4 +158,139 @@ export interface PortalState {
   history: HistoryEvent[];
   checklist: ChecklistTask[];
   support: SupportTicket[];
+  /** Jack's desk: the tools tab (Step 71). Older saved states get one filled in on load. */
+  desk: Desk;
+}
+
+// ---- Jack's desk (Step 71) -------------------------------------------------------------------
+
+export type SweepRange = '6m' | '1y' | '2y' | 'all';
+
+/** Jack's first job: read every connected app (read-only) and pull out the business's people and money. */
+export interface Sweep {
+  status: 'never' | 'running' | 'review' | 'done';
+  sources: AccountId[];
+  range: SweepRange;
+  ranAt?: string;
+  found: { clients: number; regulars: number; quotes: number; unpaid: number; reviews: number };
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  /** Which apps this person showed up in. */
+  sources: AccountId[];
+  lastJob?: string;
+  /** Their usual gap between jobs, if they repeat. */
+  everyDays?: number;
+  /** Typical price per job, dollars. */
+  avgTicket?: number;
+  totalSpent?: number;
+  /** One line Jack learned ("prefers mornings", "has a gate code"). */
+  note?: string;
+  /** null = still waiting for the owner's swipe after a sweep. Only kept customers are used. */
+  kept: boolean | null;
+}
+
+export type LeadStatus = 'new' | 'called' | 'voicemail' | 'no-answer' | 'not-interested' | 'walkthrough' | 'booked' | 'won';
+
+export interface Lead {
+  id: string;
+  name: string;
+  business: string;
+  phone: string;
+  email?: string;
+  distanceMi: number;
+  /** Why they fit, one line. */
+  why: string;
+  /** Short business summary for the call. */
+  summary: string;
+  bestTime: string;
+  callScript: string;
+  emailLine: string;
+  status: LeadStatus;
+  statusAt?: string;
+  note?: string;
+  callBackOn?: string;
+  /** Leads drip out a few each morning; hidden until this time. */
+  releasedAt: string;
+}
+
+export interface LineItem {
+  id: string;
+  label: string;
+  qty: number;
+  price: number;
+}
+
+export type QuoteStage = 'draft' | 'sent' | 'opened' | 'accepted' | 'invoiced' | 'paid' | 'declined';
+
+export interface Quote {
+  id: string;
+  number: number;
+  customerName: string;
+  customerId?: string;
+  /** What the owner said or typed to start it. */
+  spoken?: string;
+  items: LineItem[];
+  stage: QuoteStage;
+  createdAt: string;
+  sentAt?: string;
+  openedAt?: string;
+  acceptedAt?: string;
+  invoicedAt?: string;
+  dueOn?: string;
+  paidAt?: string;
+  /** Polite payment reminders; each waits for the owner's OK at Level 1. */
+  chasers: { id: string; at: string; body: string; status: 'waiting' | 'sent' }[];
+}
+
+export interface Review {
+  id: string;
+  author: string;
+  stars: 1 | 2 | 3 | 4 | 5;
+  text: string;
+  at: string;
+  source: 'google-business' | 'yelp' | 'facebook';
+  reply?: { body: string; status: 'waiting' | 'sent' };
+}
+
+export interface ReviewAsk {
+  id: string;
+  customerName: string;
+  at: string;
+  status: 'waiting' | 'sent' | 'reviewed';
+}
+
+export interface Post {
+  id: string;
+  /** Image URL (a demo image or an object URL from the owner's camera roll). */
+  photo?: string;
+  caption: string;
+  channel: 'instagram' | 'facebook' | 'google-business';
+  day: string;
+  status: 'draft' | 'scheduled' | 'posted';
+}
+
+export interface MissedCall {
+  id: string;
+  from: string;
+  number: string;
+  at: string;
+  textedBack: boolean;
+  note?: string;
+}
+
+export interface Desk {
+  sweep: Sweep;
+  customers: Customer[];
+  leads: Lead[];
+  quotes: Quote[];
+  reviews: Review[];
+  reviewAsks: ReviewAsk[];
+  posts: Post[];
+  missedCalls: MissedCall[];
 }

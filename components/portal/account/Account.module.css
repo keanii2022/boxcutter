@@ -14,10 +14,7 @@
   display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; height: 26px; padding: 0 11px; border-radius: 999px;
   font: 700 10.5px/1 var(--p-mono); letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--p-orange-soft); background: var(--p-orange-tint); border: 1px solid rgba(255, 154, 60, 0.35);
-  box-shadow: 0 0 22px -4px var(--p-orange-glow);
-  animation: glow 3.6s var(--p-smooth) infinite alternate;
 }
-@keyframes glow { to { box-shadow: 0 0 30px -2px var(--p-orange-glow); } }
 
 /* ---------- Plan ---------- */
 .plan {
@@ -31,7 +28,7 @@
 .prices dd { margin: 0; text-align: right; font-size: 15px; }
 .prices s { color: var(--p-text-3); margin-right: 4px; }
 .prices strong { font-weight: 650; }
-.freeUntil { color: var(--p-green); font-weight: 600; font-size: 15px; }
+.freeUntil { color: var(--p-text); font-weight: 600; font-size: 15px; }
 
 /* ---------- Checklist ---------- */
 .tasks { display: grid; }
@@ -78,3 +75,6 @@
 .howList li { position: relative; padding-left: 16px; }
 .howList li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 6px; height: 6px; border-radius: 99px; background: var(--p-orange); }
 .locked { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--p-green); font-weight: 600; }
+
+/* One line on who Keani is, the first time an owner sees the name. */
+.keaniWho { margin: -4px 0 10px; font-size: 13px; color: var(--p-text-3); }

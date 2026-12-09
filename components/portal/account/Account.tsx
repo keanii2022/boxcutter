@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { Icon } from '../Icon';
-import { Button, PageHeader, Row, Section, useToast } from '../ui';
+import { Button, PageHeader, Row, Section, haptic, useToast } from '../ui';
 import { usePortal } from '@/lib/portal/store';
 import { cyclePrice, money, planPrice } from '@/lib/portal/pricing';
 import type { Cycle, PlanId } from '@/lib/portal/types';
@@ -11,14 +11,14 @@ import { BillingSheet } from './BillingSheet';
 import { Checklist } from './Checklist';
 import { MorningSheet, NotificationsSheet, morningLabel } from './SettingsSheets';
 import { freeUntil, longDate } from './dates';
+import { LEVELS } from '@/lib/portal/levels';
+import { DEMO_EMAIL } from '@/lib/portal/seed';
 import styles from './Account.module.css';
-
-const LEVEL_NAMES = { 1: 'Asks first', 2: 'Some on his own', 3: 'More on his own' } as const;
 
 type OpenSheet = 'morning' | 'billing' | 'notifications' | null;
 
 export function Account() {
-  const { state, resetDemo } = usePortal();
+  const { state, update, resetDemo } = usePortal();
   const toast = useToast();
   const router = useRouter();
   const [sheet, setSheet] = useState<OpenSheet>(null);
@@ -26,6 +26,9 @@ export function Account() {
   const close = useCallback(() => setSheet(null), []);
 
   const { user, plan } = state;
+  // Only the sample business gets a wipe button; a real owner never sees it.
+  const isDemo = user?.email === DEMO_EMAIL;
+  const [confirmReset, setConfirmReset] = useState(false);
   const owner = state.onboarding.signedName ?? user?.firstName ?? '';
   const business = user?.business ?? 'Your business';
   const connected = state.connections.filter((c) => c.status === 'connected').length;
@@ -55,8 +58,8 @@ export function Account() {
 
       <Section title="Settings">
         <div className="p-list">
-          <Row icon="shield" title="What Jack can do" sub={`Level ${state.level} · ${LEVEL_NAMES[state.level]}`} href="/portal/permissions" />
-          <Row icon="plug" title="Connected accounts" href="/portal/connect" end={`${connected} of ${state.connections.length}`} />
+          <Row icon="shield" title="What Jack can do" sub={`Level ${state.level} · ${LEVELS[state.level - 1].name}`} href="/portal/permissions" />
+          <Row icon="plug" title="Connected accounts" href="/portal/connect" end={state.connections.length ? `${connected} of ${state.connections.length}` : 'None yet'} />
           <Row icon="sun" title="Morning check-in" onClick={() => setSheet('morning')} end={morningLabel(state.onboarding.morningAt)} chevron />
           <Row icon="card" title="Billing" onClick={() => setSheet('billing')} chevron />
           <Row icon="bell" title="Notifications" onClick={() => setSheet('notifications')} chevron />
@@ -64,10 +67,22 @@ export function Account() {
       </Section>
 
       <div className={styles.bottom}>
-        <Button variant="secondary" block icon="repeat" onClick={() => { resetDemo(); toast('Demo reset. Fresh start.'); }}>
-          Reset demo
-        </Button>
-        <Button variant="ghost" block icon="logout" onClick={() => router.push('/portal/sign-in')}>
+        {isDemo && (
+          <Button
+            variant="secondary"
+            block
+            icon="repeat"
+            onClick={() => {
+              if (!confirmReset) { haptic(); setConfirmReset(true); return; }
+              setConfirmReset(false);
+              resetDemo();
+              toast('Demo reset. Fresh start.');
+            }}
+          >
+            {confirmReset ? 'Tap again to wipe the demo' : 'Reset demo'}
+          </Button>
+        )}
+        <Button variant="ghost" block icon="logout" onClick={() => { update((s) => ({ ...s, signedOut: true })); router.push('/portal/sign-in'); }}>
           Sign out
         </Button>
       </div>
@@ -89,7 +104,7 @@ function PlanCard({ planId, cycle, since, founding }: { planId: PlanId; cycle: C
       <span className="p-eyebrow">Your plan</span>
       <div className={styles.planName}>
         <span className="p-title-m">{price.name}</span>
-        <span className="p-body-2">{price.role}</span>
+        <span className="p-body-2">{price.role} · {price.does}</span>
       </div>
 
       {founding ? (

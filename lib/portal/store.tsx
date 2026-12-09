@@ -5,6 +5,7 @@
 // so every screen logs history and activity the same way.
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { demoState } from './seed';
+import { demoDesk } from './desk';
 import type { Activity, HistoryEvent, PortalState } from './types';
 
 const STORAGE_KEY = 'bc-portal-v1';
@@ -31,7 +32,8 @@ function load(): PortalState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? (JSON.parse(raw) as PortalState) : null;
-    if (parsed?.version === 1) loaded = parsed;
+    // States saved before the desk existed get the demo desk.
+    if (parsed?.version === 1) loaded = { ...parsed, desk: parsed.desk ?? demoDesk() };
   } catch {}
   if (new URLSearchParams(location.search).get('invite') === 'founding-gift') loaded = { ...loaded, invite: 'founding-gift' };
   return loaded;

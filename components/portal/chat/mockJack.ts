@@ -2,6 +2,7 @@
 // It reads the portal state and answers in his voice: short, warm, plain, "I".
 import { newId, nowIso } from '@/lib/portal/store';
 import { cyclePrice, money, planPrice } from '@/lib/portal/pricing';
+import { wordsFor } from '@/lib/portal/trades';
 import type { Draft, DraftKind, PortalState } from '@/lib/portal/types';
 
 /** What Jack just offered, so the next tap or "yes" knows what it's agreeing to. */
@@ -48,12 +49,6 @@ export function quickReplies(state: PortalState, pending: Pending): string[] {
     state.paused ? CHIP.waiting : CHIP.pause,
   ].filter((chip, i, all) => all.indexOf(chip) === i);
 }
-
-const POSTS = [
-  'Fresh cut, zero car rides. This week the van is in Noe Valley Tuesday and the Mission Thursday. Reply or DM to grab a spot before they fill.',
-  'Muddy paws season is here. A bath and tidy at your curb takes about an hour and your pup never leaves the block. A few openings left this week.',
-  'Shout out to every nervous pup who came out of the van looking like a champ this week. New clients get 10% off their first groom through Sunday.',
-];
 
 const KIND_NAMES: Record<DraftKind, [string, string]> = {
   email: ['email', 'emails'],
@@ -120,7 +115,8 @@ function weekReply(state: PortalState): JackReply {
 }
 
 function postReply(state: PortalState): JackReply {
-  const body = POSTS[state.chat.length % POSTS.length];
+  const posts = wordsFor(state.user).chatPosts;
+  const body = posts[state.chat.length % posts.length];
   const pausedNote = state.paused ? ' I’m paused, so nothing goes out until you resume.' : '';
   return {
     text: `Here’s one for Instagram:\n\n“${body}”\n\nWant me to put it in Needs you so you can okay it?${pausedNote}`,
@@ -129,7 +125,7 @@ function postReply(state: PortalState): JackReply {
 }
 
 function planReply(state: PortalState): JackReply {
-  if (!state.plan) return { text: 'You’re not on a plan yet. Keani can walk you through Jack and Jacques. Want me to ask him to reach out?', pending: null };
+  if (!state.plan) return { text: 'You’re not on a plan yet. Keani can walk you through Jack and Jacques. Want me to ask Keani to reach out?', pending: null };
   const founding = Boolean(state.user?.founding);
   const plan = planPrice(state.plan.id, { founding });
   const cycle = cyclePrice(plan.monthly, state.plan.cycle);
@@ -156,6 +152,14 @@ function confirm(pending: NonNullable<Pending>, state: PortalState): JackReply {
   if (!state.paused) return { text: 'I’m already working. All good.', pending: null };
   return { text: 'Back on it. I’ll start with what’s waiting.', pending: null, effect: { kind: 'set-paused', paused: false } };
 }
+
+// Questions about one of the desk tools get pointed at that tool instead of a shrug.
+const TOOL_ASKS: { match: RegExp; reply: string }[] = [
+  { match: /regulars?|due back|rebook|went quiet/, reply: 'That’s Regulars on your Desk. I’ve got the nudges drafted there: tap one, read it, send it.' },
+  { match: /\bquotes?\b|estimate|invoice|owes? me|unpaid/, reply: 'Quotes on your Desk has it. Say the job out loud and I’ll write it up, then chase it until it’s paid.' },
+  { match: /\bleads?\b|new customers?|find (me )?(customers|clients|work)|who (to|should i) call/, reply: 'Leads on your Desk. Today’s calls are at the top, with what to say.' },
+  { match: /\breviews?\b|rating|stars?\b/, reply: 'Reviews on your Desk. Happy customers to ask are lined up, and replies are drafted for your OK.' },
+];
 
 export function jackReply(input: string, state: PortalState, pending: Pending): JackReply {
   const reply = answer(input, state, pending);
@@ -185,9 +189,11 @@ function answer(input: string, state: PortalState, pending: Pending): JackReply 
     return { text: 'Want me to pause everything? Nothing goes out and I stop drafting until you resume.', pending: { kind: 'pause' } };
   }
   if (has(text, /keani|human|real person|talk to (someone|somebody)|call me/)) {
-    return { text: 'I’ll pass it to Keani. He answers in business hours, usually same day. If it’s an emergency, tap the help button up top.', pending: null };
+    return { text: 'I’ll pass it to Keani, who answers in business hours, usually same day. If it’s an emergency, tap the help button up top.', pending: null };
   }
   if (has(text, /waiting|needs? (me|you)|approve|to do|anything for me|drafts?\b/)) return waitingReply(state);
+  const tool = TOOL_ASKS.find((t) => has(text, t.match));
+  if (tool) return { text: tool.reply, pending: null };
   if (has(text, /\b(post|instagram|caption|social)\b/)) return postReply(state);
   if (has(text, /week|how.*(going|doing)|update|progress|results/)) return weekReply(state);
   if (has(text, /today|what did you do|so far|been up to/)) return todayReply(state);

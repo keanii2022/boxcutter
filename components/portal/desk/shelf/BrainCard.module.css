@@ -1,0 +1,83 @@
+/* Jack's brain card: dark and calm so it reads as Jack himself, not one of the bright tools under it.
+   The 3D brain is drawn by the desk's fixed canvas over the stage; wires and sparks sit under it. */
+.card {
+  position: relative; margin-top: 18px; aspect-ratio: 2 / 1.24; min-height: 228px; min-width: 0; width: 100%; border-radius: 26px; overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 50% 62%, rgba(255, 111, 150, 0.16), transparent 60%),
+    linear-gradient(165deg, #1d1f27 0%, #111217 70%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 18px 40px -22px rgba(0, 0, 0, 0.8);
+  transition: transform 260ms var(--p-spring), opacity 220ms var(--p-smooth);
+  animation: card-in 680ms var(--p-spring) backwards;
+  -webkit-tap-highlight-color: transparent;
+}
+@keyframes card-in { from { opacity: 0; transform: translateY(22px) scale(0.95); } }
+.card:has(.hit[data-pressed]) { transform: scale(0.975); }
+.card[data-fading] { opacity: 0; transform: scale(0.94); }
+
+.glow {
+  position: absolute; left: 50%; top: 60%; width: 46%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 111, 150, 0.32), transparent 68%); pointer-events: none;
+  animation: breathe 4.2s ease-in-out infinite;
+}
+.card[data-firing] .glow { animation: fire 1.5s var(--p-smooth); }
+.card[data-start] .glow { animation-duration: 2.2s; }
+@keyframes breathe { 50% { transform: scale(1.12); opacity: 0.75; } }
+@keyframes fire { 15% { transform: scale(1.45); opacity: 1; } }
+
+.wires { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.wire, .wireAdd { fill: none; stroke-width: 1.6; stroke-linecap: round; }
+.wire { stroke: rgba(255, 170, 190, 0.28); }
+.wireAdd { stroke: rgba(255, 255, 255, 0.14); stroke-dasharray: 3 5; }
+.card[data-firing] .wire { stroke: rgba(255, 170, 190, 0.6); transition: stroke 200ms; }
+
+.spark {
+  position: absolute; left: 0; top: 0; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%;
+  background: #ffd1dc; box-shadow: 0 0 8px 2px rgba(255, 111, 150, 0.7);
+  offset-rotate: 0deg; pointer-events: none; opacity: 0;
+  animation: travel 2.2s linear infinite; animation-delay: var(--d);
+}
+.card[data-firing] .spark { animation-duration: 0.7s; }
+@keyframes travel {
+  0% { offset-distance: 0%; opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+
+.stage { position: absolute; left: 26%; right: 26%; top: 18%; bottom: 0; pointer-events: none; }
+.still {
+  position: absolute; left: 26%; width: 48%; height: auto; top: 18%; object-fit: contain; pointer-events: none;
+  transition: opacity 300ms var(--p-smooth);
+}
+.stillGone { opacity: 0; }
+
+.hit { position: absolute; inset: 0; z-index: 1; border-radius: inherit; touch-action: manipulation; -webkit-touch-callout: none; outline: none; }
+.hit:focus-visible { box-shadow: 0 0 0 2px var(--p-orange) inset; }
+
+.head { position: absolute; left: 20px; top: 17px; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
+.name { color: #fff4ec; font-weight: 650; font-size: 21px; letter-spacing: -0.01em; line-height: 1.1; }
+.sub { color: rgba(255, 244, 236, 0.5); font-size: 13px; }
+
+.chip {
+  position: absolute; z-index: 2; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  pointer-events: none; animation: chip-in 520ms var(--p-spring) backwards; animation-delay: calc(200ms + var(--i) * 60ms);
+}
+@keyframes chip-in { from { opacity: 0; transform: scale(0.4); } }
+.badge {
+  width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: #fff;
+  font-size: 12px; font-weight: 700; box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.25) inset;
+}
+.chipName { color: rgba(255, 244, 236, 0.62); font-size: 10.5px; font-weight: 550; white-space: nowrap; }
+
+.add { pointer-events: auto; min-width: 48px; min-height: 52px; -webkit-tap-highlight-color: transparent; transition: transform var(--p-fast) var(--p-spring); }
+.add:active { transform: scale(0.9); }
+.add .badge { background: rgba(255, 255, 255, 0.06); color: rgba(255, 244, 236, 0.8); border: 1px dashed rgba(255, 255, 255, 0.28); box-shadow: none; }
+.add:focus-visible .badge { outline: 2px solid var(--p-orange); outline-offset: 2px; }
+.card[data-start] .add .badge { border-color: var(--p-orange); color: var(--p-orange); animation: nudge 2.2s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: scale(1.1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .chip, .glow, .card[data-start] .add .badge { animation: none; }
+  .spark { display: none; }
+}

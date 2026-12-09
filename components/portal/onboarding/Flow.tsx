@@ -37,6 +37,24 @@ export function Flow() {
     return () => clearTimeout(t);
   }, [welcomeBack]);
 
+  const pushed = useRef(0);
+  const stepRef = useRef(0);
+  useEffect(() => {
+    stepRef.current = ob.step;
+  });
+  useEffect(() => {
+    window.history.replaceState({ ...window.history.state, obStep: stepRef.current }, '');
+    const onPop = (e: PopStateEvent) => {
+      const target = e.state?.obStep;
+      if (typeof target !== 'number' || target === stepRef.current) return;
+      pushed.current = Math.max(0, pushed.current + (target < stepRef.current ? -1 : 1));
+      const dir: Dir = target < stepRef.current ? 'back' : 'forward';
+      slideTo(dir, () => update((st) => ({ ...st, onboarding: { ...st.onboarding, step: target } })), setCssDir);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [update]);
+
   const set = (patch: Partial<Onboarding>) => update((st) => ({ ...st, onboarding: { ...st.onboarding, ...patch } }));
 
   if (doneOnArrival) {
@@ -55,24 +73,24 @@ export function Flow() {
   const inProgress = step < PROGRESS_STEPS;
   const canGoBack = step > 0 && inProgress;
 
-  const go = (target: number, dir: Dir) => {
-    const apply = () => {
-      set({ step: target });
-      window.scrollTo(0, 0);
-    };
-    const root = document.documentElement;
-    if (typeof document.startViewTransition === 'function' && !prefersReducedMotion()) {
-      root.dataset.obDir = dir;
-      const transition = document.startViewTransition(() => flushSync(apply));
-      transition.finished.finally(() => { delete root.dataset.obDir; });
-    } else {
-      setCssDir(dir);
-      apply();
+  const go = (target: number, dir: Dir) => slideTo(dir, () => set({ step: target }), setCssDir);
+
+  // Each card gets a browser history entry, so the phone's back gesture steps back a card instead of leaving the app.
+  const next = () => {
+    const target = Math.min(step + 1, STEPS.length - 1);
+    go(target, 'forward');
+    window.history.pushState({ obStep: target }, '');
+    pushed.current += 1;
+  };
+  const back = () => {
+    if (step === 0) return;
+    // A resumed sign-up has no entries of ours behind it, so step back in place.
+    if (pushed.current > 0) window.history.back();
+    else {
+      go(step - 1, 'back');
+      window.history.replaceState({ obStep: step - 1 }, '');
     }
   };
-
-  const next = () => go(Math.min(step + 1, STEPS.length - 1), 'forward');
-  const back = () => { if (step > 0) go(step - 1, 'back'); };
 
   const onTouchStart = (e: React.TouchEvent) => {
     const t = e.touches[0];
@@ -151,4 +169,21 @@ function AllSet({ onRestart }: { onRestart: () => void }) {
       </div>
     </main>
   );
+}
+
+/** Moves to another card with the slide for its direction: a view transition where the browser has one, else the card's own CSS animation. */
+function slideTo(dir: Dir, change: () => void, setCssDir: (dir: Dir) => void) {
+  const apply = () => {
+    change();
+    window.scrollTo(0, 0);
+  };
+  const root = document.documentElement;
+  if (typeof document.startViewTransition === 'function' && !prefersReducedMotion()) {
+    root.dataset.obDir = dir;
+    const transition = document.startViewTransition(() => flushSync(apply));
+    transition.finished.finally(() => { delete root.dataset.obDir; });
+  } else {
+    setCssDir(dir);
+    apply();
+  }
 }

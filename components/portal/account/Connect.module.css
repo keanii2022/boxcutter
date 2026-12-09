@@ -1,9 +1,5 @@
 /* Connect accounts: progress, one card per account, and the sign-in hand-off sheet. */
 
-.back {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -6px 0 0 -4px; padding: 0 4px;
-  color: var(--p-orange-soft); font-weight: 550; font-size: 15px;
-}
 
 /* ---------- Progress ---------- */
 .progress { display: flex; align-items: center; gap: 16px; padding: 14px 18px 14px 14px; }
@@ -32,7 +28,7 @@
 .card[data-status="connected"] .cardIcon { background: var(--p-green-tint); color: var(--p-green); }
 .cardName { flex: 1; min-width: 0; font: 600 17px/1.2 var(--p-font); }
 .cardFoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.disconnect { min-height: 44px; padding: 0 4px; color: var(--p-red); font-size: 14px; font-weight: 600; }
+.disconnect { min-height: 44px; padding: 0 4px; color: var(--p-text-3); font-size: 14px; font-weight: 600; }
 .disconnect:active { opacity: 0.6; }
 
 .scopes { display: grid; gap: 7px; font-size: 14.5px; }

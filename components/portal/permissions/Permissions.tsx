@@ -1,19 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { Icon } from '../Icon';
 import { Button, PageHeader, Section, Switch, useToast } from '../ui';
 import { newId, usePortal } from '@/lib/portal/store';
 import type { Freedom, FreedomRequest } from '@/lib/portal/types';
 import { HistoryList } from './HistoryList';
 import { SignOffSheet } from './SignOffSheet';
+import { LEVELS } from '@/lib/portal/levels';
 import s from './Permissions.module.css';
 
-const LEVELS = [
-  { level: 1, name: 'Asks first', line: 'Every message waits for your OK.' },
-  { level: 2, name: 'Handles the routine', line: 'Everyday replies and reminders on his own. He tells you after.' },
-  { level: 3, name: 'Runs it', line: 'Follow-ups and posts go out on his own.' },
-] as const;
 
 const STAGES: { status: FreedomRequest['status']; label: string }[] = [
   { status: 'review', label: 'Keani reviewing' },
@@ -26,6 +23,12 @@ export function Permissions() {
   const toast = useToast();
   const [asking, setAsking] = useState<Freedom | null>(null);
   const [askOpen, setAskOpen] = useState(false);
+  // The "move it along" shortcut is for showing the flow off, so it only appears with ?demo in the address.
+  const [demo, setDemo] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setDemo(new URLSearchParams(window.location.search).has('demo')));
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const pendingFor = (freedomId: string) => state.requests.find((r) => r.freedomId === freedomId && r.status !== 'live');
 
@@ -62,6 +65,9 @@ export function Permissions() {
 
   return (
     <main className="p-screen">
+      <Link href="/portal/account" className="p-back">
+        <Icon name="arrowLeft" size={18} />Account
+      </Link>
       <PageHeader title="What Jack can do" sub="You decide how much he handles. Stopping is always one tap." />
 
       <section className={`p-card ${s.levelCard}`} aria-label="Jack's level">
@@ -106,7 +112,7 @@ export function Permissions() {
         </div>
       </div>
 
-      <Section title="Freedoms">
+      <Section title="Things Jack can do on his own">
         <ul className="p-list">
           {state.freedoms.map((freedom, i) => {
             const pending = freedom.on ? undefined : pendingFor(freedom.id);
@@ -117,7 +123,6 @@ export function Permissions() {
                   <div className={s.freedomText}>
                     <span className={s.freedomLabel}>{freedom.label}</span>
                     <span className="p-row-sub">{freedom.detail}</span>
-                    <span className={s.freedomLevel}>Level {freedom.level}{freedom.on ? ' · On' : ''}</span>
                   </div>
                   {freedom.on ? (
                     <Switch on label={`Turn off: ${freedom.label}`} onChange={() => turnOff(freedom)} />
@@ -135,7 +140,7 @@ export function Permissions() {
                         </li>
                       ))}
                     </ol>
-                    <button type="button" className={s.demoNudge} onClick={() => advance(pending, freedom)}>Demo: move it along</button>
+                    {demo && <button type="button" className={s.demoNudge} onClick={() => advance(pending, freedom)}>Demo: move it along</button>}
                   </div>
                 )}
               </li>

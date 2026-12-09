@@ -29,6 +29,8 @@
 .fields { display: grid; gap: 14px; margin-top: 28px; }
 .field { display: grid; gap: 8px; }
 .fieldLabel { font-size: 14px; font-weight: 550; color: var(--p-text-2); padding-left: 4px; }
+.trades { display: flex; flex-wrap: wrap; gap: 8px; }
+.trade { min-height: 44px; }
 
 .next { margin-top: 32px; }
 .nextHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 4px 10px; }

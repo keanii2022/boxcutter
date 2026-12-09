@@ -1,10 +1,10 @@
 'use client';
 
-// The frame around the three tabs: header (brand, Jack's status, 24/7 help) and the tab bar.
+// The frame around the four tabs: header (brand, Jack's status, 24/7 help) and the tab bar.
 // Help and Pause are on every screen so stopping Jack is never more than one tap away.
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
 import { usePortal } from '@/lib/portal/store';
 import { Icon } from './Icon';
 import { haptic } from './ui';
@@ -13,6 +13,7 @@ import type { IconName } from '@/lib/portal/types';
 
 const TABS: { href: string; label: string; icon: IconName }[] = [
   { href: '/portal', label: 'Home', icon: 'home' },
+  { href: '/portal/desk', label: 'Desk', icon: 'grid' },
   { href: '/portal/chat', label: 'Jack', icon: 'chat' },
   { href: '/portal/account', label: 'Account', icon: 'user' },
 ];
@@ -21,7 +22,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { state } = usePortal();
   const path = usePathname();
   const [helpOpen, setHelpOpen] = useState(false);
-  const waiting = state.drafts.filter((d) => d.status === 'waiting').length;
+  const router = useRouter();
+  useEffect(() => {
+    if (state.signedOut) router.replace('/portal/sign-in');
+  }, [state.signedOut, router]);
+  const waiting = state.drafts.filter((d) => d.status === 'waiting').length + state.desk.missedCalls.filter((c) => !c.textedBack).length;
+
+  // Nothing he can read yet means nothing to work on, so the pill shouldn't claim he's working.
+  const settingUp = !state.paused && !state.connections.some((c) => c.status === 'connected');
 
   const activeTab = (href: string) =>
     href === '/portal' ? path === '/portal' : path.startsWith(href) || (href === '/portal/account' && /\/portal\/(connect|permissions)/.test(path));
@@ -35,9 +43,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             BoxCutter
           </Link>
           <div className="p-header-actions">
-            <Link href="/portal" className="p-status-pill" data-paused={state.paused} aria-label={state.paused ? 'Jack is paused' : 'Jack is working'}>
+            <Link href={settingUp ? '/portal/connect' : '/portal'} className="p-status-pill" data-paused={state.paused} data-setup={settingUp || undefined} aria-label={state.paused ? 'Jack is paused' : settingUp ? 'Jack is getting set up' : 'Jack is working'}>
               <span className="p-dot" />
-              {state.paused ? 'Paused' : 'Working'}
+              {state.paused ? 'Paused' : settingUp ? 'Setting up' : 'Working'}
             </Link>
             <button type="button" className="p-icon-btn" aria-label="Get help, any time" onClick={() => { haptic(); setHelpOpen(true); }}>
               <Icon name="lifebuoy" size={20} />

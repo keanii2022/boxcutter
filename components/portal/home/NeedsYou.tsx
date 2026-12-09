@@ -5,9 +5,11 @@ import { createPortal } from 'react-dom';
 import { newId, nowIso, usePortal } from '@/lib/portal/store';
 import type { Draft } from '@/lib/portal/types';
 import { Icon } from '../Icon';
-import { Button, Sheet, useToast } from '../ui';
+import { Button, Sheet, haptic, useToast } from '../ui';
 import { DraftCard, KIND_LABEL, type DraftAction } from './DraftCard';
 import styles from './Home.module.css';
+
+const SHOW_FIRST = 2;
 
 // Long enough for the fly-out and the stack closing up (see DraftCard.module.css).
 const LEAVE_MS = 700;
@@ -20,6 +22,8 @@ export function NeedsYou() {
   // Cards stay mounted while they animate out, even though the store already moved them on.
   const [leaving, setLeaving] = useState<Record<string, DraftAction>>({});
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  // Two at a time keeps Home short; the rest wait behind one quiet row.
+  const [showAll, setShowAll] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
 
   useEffect(() => {
@@ -87,7 +91,7 @@ export function NeedsYou() {
         </div>
       ) : (
         <div>
-          {shown.map((d) => (
+          {(showAll ? shown : shown.slice(0, SHOW_FIRST)).map((d) => (
             <DraftCard
               key={d.id}
               draft={d}
@@ -96,7 +100,12 @@ export function NeedsYou() {
               onEdit={() => setEditing({ id: d.id, text: d.body })}
             />
           ))}
-          <p className={styles.swipeHint}>Swipe right to approve, left to skip.</p>
+          {!showAll && shown.length > SHOW_FIRST && (
+            <button type="button" className={styles.moreDrafts} onClick={() => { haptic(); setShowAll(true); }}>
+              {shown.length - SHOW_FIRST} more waiting<Icon name="chevronDown" size={16} />
+            </button>
+          )}
+          <p className={styles.swipeHint}>Tap Approve when it looks right. Swipe left to skip.</p>
         </div>
       )}
 

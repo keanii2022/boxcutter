@@ -54,7 +54,7 @@ export function DraftCard({ draft, leaving, onAct, onEdit }: {
     if (!card || !slot) return;
     card.style.transform = dx ? `translateX(${dx}px) rotate(${dx / 22}deg)` : '';
     slot.style.setProperty('--reveal', String(Math.min(Math.abs(dx) / SWIPE_AT, 1)));
-    slot.dataset.dir = dx > 0 ? 'approve' : dx < 0 ? 'skip' : '';
+    slot.dataset.dir = dx < 0 ? 'skip' : '';
   }
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -65,18 +65,20 @@ export function DraftCard({ draft, leaving, onAct, onEdit }: {
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d || d.dead || e.pointerId !== d.id) return;
-    const dx = e.clientX - d.x;
+    const raw = e.clientX - d.x;
+    // Swipe left skips. Sending is always a deliberate tap on Approve, so a right drag only stretches a little.
+    const dx = Math.min(raw, raw * 0.15);
     const dy = e.clientY - d.y;
     if (!d.on) {
-      if (Math.abs(dx) < DRAG_START && Math.abs(dy) < DRAG_START) return;
+      if (Math.abs(raw) < DRAG_START && Math.abs(dy) < DRAG_START) return;
       // A mostly vertical move is the page scrolling, not a swipe.
-      if (Math.abs(dy) > Math.abs(dx)) { d.dead = true; return; }
+      if (Math.abs(dy) > Math.abs(raw)) { d.dead = true; return; }
       d.on = true;
       cardRef.current?.setPointerCapture(e.pointerId);
       cardRef.current?.setAttribute('data-dragging', 'true');
     }
     d.dx = dx;
-    const past = Math.abs(dx) >= SWIPE_AT;
+    const past = dx <= -SWIPE_AT;
     if (past !== d.past) { d.past = past; haptic(past ? 12 : 6); }
     slotRef.current?.setAttribute('data-past', String(past));
     setDrag(dx);
@@ -92,10 +94,10 @@ export function DraftCard({ draft, leaving, onAct, onEdit }: {
     const swallow = (ev: MouseEvent) => ev.stopPropagation();
     window.addEventListener('click', swallow, { capture: true, once: true });
     setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
-    if (Math.abs(d.dx) >= SWIPE_AT) {
+    if (d.dx <= -SWIPE_AT) {
       // Hand the transform back to the stylesheet so the fly-out continues from where the finger let go.
       if (cardRef.current) cardRef.current.style.transform = '';
-      onAct(d.dx > 0 ? 'approve' : 'skip');
+      onAct('skip');
     } else setDrag(0);
   };
 

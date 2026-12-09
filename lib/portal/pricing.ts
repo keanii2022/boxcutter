@@ -7,6 +7,8 @@ export interface PlanPrice {
   id: PlanId;
   name: string;
   role: string;
+  /** What the plan covers in plain words, so a plan name never reads like a second person. */
+  does: string;
   monthly: number;
   setup: number;
   phone: boolean;
@@ -19,6 +21,7 @@ export function planPrice(id: PlanId, { founding = false } = {}): PlanPrice {
     id,
     name: plan.name,
     role: plan.role,
+    does: plan.phone ? 'Texts, email, DMs and your phone' : 'Texts, email and DMs',
     monthly: isFounding ? FOUNDING.monthly : plan.monthly[0],
     setup: isFounding ? FOUNDING.setup : plan.setup,
     phone: plan.phone,

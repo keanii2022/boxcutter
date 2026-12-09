@@ -37,6 +37,7 @@ export function Checklist({ onMorning }: { onMorning: () => void }) {
 
   return (
     <Section title="From Keani">
+      <p className={styles.keaniWho}>Keani is your BoxCutter contact: sets Jack up and checks his work.</p>
       {open.length > 0 ? (
         <ul className={`p-list ${styles.tasks}`}>
           {open.map((task, i) => (
@@ -44,7 +45,7 @@ export function Checklist({ onMorning }: { onMorning: () => void }) {
           ))}
         </ul>
       ) : (
-        <p className={styles.caughtUp}><Icon name="check" size={16} stroke={2.2} /> All caught up. Keani will add more when he needs you.</p>
+        <p className={styles.caughtUp}><Icon name="check" size={16} stroke={2.2} /> All caught up. Keani will add more when there’s something for you.</p>
       )}
 
       {done.length > 0 && (

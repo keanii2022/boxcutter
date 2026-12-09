@@ -142,7 +142,7 @@ button.p-row:active, a.p-row:active { background: var(--p-surface-press); }
 .p-btn--s { min-height: 38px; padding: 0 16px; font-size: 14px; }
 
 .p-icon-btn {
-  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px;
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px;
   background: var(--p-surface-2); border: 1px solid var(--p-hairline); color: var(--p-text);
   transition: transform var(--p-fast) var(--p-spring), background var(--p-fast);
 }
@@ -211,11 +211,20 @@ button.p-row:active, a.p-row:active { background: var(--p-surface-press); }
 .p-field:focus { border-color: rgba(255, 154, 60, 0.6); background: rgba(255, 255, 255, 0.09); }
 .p-field::placeholder { color: var(--p-text-3); }
 
+/* One back link for every sub-page: grey arrow plus the parent's name, full 44px tap height. */
+.p-back {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -4px 0 6px -8px; padding: 0 10px 0 4px;
+  border-radius: 999px; color: var(--p-text-2); font-weight: 550; font-size: 15px;
+  transition: transform var(--p-fast) var(--p-spring), color var(--p-fast);
+}
+.p-back:active { transform: scale(0.95); color: var(--p-text); }
+
 /* ---------- Header + tab bar ---------- */
 .p-header {
   position: fixed; inset: 0 0 auto; z-index: 20;
   padding-top: var(--p-safe-top);
-  background: linear-gradient(var(--p-bg) 30%, rgba(7, 8, 11, 0.7) 75%, transparent);
+  /* Solid enough to read on its own: blur gets dropped in some builds, and text was showing through. */
+  background: linear-gradient(var(--p-bg) 80%, rgba(7, 8, 11, 0));
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
@@ -233,17 +242,21 @@ button.p-row:active, a.p-row:active { background: var(--p-surface-press); }
 .p-status-pill .p-dot { width: 7px; height: 7px; border-radius: 99px; background: currentColor; box-shadow: 0 0 0 0 currentColor; animation: p-pulse 2.4s infinite; }
 .p-status-pill[data-paused="true"] { background: var(--p-red-tint); color: var(--p-red); }
 .p-status-pill[data-paused="true"] .p-dot { animation: none; }
+.p-status-pill[data-setup] { background: var(--p-orange-tint); color: var(--p-orange-soft); }
+.p-status-pill[data-setup] .p-dot { animation: none; }
+/* A few pulses say "alive"; a pulse that never stops is a fidget in the corner. */
+.p-status-pill .p-dot { animation-iteration-count: 4; }
 @keyframes p-pulse { 0% { box-shadow: 0 0 0 0 rgba(74, 217, 145, 0.55); } 70% { box-shadow: 0 0 0 7px rgba(74, 217, 145, 0); } 100% { box-shadow: 0 0 0 0 rgba(74, 217, 145, 0); } }
 
 .p-tabbar {
   position: fixed; inset: auto 0 0; z-index: 20;
   padding-bottom: var(--p-safe-bottom);
-  background: rgba(12, 13, 17, 0.78);
+  background: rgba(10, 11, 14, 0.96);
   backdrop-filter: blur(22px) saturate(1.4);
   -webkit-backdrop-filter: blur(22px) saturate(1.4);
   border-top: 1px solid var(--p-hairline);
 }
-.p-tabbar-inner { max-width: 560px; height: var(--p-tabbar-h); margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); }
+.p-tabbar-inner { max-width: 560px; height: var(--p-tabbar-h); margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
 .p-tab { display: grid; place-items: center; align-content: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--p-text-3); transition: color var(--p-fast); position: relative; }
 .p-tab svg { transition: transform var(--p-med) var(--p-spring); }
 .p-tab:active svg { transform: scale(0.85); }
@@ -280,7 +293,7 @@ button.p-row:active, a.p-row:active { background: var(--p-surface-press); }
 /* ---------- Toast ---------- */
 .p-toast {
   position: fixed; left: 50%; bottom: calc(var(--p-tabbar-h) + var(--p-safe-bottom) + 14px); z-index: 50;
-  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px);
+  display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 32px);
   padding: 12px 14px 12px 16px; border-radius: 16px;
   background: rgba(32, 34, 40, 0.92); backdrop-filter: blur(16px); border: 1px solid var(--p-hairline-strong);
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); font-size: 14px; font-weight: 500;
@@ -300,8 +313,11 @@ button.p-row:active, a.p-row:active { background: var(--p-surface-press); }
 
 /* ---------- Onboarding step footer: the one big button, pinned above the home indicator ---------- */
 .p-step-footer {
-  position: sticky; bottom: 0; z-index: 5; margin: 24px calc(var(--p-pad) * -1) 0;
-  padding: 16px var(--p-pad) calc(var(--p-safe-bottom) + 16px);
-  background: linear-gradient(transparent, var(--p-bg) 38%);
+  position: sticky; bottom: 0; z-index: 5; margin: 0 calc(var(--p-pad) * -1) 0;
+  /* A tall soft fade, so whatever scrolls under the button dissolves instead of being cut in half. */
+  padding: 44px var(--p-pad) calc(var(--p-safe-bottom) + 16px);
+  background: linear-gradient(rgba(7, 8, 11, 0), var(--p-bg) 48%);
   display: grid; gap: 8px;
+  pointer-events: none;
 }
+.p-step-footer > * { pointer-events: auto; }

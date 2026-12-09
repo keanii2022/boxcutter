@@ -1,0 +1,52 @@
+/* Missed calls card for Home. Rows and the card fold shut by animating grid rows from 1fr to 0fr. */
+
+.fold {
+  display: grid; grid-template-rows: 1fr;
+  transition: grid-template-rows 380ms var(--p-smooth), opacity 280ms var(--p-smooth), transform 380ms var(--p-smooth);
+}
+.fold[data-closing="true"] { grid-template-rows: 0fr; opacity: 0; transform: scale(0.98); }
+.foldInner { min-height: 0; overflow: hidden; }
+
+.card {
+  padding: 16px; border-radius: var(--p-radius);
+  background: var(--p-surface); border: 1px solid var(--p-hairline);
+  animation: card-in 420ms var(--p-spring) both;
+}
+@keyframes card-in { from { opacity: 0; transform: translateY(14px); } }
+
+.head { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; }
+.headIcon {
+  grid-row: span 2; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px;
+  background: var(--p-red-tint); color: var(--p-red);
+}
+.title { font: 650 17px/1.2 var(--p-font); letter-spacing: -0.01em; }
+.headSub { font-size: 13px; color: var(--p-text-2); }
+
+.list { display: grid; margin-top: 6px; }
+.call { display: grid; gap: 10px; padding: 14px 0 4px; }
+.list > li + li .call { border-top: 1px solid var(--p-hairline); margin-top: 10px; }
+.who { display: grid; gap: 2px; }
+.name { font-weight: 600; }
+.meta { font-size: 13px; color: var(--p-text-3); font-variant-numeric: tabular-nums; }
+.note { font-size: 13px; color: var(--p-text-2); }
+
+.replyField {
+  display: block; width: 100%; min-height: 76px; padding: 12px 14px; border-radius: 16px 16px 16px 6px; resize: none; outline: none;
+  background: var(--p-surface-2); border: 1px solid var(--p-hairline); font-size: 15px; line-height: 1.45;
+  transition: border-color var(--p-fast), background var(--p-fast);
+}
+.replyField:focus { border-color: rgba(255, 154, 60, 0.55); background: rgba(255, 255, 255, 0.09); }
+
+.actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.actions :global(.p-btn--s) { min-height: 44px; padding: 0 20px; }
+.callBack {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 4px; border-radius: 999px;
+  font-size: 14px; font-weight: 550; color: var(--p-text-2);
+  transition: transform var(--p-fast) var(--p-spring), color var(--p-fast);
+}
+.callBack:active { transform: scale(0.95); color: var(--p-text); }
+
+.connectLine { margin-top: 10px; font-size: 13px; color: var(--p-text-3); }
+.connectLine a { color: var(--p-orange-soft); display: inline-block; padding: 6px 0; }
+/* The button glow would be clipped by the fold wrapper, so it sits flat here. */
+.actions :global(.p-btn--primary) { box-shadow: none; }

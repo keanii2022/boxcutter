@@ -1,0 +1,149 @@
+/* Desk tab: a grid of bright tiles. The 3D objects are drawn by one fixed canvas over the page (z 15, under
+   the header and tab bar), so everything on a tile's surface (sheen, glint) sits under its object. */
+.desk { -webkit-user-select: none; user-select: none; }
+
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.hint { margin-top: 6px; font-size: 15px; }
+
+.sound {
+  flex: none; width: 40px; height: 40px; margin-top: 2px; border-radius: 999px; display: grid; place-items: center;
+  color: var(--p-text-2); background: var(--p-surface); border: 1px solid var(--p-hairline);
+  transition: transform var(--p-fast) var(--p-spring), color var(--p-fast), background var(--p-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+.sound:active { transform: scale(0.88); }
+.sound[aria-pressed="true"] { color: var(--p-orange); background: var(--p-orange-tint); border-color: rgba(255, 154, 60, 0.25); }
+.sound:focus-visible { outline: 2px solid var(--p-orange); outline-offset: 2px; }
+.wave1, .wave2 { stroke-dasharray: 14; animation: wave-in 420ms var(--p-smooth) both; }
+.wave2 { animation-delay: 90ms; }
+@keyframes wave-in { from { stroke-dashoffset: 14; opacity: 0; } }
+
+.section { margin: 22px 2px 0; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--p-text-3, rgba(255,255,255,0.45)); }
+
+.grid {
+  list-style: none; margin: 10px 0 0; padding: 0;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+}
+.cell { position: relative; animation: cell-in 680ms var(--p-spring) backwards; animation-delay: calc(var(--i) * 55ms); }
+.wide { grid-column: span 2; }
+@keyframes cell-in { from { opacity: 0; transform: translateY(22px) scale(0.92); } }
+
+/* Opening a tool: the others drop back, the chosen one swells a touch. */
+.grid[data-leaving] .cell {
+  opacity: 0; transform: scale(0.9) translateY(6px);
+  transition: opacity 220ms var(--p-smooth), transform 300ms var(--p-smooth);
+  transition-delay: calc(var(--i) * 16ms);
+}
+.grid[data-leaving] .cell[data-leaving] { opacity: 1; transform: scale(1.04); transition: transform 360ms var(--p-spring); }
+
+.tile {
+  display: block; position: relative; aspect-ratio: 1 / 0.86; perspective: 800px;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; outline: none;
+}
+.wide .tile { aspect-ratio: 2.3 / 1; }
+
+.card {
+  position: absolute; inset: 0; display: block; transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(calc(var(--ry, 0deg) + var(--flip, 0) * 180deg)) scale(var(--s, 1));
+  transition: transform 640ms var(--p-spring);
+}
+.tile[data-pressed] .card { --s: 0.955; transition: transform 150ms var(--p-smooth); }
+.tile[data-flipped] .card { --flip: 1; }
+
+.front, .back {
+  position: absolute; inset: 0; display: block; border-radius: 28px; overflow: hidden;
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+}
+.front {
+  /* One dark shell for every tool (same family as the brain card); each tool's color lives only in the glow
+     pooled under its object, so the objects are the heroes instead of the tile paint. */
+  background:
+    radial-gradient(62% 52% at 50% 44%, color-mix(in srgb, var(--b) 34%, transparent), transparent 72%),
+    radial-gradient(120% 90% at 30% 0%, color-mix(in srgb, var(--a) 7%, transparent), transparent 60%),
+    linear-gradient(165deg, #1b1d24 0%, #111217 75%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 30px -16px rgba(0, 0, 0, 0.8);
+  transition: filter 200ms var(--p-smooth);
+}
+.tile[data-pressed] .front { filter: brightness(1.15); }
+.tile:focus-visible .front, .tile:focus-visible .back { outline: 3px solid #fff; outline-offset: 3px; }
+
+.stage { position: absolute; inset: 0 0 30px; display: block; pointer-events: none; }
+.wide .stage { inset: 0 0 0 34%; }
+
+.name {
+  position: absolute; left: 16px; bottom: 13px; display: flex; align-items: center; gap: 7px; color: var(--p-text);
+  font: 650 15px/1 var(--p-font); letter-spacing: -0.015em; opacity: 0.9;
+}
+.name::before { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--b); box-shadow: 0 0 8px var(--b); }
+.wide .name { top: 18px; bottom: auto; left: 20px; font-size: 21px; letter-spacing: -0.025em; opacity: 0.9; }
+.still {
+  position: absolute; inset: 0 0 30px; width: 100%; height: calc(100% - 30px); object-fit: contain; padding: 4%;
+  filter: drop-shadow(0 12px 12px rgba(0, 0, 0, 0.45)); transition: opacity 280ms var(--p-smooth);
+}
+.wide .still { inset: 0 0 0 34%; width: 66%; height: 100%; padding: 6% 0; }
+.stillGone { opacity: 0; }
+
+/* Light pooling under the finger while pressed. */
+.sheen {
+  position: absolute; inset: 0; display: block; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--a) 28%, transparent), transparent 58%);
+  transition: opacity 360ms var(--p-smooth);
+}
+.tile[data-pressed] .sheen { opacity: 1; transition-duration: 90ms; }
+
+/* Tiles with something waiting catch the light now and then. */
+.glint {
+  position: absolute; inset: -40%; display: block; pointer-events: none; opacity: 0;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.14) 50%, transparent 58%);
+}
+.tile[data-hot] .glint { animation: glint 6s var(--p-smooth) infinite; animation-delay: calc(1.4s + var(--i) * 0.8s); }
+@keyframes glint {
+  0% { opacity: 0; transform: translateX(-55%); }
+  5% { opacity: 1; }
+  20% { opacity: 0; transform: translateX(55%); }
+  100% { opacity: 0; transform: translateX(55%); }
+}
+
+/* Breathing glow for a tile that's waiting on the owner. */
+.tile[data-start] .front { animation: start-glow 2.4s ease-in-out infinite; }
+@keyframes start-glow {
+  0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 0 rgba(255, 154, 60, 0), 0 16px 30px -16px rgba(0, 0, 0, 0.8), 0 0 0 0 rgba(255, 154, 60, 0); }
+  50% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1.5px rgba(255, 154, 60, 0.7), 0 16px 30px -16px rgba(0, 0, 0, 0.8), 0 0 0 6px rgba(255, 154, 60, 0.16); }
+}
+
+.badge {
+  position: absolute; top: 10px; right: 10px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px;
+  border-radius: 999px; background: #fff; color: #14100c; font: 700 14px/1 var(--p-font); font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 14px -4px rgba(0, 0, 0, 0.45);
+  animation: badge-in 520ms var(--p-spring) backwards, badge-nudge 4.8s ease-in-out infinite;
+  animation-delay: calc(0.55s + var(--i) * 70ms), calc(2s + var(--i) * 0.6s);
+}
+@keyframes badge-in { from { transform: scale(0); opacity: 0; } }
+@keyframes badge-nudge { 0%, 88%, 100% { transform: scale(1); } 92% { transform: scale(1.18); } 96% { transform: scale(0.96); } }
+
+.back {
+  transform: rotateY(180deg); padding: 16px 16px 15px; display: flex; flex-direction: column; justify-content: flex-end;
+  color: var(--p-text);
+  background:
+    radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--b) 30%, transparent), transparent 65%),
+    linear-gradient(165deg, #1b1d24 0%, #111217 75%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 30px -16px rgba(0, 0, 0, 0.8);
+}
+.big { display: block; color: var(--a); font: 750 34px/1 var(--p-font); letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.wide .big { font-size: 44px; }
+.line { display: block; margin-top: 6px; font: 600 13.5px/1.3 var(--p-font); opacity: 0.78; }
+.wide .line { font-size: 15px; max-width: 70%; }
+.go {
+  position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center;
+  background: rgba(255, 255, 255, 0.1); color: var(--p-text); box-shadow: none;
+}
+.tile[data-flipped] .big, .tile[data-flipped] .line { animation: back-in 520ms var(--p-smooth) 160ms backwards; }
+.tile[data-flipped] .line { animation-delay: 220ms; }
+@keyframes back-in { from { opacity: 0; transform: translateY(8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cell, .badge, .glint, .wave1, .wave2, .tile[data-start] .front, .tile[data-flipped] .big, .tile[data-flipped] .line { animation: none !important; }
+  .card { transition: none; }
+}
