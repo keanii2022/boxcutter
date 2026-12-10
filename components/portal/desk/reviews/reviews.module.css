@@ -80,6 +80,7 @@
 .askName { font: 650 19px/1.2 var(--p-font); letter-spacing: -0.015em; }
 .askLine { font-size: 13.5px; color: var(--p-text-2); }
 .askBubble {
+  overflow-wrap: anywhere;
   padding: 12px 14px; border-radius: 18px 18px 6px 18px; font-size: 15px; line-height: 1.45;
   background: linear-gradient(160deg, rgba(255, 154, 60, 0.16), rgba(255, 154, 60, 0.07));
   border: 1px solid rgba(255, 154, 60, 0.28);

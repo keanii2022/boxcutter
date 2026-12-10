@@ -2278,7 +2278,9 @@ body.lost #meet {
 /* A long answer scrolls inside its own card (chat.js caps its height to the room it has). */
 .chat-room #chat .log > .overflows {
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
+  /* The idle drift made the text swim under the finger while reading. */
+  animation: none;
   touch-action: pan-y;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 230, 200, 0.25) transparent;

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/portal/Icon';
 import { Button, haptic, useToast } from '@/components/portal/ui';
@@ -23,6 +24,7 @@ interface Sent { draftId: string; activityId: string }
 export function Regulars() {
   const { state, update } = usePortal();
   const toast = useToast();
+  const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -39,6 +41,8 @@ export function Regulars() {
   const job = wordsFor(state.user).job;
   const textFor = (r: Rhythm) => edits[r.customer.id] ?? preparedText(r, sender, business, job);
   const dueLeft = due.filter((r) => !r.textedAt);
+  const canText = state.connections.some((c) => c.account === 'iphone-texts' && c.status === 'connected');
+  const toConnect = () => { haptic(); router.push('/portal/connect'); };
   const opened = all.find((r) => r.customer.id === openId) ?? null;
 
   if (state.desk.sweep.status === 'never' || all.length === 0) return <EmptyRegulars sweep={state.desk.sweep.status} />;
@@ -137,8 +141,8 @@ export function Regulars() {
       </div>
 
       {dueLeft.length > 0 ? (
-        <Button block icon="send" className={s.everyone} disabled={cascading} onClick={textEveryone}>
-          {cascading ? 'Sending…' : dueLeft.length === 1 ? `Text ${firstName(dueLeft[0].customer.name)}, who’s due` : `Text all ${dueLeft.length} who are due`}
+        <Button block icon={canText ? 'send' : 'plug'} className={s.everyone} disabled={cascading} onClick={canText ? textEveryone : toConnect}>
+          {!canText ? 'Connect your texts to send these' : cascading ? 'Sending…' : dueLeft.length === 1 ? `Text ${firstName(dueLeft[0].customer.name)}, who’s due` : `Text all ${dueLeft.length} who are due`}
         </Button>
       ) : due.length > 0 && <p className={s.calmLine}>I’ll tell you as replies come in.</p>}
 
@@ -151,7 +155,8 @@ export function Regulars() {
         open={sheetOpen}
         text={opened ? textFor(opened) : ''}
         onText={(text) => opened && setEdits((e) => ({ ...e, [opened.customer.id]: text }))}
-        onSend={sendOpened}
+        onSend={canText ? sendOpened : toConnect}
+        canText={canText}
         onClose={() => setSheetOpen(false)}
       />
     </main>

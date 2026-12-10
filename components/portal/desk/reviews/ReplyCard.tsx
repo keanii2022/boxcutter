@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { Icon } from '@/components/portal/Icon';
 import { haptic, timeLabel } from '@/components/portal/ui';
@@ -17,11 +18,13 @@ interface Props {
   review: Review;
   index: number;
   textSaved: boolean;
+  /** False when the review's site isn't connected, so nothing can honestly be posted yet. */
+  canPost: boolean;
   onPost: (body: string) => void;
   onSaveText: () => void;
 }
 
-export function ReplyCard({ review, index, textSaved, onPost, onSaveText }: Props) {
+export function ReplyCard({ review, index, textSaved, canPost, onPost, onSaveText }: Props) {
   const [body, setBody] = useState(review.reply?.body ?? '');
   const [posting, setPosting] = useState(false);
   const low = review.stars <= 3;
@@ -68,9 +71,15 @@ export function ReplyCard({ review, index, textSaved, onPost, onSaveText }: Prop
           <span className={s.postedStamp} aria-hidden="true"><Icon name="check" size={15} stroke={2.4} />Posted</span>
         </div>
 
-        <button type="button" className={s.postBtn} onClick={post} disabled={posting || !body.trim()}>
-          <Icon name="send" size={18} />Post reply
-        </button>
+        {canPost ? (
+          <button type="button" className={s.postBtn} onClick={post} disabled={posting || !body.trim()}>
+            <Icon name="send" size={18} />Post reply
+          </button>
+        ) : (
+          <Link href="/portal/connect" className={s.postBtn} onClick={() => haptic()}>
+            <Icon name="plug" size={18} />Connect {SOURCE_LABEL[review.source]} to post
+          </Link>
+        )}
 
         {low && (
           <div className={s.directLine}>

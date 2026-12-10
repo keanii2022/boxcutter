@@ -7,6 +7,8 @@ import type { ChatMessage } from '@/lib/portal/types';
 import styles from './Chat.module.css';
 
 const LONG_PRESS_MS = 420;
+/** Room the menu needs above a bubble; any less and it would be clipped by the top of the thread. */
+const MENU_ROOM = 64;
 
 async function copyText(text: string) {
   try {
@@ -20,6 +22,7 @@ async function copyText(text: string) {
 export function Bubble({ message, last, fresh, onCopied }: { message: ChatMessage; last: boolean; fresh: boolean; onCopied: (ok: boolean) => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuByKeyboard, setMenuByKeyboard] = useState(false);
+  const [menuBelow, setMenuBelow] = useState(false);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const wrapRef = useRef<HTMLDivElement>(null);
   const fromJack = message.from === 'jack';
@@ -33,7 +36,14 @@ export function Bubble({ message, last, fresh, onCopied }: { message: ChatMessag
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', onKey); };
   }, [menuOpen]);
 
-  const openMenu = (byKeyboard = false) => { haptic(12); setMenuByKeyboard(byKeyboard); setMenuOpen(true); };
+  const openMenu = (byKeyboard = false) => {
+    haptic(12);
+    const wrap = wrapRef.current;
+    const scroller = wrap?.closest('[data-chat-scroller]');
+    if (wrap && scroller) setMenuBelow(wrap.getBoundingClientRect().top - scroller.getBoundingClientRect().top < MENU_ROOM);
+    setMenuByKeyboard(byKeyboard);
+    setMenuOpen(true);
+  };
   const cancelPress = () => clearTimeout(pressTimer.current);
 
   const copy = async () => {
@@ -66,7 +76,7 @@ export function Bubble({ message, last, fresh, onCopied }: { message: ChatMessag
         {message.text}
       </div>
       {menuOpen && (
-        <div className={styles.bubbleMenu} role="menu">
+        <div className={styles.bubbleMenu} role="menu" data-below={menuBelow || undefined}>
           {/* Focus only moves for keyboard users; on a phone it would drop the keyboard mid-press. */}
           <button type="button" role="menuitem" autoFocus={menuByKeyboard} onPointerDown={(e) => e.preventDefault()} onClick={copy}>
             <Icon name="copy" size={16} />

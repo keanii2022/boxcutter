@@ -7,6 +7,7 @@ const KEY = 'bc-desk-sound';
 let ctx: AudioContext | null = null;
 let out: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
+let listening = false;
 
 export const soundOn = () => {
   try {
@@ -22,9 +23,33 @@ export function setSoundOn(on: boolean) {
   } catch {}
 }
 
+let stale = false;
+
+/** Call after anything that grabs the phone's audio (the mic, a call) so the next tap builds a fresh context. */
+export function markSfxStale() {
+  stale = true;
+}
+
+// iOS parks a context as "interrupted" (not "suspended") after the screen locks, the tab hides or the mic runs,
+// and sometimes reports "running" afterwards while playing nothing. Rebuilding it inside the next tap is the only
+// reliable way back, and any tap on the page may resume it.
+function listenForInterruptions() {
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stale = true; });
+  const wake = () => { if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {}); };
+  document.addEventListener('touchend', wake, { capture: true, passive: true });
+  document.addEventListener('click', wake, { capture: true });
+}
+
 // Browsers only allow audio after a tap, so the context is made lazily inside the first gesture.
 function audio(): AudioContext | null {
   if (!soundOn() || typeof window === 'undefined') return null;
+  if (ctx && (stale || ctx.state === 'closed' || (ctx.state as string) === 'interrupted')) {
+    void ctx.close().catch(() => {});
+    ctx = null;
+    out = null;
+    noiseBuf = null;
+  }
+  stale = false;
   if (!ctx) {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return null;
@@ -35,8 +60,9 @@ function audio(): AudioContext | null {
     soften.type = 'lowpass';
     soften.frequency.value = 8500;
     out.connect(soften).connect(ctx.destination);
+    if (!listening) { listening = true; listenForInterruptions(); }
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {});
   return ctx;
 }
 

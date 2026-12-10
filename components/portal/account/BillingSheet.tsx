@@ -73,7 +73,7 @@ export function BillingSheet({ open, onClose }: { open: boolean; onClose: () => 
       <h3 className={styles.sheetHeading}>How paying works</h3>
       <ul className={styles.howList}>
         {founding && <li>Your first year is a gift. When it ends, nothing is charged unless you choose to keep Jack.</li>}
-        {HOW_PAYING_WORKS.map((line) => <li key={line}>{line}</li>)}
+        {!founding && HOW_PAYING_WORKS.map((line) => <li key={line}>{line}</li>)}
       </ul>
     </Sheet>
   );

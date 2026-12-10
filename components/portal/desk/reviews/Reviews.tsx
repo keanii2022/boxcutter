@@ -163,6 +163,7 @@ export function Reviews() {
                 review={review}
                 index={i}
                 textSaved={state.drafts.some((d) => d.id === textDraftId(review))}
+                canPost={state.connections.some((c) => c.account === review.source && c.status === 'connected')}
                 onPost={(body) => postReply(review, body)}
                 onSaveText={() => saveDirectText(review)}
               />

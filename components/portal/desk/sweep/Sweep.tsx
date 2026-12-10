@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Icon } from '@/components/portal/Icon';
 import { haptic, useToast } from '@/components/portal/ui';
 import { accountInfo } from '@/lib/portal/catalog';
-import { SWEEP_POOL, SWEEP_RANGES, poolFor, sweepFinds } from '@/lib/portal/desk/sweep';
+import { SWEEP_POOL, SWEEP_RANGES, SWEEP_SOURCES, poolFor, sweepFinds } from '@/lib/portal/desk/sweep';
 import { tradeOf } from '@/lib/portal/trades';
 import { nowIso, usePortal } from '@/lib/portal/store';
 import type { AccountId, Customer, PortalState, Sweep as SweepState, SweepRange } from '@/lib/portal/types';
@@ -55,7 +55,7 @@ export function Sweep() {
   const again = prior.status === 'done';
   const [beat, setBeat] = useState<Beat>(sweep.status === 'review' ? 'cards' : 'pick');
   const [leaving, setLeaving] = useState(false);
-  const [sources, setSources] = useState<AccountId[]>(again || sweep.status === 'review' ? sweep.sources : ['gmail']);
+  const [sources, setSources] = useState<AccountId[]>(again || sweep.status === 'review' ? sweep.sources : SWEEP_SOURCES.filter((id) => state.connections.some((c) => c.account === id && c.status === 'connected')));
   const [range, setRange] = useState<SweepRange>(sweep.range);
   const [scene, setScene] = useState<'off' | 'sort' | 'zoom'>('off');
   const [runId, setRunId] = useState(0);

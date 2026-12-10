@@ -3,6 +3,7 @@
 // Press and hold to talk: live transcript from the browser's speech recognition, and a volume level from
 // the mic (Web Audio) written straight onto the ring element as --level, so no React render per frame.
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { markSfxStale } from '../shelf/sfx';
 
 interface SpeechResultList { length: number; [i: number]: { 0: { transcript: string } } }
 interface Recognizer {
@@ -49,6 +50,10 @@ export function useHoldToTalk(ringRef: RefObject<HTMLElement | null>, onDone: (t
     a.stream?.getTracks().forEach((t) => t.stop());
     a.ctx?.close().catch(() => {});
     audio.current = null;
+    // On iPhone the mic switches the audio session to record mode and can leave sound on the earpiece or muted.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'auto';
+    markSfxStale();
     ringRef.current?.style.setProperty('--level', '0');
   }, [ringRef]);
 

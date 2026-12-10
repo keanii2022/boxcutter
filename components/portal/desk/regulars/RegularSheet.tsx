@@ -15,10 +15,11 @@ interface Props {
   text: string;
   onText: (text: string) => void;
   onSend: () => void;
+  canText: boolean;
   onClose: () => void;
 }
 
-export function RegularSheet({ rhythm, open, text, onText, onSend, onClose }: Props) {
+export function RegularSheet({ rhythm, open, text, onText, onSend, canText, onClose }: Props) {
   const textRef = useAutosize(text);
   if (!rhythm) return null;
   const c = rhythm.customer;
@@ -72,8 +73,8 @@ export function RegularSheet({ rhythm, open, text, onText, onSend, onClose }: Pr
       {rhythm.textedAt ? (
         <p className={s.sentLine}><Icon name="check" size={16} stroke={2.2} />Sent {timeLabel(rhythm.textedAt)}. I’ll tell you when {firstName(c.name)} replies.</p>
       ) : (
-        <Button block icon="send" onClick={onSend} disabled={!text.trim() || !c.phone}>
-          Send to {firstName(c.name)}
+        <Button block icon={canText ? 'send' : 'plug'} onClick={onSend} disabled={canText && (!text.trim() || !c.phone)}>
+          {canText ? `Send to ${firstName(c.name)}` : 'Connect your texts to send'}
         </Button>
       )}
     </Sheet>

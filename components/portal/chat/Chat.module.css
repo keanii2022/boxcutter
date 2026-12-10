@@ -118,6 +118,7 @@ html.tabsAway :global(.p-tabbar) { transform: translateY(100%); opacity: 0; poin
   animation: menu-in var(--p-med) var(--p-spring) both;
   transform-origin: bottom left;
 }
+.bubbleMenu[data-below] { bottom: auto; top: calc(100% + 6px); transform-origin: top left; }
 .bubbleMenu button {
   display: flex;
   align-items: center;

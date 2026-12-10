@@ -88,7 +88,7 @@ export function todayStats(state: PortalState, now = new Date()) {
   return {
     callsToday,
     unpaid: state.desk.quotes.filter((q) => q.stage === 'invoiced').length,
-    regularsDue: rhythms(state).due.length,
+    regularsDue: rhythms(state).due.filter((r) => !r.textedAt).length,
   };
 }
 

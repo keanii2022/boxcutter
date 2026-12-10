@@ -222,7 +222,7 @@ export function Chat() {
         </div>
       </div>
 
-      <div ref={scrollerRef} className={styles.scroller} onScroll={onScroll} role="log" aria-live="polite" aria-label="Conversation with Jack">
+      <div ref={scrollerRef} className={styles.scroller} data-chat-scroller onScroll={onScroll} role="log" aria-live="polite" aria-label="Conversation with Jack">
         <div className={styles.thread}>
           {state.chat.length === 0 && (
             <p className={styles.empty}>Ask me anything about {state.user?.business ?? 'your business'}. I’m here all day.</p>

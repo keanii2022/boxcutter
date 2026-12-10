@@ -56,8 +56,8 @@ export function FindFlow({ onDone, onOpen, onCall, onEmail }: {
   const { release, logActivity } = useLeadActions();
   const cap = capInfo(state);
   const kinds = KINDS[tradeOf(state.user)];
-  const kindWords = kinds.find((k) => k.id === (kind ?? 'any'))?.words;
   const [kind, setKind] = useState<Kind>();
+  const kindWords = kinds.find((k) => k.id === (kind ?? 'any'))?.words;
   const [radius, setRadius] = useState<number>();
   const [phase, setPhase] = useState<Phase>('ask');
   const [dealt, setDealt] = useState<string[]>([]);

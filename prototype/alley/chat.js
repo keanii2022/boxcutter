@@ -247,6 +247,20 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       wheelCarry -= steps * REWIND_STEP_PX;
       rewind = Math.max(0, rewind + steps);
     }, { passive: true });
+    // iOS ignores overscroll-behavior on a card once the keyboard is up: a swipe past the end of a
+    // long answer bounced it into empty space, then carried on to the page and left the chat.
+    let lastTouchY = 0;
+    log.addEventListener('touchstart', (event) => { lastTouchY = event.touches[0].clientY; }, { passive: true });
+    log.addEventListener('touchmove', (event) => {
+      const y = event.touches[0].clientY;
+      const down = y > lastTouchY;
+      lastTouchY = y;
+      const long = event.target.closest?.('#chat .log > .overflows');
+      if (!long) return;
+      const atTop = long.scrollTop <= 0;
+      const atEnd = long.scrollTop + long.clientHeight >= long.scrollHeight - 1;
+      if ((atTop && down) || (atEnd && !down)) event.preventDefault();
+    }, { passive: false });
   }
 
 
