@@ -1,13 +1,13 @@
 /* Reply helper: big tap targets, one question per screen, the message as the hero card at the end. */
-.screen { display: grid; align-content: start; }
+.screen { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
 
 .kind {
-  justify-self: start; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; margin-top: 6px; padding: 0 14px;
+  justify-self: start; min-width: 0; max-width: 100%; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; margin-top: 6px; padding: 0 14px;
   border-radius: 999px; background: var(--p-surface); border: 1px solid var(--p-hairline);
   font-size: 13.5px; color: var(--p-text-2);
   transition: transform var(--p-fast) var(--p-spring), background var(--p-fast);
 }
-.kind strong { color: var(--p-text); font-weight: 600; }
+.kind strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--p-text); font-weight: 600; }
 .kind:active { transform: scale(0.96); background: var(--p-surface-press); }
 .kindChange { color: var(--p-orange-soft); font-weight: 600; }
 .kindSearch { margin: 14px 0 12px; }
@@ -50,6 +50,8 @@
 }
 .money input { padding-left: 30px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.field input[aria-invalid] { border-color: rgba(255, 99, 99, 0.5); }
+.problem { font-size: 13px; color: var(--p-red); margin-left: 2px; }
 
 /* ---------- Message ---------- */
 .switches { display: grid; gap: 10px; margin-bottom: 14px; }
@@ -83,6 +85,7 @@
 
 .actions { display: grid; gap: 10px; margin-top: 16px; }
 .sendRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sendRow a { min-width: 0; white-space: nowrap; }
 
 .jackLine { margin: 16px 6px 0; font-size: 13px; color: var(--p-text-3); text-align: center; }
 

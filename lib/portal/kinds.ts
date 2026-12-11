@@ -132,3 +132,9 @@ export function kindOf(user: PortalUser | null): Kind {
   if (user?.kind) return kindByLabel(user.kind) ?? customKind(user.kind);
   return kindByLabel(TRADE_KIND[tradeOf(user)]) ?? customKind('General');
 }
+
+// Typed-in kinds land in 'Other', so their own words are checked too.
+const HEALTH_WORDS = /\b(doctor|clinic|medical|medicine|dent|dental|ortho|chiro|therap|counsel|psych|mental|nurs|physio|optom|pediatr|dermat|health|wellness|midwi|doula)/i;
+
+/** Medical and mental-health work, where a public reply must never confirm someone was seen there. */
+export const isHealthKind = (kind: Kind) => kind.group === 'Health and wellness' || kind.person === 'patient' || HEALTH_WORDS.test(kind.label);

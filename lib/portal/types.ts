@@ -161,6 +161,7 @@ export interface PortalState {
     quoteItems?: import('./tools/quote').SavedItem[];
     reviewCard?: import('./tools/reviewCard').ReviewCard;
     idea?: import('./tools/idea').IdeaPlan;
+    replies?: import('./replies').ReplyDraft;
   };
   onboarding: Onboarding;
   plan: { id: PlanId; cycle: Cycle; since: string } | null;
