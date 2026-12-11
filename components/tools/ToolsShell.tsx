@@ -16,7 +16,7 @@ export function ToolsShell({ children }: { children: ReactNode }) {
       <ToastProvider>
         <DeskBase base="/tools">
           <header className="p-header">
-            <div className="p-header-inner">
+            <div className="p-header-inner" style={{ maxWidth: 980 }}>
               <Link href={onHub ? '/' : '/tools'} className="p-brand" onClick={() => haptic()}>
                 <span className="p-brand-mark"><Icon name="box" size={16} stroke={2} /></span>
                 BoxCutter

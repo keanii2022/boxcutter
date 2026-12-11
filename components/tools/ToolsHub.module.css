@@ -84,7 +84,7 @@
 .docBook { margin-top: 8px; font-size: 9.5px; color: #6a6f7a; }
 
 /* Review card preview. */
-.card {
+.card { margin-top: 16px;
   width: 156px; padding: 13px 12px 11px; border-radius: 12px; background: #fbfaf7; color: #16181d; text-align: center;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); transform: rotate(2deg);
 }
@@ -137,3 +137,4 @@
   .tile, .qrCell, .bubbleIn, .bubbleOut, .ideaBars span { animation: none; }
   .tile, .tile:hover { transform: none; }
 }
+.bizField input:focus-visible { outline: none; }
