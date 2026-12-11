@@ -175,7 +175,10 @@ export function ReviewCardTool() {
           {saved.site === 'other' && (
             <p className={s.note}>This sends people to {new URL(link).hostname}. Make sure that page is where your reviews live.</p>
           )}
-          {saved.site !== 'google' && saved.site !== 'other' && (
+          {saved.site === 'yelp' && (
+            <p className={s.note}>Heads up: Yelp asks businesses not to ask for reviews, and it can hide ones that look requested. Your Google link is the safer one to put on a card.</p>
+          )}
+          {(saved.site === 'facebook' || saved.site === 'nextdoor') && (
             <p className={s.note}>This sends people to {SITE_NAMES[saved.site]}. Google reviews help most when people search for you, so use your Google link if you have one.</p>
           )}
           {saved.site === 'google' && !saved.direct && (
@@ -189,6 +192,15 @@ export function ReviewCardTool() {
           </div>
 
           <p className={s.jackLine}>Jack sends this the same day after every {words.visit}, so no {words.person} slips by.</p>
+
+          <div className={s.rules}>
+            <p className={s.helpTitle}>Rules that keep your reviews safe</p>
+            <ul>
+              <li>Ask every {words.person}, not just the happy ones.</li>
+              <li>No discounts, gifts or freebies for a review.</li>
+              <li>No reviews from family or anyone who works for you.</li>
+            </ul>
+          </div>
 
           <div className={s.outs}>
             <Button variant="ghost" small icon="edit" onClick={() => { setDraft(saved.link); setError(''); go('link'); }}>Change link</Button>
@@ -248,11 +260,11 @@ function LinkStep({ draft, error, changing, onChange, onSave }: {
       <div className={s.help}>
         <p className={s.helpTitle}>Where to find it</p>
         <ol className={s.helpSteps}>
-          <li>Open your Google Business Profile.</li>
+          <li>Open your Google Business Profile (a computer works best).</li>
           <li>Tap <strong>Read reviews</strong>, then <strong>Get more reviews</strong>.</li>
           <li>Copy the link and paste it here.</li>
         </ol>
-        <p className={s.helpMore}>A Place ID, or a Yelp, Facebook or Nextdoor review link works too.</p>
+        <p className={s.helpMore}>Any link Google gives you works, and so does a Place ID or a Facebook or Nextdoor review link.</p>
       </div>
     </>
   );
@@ -282,7 +294,7 @@ function MessageStep({ words, link, site, lang, onCopied }: {
         </div>
       </div>
       <div className={s.counter}>
-        <p className={s.helpTitle}>Or say it at the counter</p>
+        <p className={s.helpTitle}>Handing over a card? Say</p>
         <p className={s.counterLine}>“{counterLine(words, site, lang)}”</p>
       </div>
       <p className={s.jackLine}>Jack sends this the same day after every {words.visit}, so no {words.person} slips by.</p>

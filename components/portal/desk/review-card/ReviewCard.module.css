@@ -31,7 +31,7 @@
 }
 .face > * { margin: 0; }
 .faceBusiness { font-size: 6.4cqw; font-weight: 750; letter-spacing: -0.01em; line-height: 1.15; overflow-wrap: anywhere; }
-.faceStars { margin-top: 1.5cqw; font-size: 4.2cqw; letter-spacing: 0.25em; color: #e8740c; }
+.faceBusiness::after { content: ''; display: block; width: 8cqw; height: 0.6cqw; margin: 2.4cqw auto 0; border-radius: 1cqw; background: #e8740c; }
 .faceHeadline { margin-top: 5cqw; font-size: 7.6cqw; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 .faceLine { margin-top: 1.5cqw; font-size: 4.4cqw; color: #55524d; }
 .faceQr { width: 54cqw; height: auto; margin-top: 5cqw; display: block; }
@@ -77,3 +77,5 @@
 .testLine a { color: var(--p-text); text-decoration: underline; text-underline-offset: 3px; }
 .counter { margin-top: 18px; padding: 16px; border-radius: var(--p-radius); border: 1px dashed var(--p-hairline-strong); }
 .counterLine { margin: 8px 0 0; font-size: 15px; line-height: 1.5; white-space: pre-line; }
+.rules { margin-top: 18px; padding: 14px 16px; border-radius: var(--p-radius); background: var(--p-surface); }
+.rules ul { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; color: var(--p-text-2); }

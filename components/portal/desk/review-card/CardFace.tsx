@@ -8,7 +8,6 @@ export function CardFace({ words, link, qr, lang = 'en' }: { words: AskWords; li
   return (
     <div className={s.face}>
       {words.business && <p className={s.faceBusiness}>{words.business}</p>}
-      <p className={s.faceStars} aria-hidden="true">★★★★★</p>
       <p className={s.faceHeadline}>{text.headline}</p>
       <p className={s.faceLine}>{text.line}</p>
       <svg

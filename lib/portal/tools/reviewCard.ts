@@ -176,10 +176,11 @@ export function askMessage(w: AskWords, link: string, lang: CardLang = 'en') {
   };
 }
 
-/** What to say out loud at the counter or the door, pointing at the card. */
+/** What to say out loud when handing over the card at the counter or the door. */
 export function counterLine(w: AskWords, site: ReviewSite, lang: CardLang = 'en') {
   const where = site === 'other' ? '' : ` on ${SITE_NAMES[site]}`;
-  const en = `If you have a minute, a review${where} really helps us. The code’s right here, and honest is perfect.`;
-  const es = `Si tiene un minuto, una reseña${where ? ` en ${SITE_NAMES[site]}` : ''} nos ayuda mucho. El código está aquí, y su opinión sincera es perfecta.`;
+  // Hand it over to scan later: Google's rules frown on asking for reviews on the spot.
+  const en = `Take one of these. If you get a minute later, an honest review${where} really helps us.`;
+  const es = `Llévese una. Si tiene un minuto más tarde, una reseña sincera${where ? ` en ${SITE_NAMES[site]}` : ''} nos ayuda mucho.`;
   return lang === 'en' ? en : lang === 'es' ? es : `${en}\n${es}`;
 }

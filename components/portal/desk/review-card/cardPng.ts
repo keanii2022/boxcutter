@@ -42,8 +42,7 @@ export function cardPng(words: AskWords, link: string, qr: QrModules, lang: Card
     y += 70;
   }
   ctx.fillStyle = ORANGE;
-  ctx.font = `40px ${family}`;
-  ctx.fillText('★★★★★', W / 2, y);
+  ctx.fillRect(W / 2 - 40, y - 14, 80, 6);
   y += 100;
 
   ctx.fillStyle = INK;
