@@ -7,14 +7,14 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Icon } from '@/components/portal/Icon';
 import { Button, Chip, haptic, useToast } from '@/components/portal/ui';
-import { customKind, IDEA_KIND, kindByLabel, type Kind } from '@/lib/portal/kinds';
+import { IDEA_KIND, kindOf } from '@/lib/portal/kinds';
 import { usePortal } from '@/lib/portal/store';
 import {
   askMessage, aVisit, CHECKS, cleanWhat, countPeople, CUSHIONS, formatHours, guessWhat, MAX_JOBS, money, PARSE_PROBLEM, priceFor,
   readNumber, readPlan, SLOT_GROUPS, STATUSES, type AskStatus, type CheckId, type IdeaPlan,
 } from '@/lib/portal/tools/idea';
-import { tradeOf } from '@/lib/portal/trades';
-import type { IconName, PortalUser, Trade } from '@/lib/portal/types';
+
+import type { IconName } from '@/lib/portal/types';
 import s from './IdeaStarter.module.css';
 
 type Step = 'overview' | 'what' | 'hours' | 'costs' | 'pay' | 'price' | 'people' | 'ask' | 'checklist';
@@ -31,13 +31,6 @@ const BACK: Record<Exclude<Step, 'overview'>, { to: Step; label: string }> = {
 };
 
 // Same fallback as the Reply helper: the portal's guessed trade stands in when they never picked a kind.
-const TRADE_KIND: Record<Trade, string> = { groomer: 'Pet grooming', cleaner: 'House cleaning', landscaper: 'Landscaping', handyman: 'Handyman' };
-
-function kindOf(user: PortalUser | null): Kind {
-  if (user?.kind) return kindByLabel(user.kind) ?? customKind(user.kind);
-  return kindByLabel(TRADE_KIND[tradeOf(user)]) ?? customKind('General');
-}
-
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);

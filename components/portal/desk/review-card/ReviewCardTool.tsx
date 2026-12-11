@@ -7,11 +7,10 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/portal/Icon';
 import { Button, haptic, useToast } from '@/components/portal/ui';
-import { customKind, kindByLabel, type Kind } from '@/lib/portal/kinds';
+import { kindOf } from '@/lib/portal/kinds';
 import { usePortal } from '@/lib/portal/store';
 import { askMessage, parseReviewLink, qrModules, SITE_NAMES, type AskWords, type ReviewCard } from '@/lib/portal/tools/reviewCard';
-import { shortBusiness, tradeOf } from '@/lib/portal/trades';
-import type { PortalUser, Trade } from '@/lib/portal/types';
+import { shortBusiness } from '@/lib/portal/trades';
 import { CardFace } from './CardFace';
 import { cardPng } from './cardPng';
 import s from './ReviewCard.module.css';
@@ -19,13 +18,6 @@ import s from './ReviewCard.module.css';
 type Step = 'link' | 'card' | 'message';
 
 // Same fallback as the reply helper: the trade the portal guessed stands in when they never picked a kind of work.
-const TRADE_KIND: Record<Trade, string> = { groomer: 'Pet grooming', cleaner: 'House cleaning', landscaper: 'Landscaping', handyman: 'Handyman' };
-
-function kindOf(user: PortalUser | null): Kind {
-  if (user?.kind) return kindByLabel(user.kind) ?? customKind(user.kind);
-  return kindByLabel(TRADE_KIND[tradeOf(user)]) ?? customKind('General');
-}
-
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);

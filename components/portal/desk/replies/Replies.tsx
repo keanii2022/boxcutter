@@ -6,14 +6,14 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Icon } from '@/components/portal/Icon';
 import { Button, Chip, haptic, Row, useToast } from '@/components/portal/ui';
-import { customKind, kindByLabel, type Kind } from '@/lib/portal/kinds';
+import { kindOf, type Kind } from '@/lib/portal/kinds';
 import {
   CATEGORIES, FIELDS, matchSituations, situationById, situationsIn, TONES, writeReply,
   type CategoryId, type Channel, type Context, type Details, type FieldId, type Situation, type Tone,
 } from '@/lib/portal/replies';
 import { usePortal } from '@/lib/portal/store';
-import { shortBusiness, tradeOf } from '@/lib/portal/trades';
-import type { IconName, PortalUser, Trade } from '@/lib/portal/types';
+import { shortBusiness } from '@/lib/portal/trades';
+import type { IconName } from '@/lib/portal/types';
 import { KindSheet } from './KindSheet';
 import s from './Replies.module.css';
 
@@ -22,14 +22,6 @@ type Step = 'pick' | 'category' | 'else' | 'details' | 'message';
 const CATEGORY_ICONS: Record<CategoryId, IconName> = {
   money: 'dollar', schedule: 'calendar', upset: 'alert', thanks: 'star', no: 'shield', winback: 'repeat',
 };
-
-// When they never picked a kind of work, the trade the portal already guessed stands in for it.
-const TRADE_KIND: Record<Trade, string> = { groomer: 'Pet grooming', cleaner: 'House cleaning', landscaper: 'Landscaping', handyman: 'Handyman' };
-
-function kindOf(user: PortalUser | null): Kind {
-  if (user?.kind) return kindByLabel(user.kind) ?? customKind(user.kind);
-  return kindByLabel(TRADE_KIND[tradeOf(user)]) ?? customKind('General');
-}
 
 async function copyText(text: string) {
   try {

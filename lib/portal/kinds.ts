@@ -1,7 +1,8 @@
 // Every kind of work someone can pick at sign-up, plus the words that change with it.
 // `trade` is the nearest of the four sample sets the desk's demo wording is written for;
 // `visit` and `person` let shared templates (like the reply helper) talk the owner's language.
-import type { Trade } from './types';
+import { tradeOf } from './trades';
+import type { PortalUser, Trade } from './types';
 
 export type Visit = 'appointment' | 'job' | 'order' | 'project' | 'class' | 'booking' | 'session';
 export type Person = 'client' | 'customer' | 'patient' | 'student' | 'guest';
@@ -121,4 +122,13 @@ export function searchKinds(query: string, limit = 6): Kind[] {
     else if (hay.includes(q)) inside.push(k);
   }
   return [...starts, ...inside].slice(0, limit);
+}
+
+// When they never picked a kind of work, the trade the portal already guessed stands in for it.
+const TRADE_KIND: Record<Trade, string> = { groomer: 'Pet grooming', cleaner: 'House cleaning', landscaper: 'Landscaping', handyman: 'Handyman' };
+
+/** The words a tool should use for this owner: their picked kind of work, else their guessed trade. */
+export function kindOf(user: PortalUser | null): Kind {
+  if (user?.kind) return kindByLabel(user.kind) ?? customKind(user.kind);
+  return kindByLabel(TRADE_KIND[tradeOf(user)]) ?? customKind('General');
 }

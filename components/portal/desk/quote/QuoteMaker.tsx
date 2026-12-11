@@ -7,28 +7,21 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/portal/Icon';
 import { Button, Chip, haptic, Row, useToast } from '@/components/portal/ui';
-import { customKind, kindByLabel, type Kind } from '@/lib/portal/kinds';
+import { kindOf, type Kind } from '@/lib/portal/kinds';
 import { newId, nowIso, usePortal } from '@/lib/portal/store';
 import {
   amountProblem, blankItem, blankQuote, emailSubject, extrasProblem, filledItems, formatDate, formatMoney, LIMITS,
   nextNumber, quoteProblem, quoteText, totalsOf,
   type AmountKind, type DepositMode, type Quote, type QuoteFrom, type QuoteItem,
 } from '@/lib/portal/tools/quote';
-import { tradeOf } from '@/lib/portal/trades';
-import type { PortalState, PortalUser, Trade } from '@/lib/portal/types';
+
+import type { PortalState } from '@/lib/portal/types';
 import { QuoteDoc } from './QuoteDoc';
 import s from './Quote.module.css';
 
 type Step = 'list' | 'customer' | 'items' | 'extras' | 'preview';
 
 // Same fallback as the reply helper: no picked kind of work means the trade the portal guessed stands in.
-const TRADE_KIND: Record<Trade, string> = { groomer: 'Pet grooming', cleaner: 'House cleaning', landscaper: 'Landscaping', handyman: 'Handyman' };
-
-function kindOf(user: PortalUser | null): Kind {
-  if (user?.kind) return kindByLabel(user.kind) ?? customKind(user.kind);
-  return kindByLabel(TRADE_KIND[tradeOf(user)]) ?? customKind('General');
-}
-
 const cap = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 // The print view lives outside the portal app on purpose: printing hides every other child of <body>,
