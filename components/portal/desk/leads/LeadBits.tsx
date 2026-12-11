@@ -44,14 +44,14 @@ export function LeadCard({ lead, index = 0, flicking, dealt, onOpen, onCall, onE
           {due ? (
             <span className={s.metaWarm}><Icon name="repeat" size={14} />Call back {dayWord(lead.callBackOn!)}</span>
           ) : null}
-          <span><Icon name="clock" size={14} />{lead.bestTime}</span>
+          <span><Icon name="clock" size={14} />Best time: {lead.bestTime}</span>
         </span>
-        <span className={s.opener}>&ldquo;{openingLine(lead)}&rdquo;</span>
+        <span className={s.opener}><span className={s.openerLabel}>Open with</span>&ldquo;{openingLine(lead)}&rdquo;</span>
       </button>
       <div className={s.cardActions}>
         <a className={s.callBtn} href={telHref(lead.phone)} onClick={() => { haptic(12); onCall(); }}>
           <Icon name="phone" size={18} stroke={2} />
-          {lead.phone}
+          Call {lead.phone}
         </a>
         <button type="button" className={s.roundBtn} aria-label={`Draft an email to ${lead.name}`} onClick={() => { haptic(); onEmail(); }}>
           <Icon name="mail" size={20} />

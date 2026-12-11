@@ -62,9 +62,9 @@ export const TRUST = [
   'They can disconnect any account anytime, from the portal or from that company\'s own settings.',
 ];
 
-// Paying ahead (PLAN.md billing, 2026-11-29): quarterly takes 5% off; yearly is 12 months for the
-// price of 10.
-export const QUARTERLY_DISCOUNT = 0.05;
+// Paying ahead (PLAN.md billing, 2026-11-29; quarterly raised 2026-12-10 so it doesn't look broken
+// beside yearly): quarterly takes 10% off; yearly is 12 months for the price of 10 (about 17% off).
+export const QUARTERLY_DISCOUNT = 0.1;
 export const YEARLY_MONTHS_PAID = 10;
 
 // A part-time front-desk hire in SF, the comparison on the site and pamphlet.

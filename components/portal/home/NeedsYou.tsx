@@ -87,7 +87,7 @@ export function NeedsYou() {
         <div className={`p-card ${styles.caughtUp}`}>
           <span className={`p-empty-icon ${styles.caughtUpIcon}`}><Icon name="check" size={26} stroke={2.4} /></span>
           <p className={styles.caughtUpTitle}>You’re all caught up.</p>
-          <p className="p-small">I’ll ping you when something needs you.</p>
+          <p className="p-small">Anything I write waits here for your OK.</p>
         </div>
       ) : (
         <div>
@@ -102,7 +102,7 @@ export function NeedsYou() {
           ))}
           {!showAll && shown.length > SHOW_FIRST && (
             <button type="button" className={styles.moreDrafts} onClick={() => { haptic(); setShowAll(true); }}>
-              {shown.length - SHOW_FIRST} more waiting<Icon name="chevronDown" size={16} />
+              {shown.length - SHOW_FIRST} more waiting for your OK<Icon name="chevronDown" size={16} />
             </button>
           )}
           <p className={styles.swipeHint}>Tap Approve when it looks right. Swipe left to skip.</p>

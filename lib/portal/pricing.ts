@@ -51,11 +51,11 @@ export interface CyclePrice {
 export function cyclePrice(monthly: number, cycle: Cycle): CyclePrice {
   if (cycle === 'quarterly') {
     const charge = Math.round(monthly * 3 * (1 - QUARTERLY_DISCOUNT));
-    return { cycle, charge, months: 3, perMonth: Math.round(charge / 3), saving: monthly * 3 - charge, label: 'Quarterly', note: '5% off' };
+    return { cycle, charge, months: 3, perMonth: Math.round(charge / 3), saving: monthly * 3 - charge, label: 'Quarterly', note: '10% off' };
   }
   if (cycle === 'yearly') {
     const charge = monthly * YEARLY_MONTHS_PAID;
-    return { cycle, charge, months: 12, perMonth: Math.round(charge / 12), saving: monthly * 12 - charge, label: 'Yearly', note: '2 months free' };
+    return { cycle, charge, months: 12, perMonth: Math.round(charge / 12), saving: monthly * 12 - charge, label: 'Yearly', note: '17% off · 2 months free' };
   }
   return { cycle, charge: monthly, months: 1, perMonth: monthly, saving: 0, label: 'Monthly', note: 'Cancel anytime' };
 }

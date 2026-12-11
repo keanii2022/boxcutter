@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { StepProps } from './steps';
 import type { CallsPerDay, Cycle } from '@/lib/portal/types';
 import { accountInfo, taskInfo } from '@/lib/portal/catalog';
@@ -8,15 +9,16 @@ import { FOUNDING } from '../../../prototype/alley/jack/facts.js';
 import { Button, Chip, PageHeader, Section, haptic } from '../ui';
 import { Icon } from '../Icon';
 import { Money } from './plan-money';
+import { LEVELS } from '@/lib/portal/levels';
 import styles from './PlanPreview.module.css';
 
 const MORNING_TIMES = ['06:30', '07:00', '07:30', '08:00', '08:30', '09:00'];
 
 const CALL_OPTIONS: { id: CallsPerDay; label: string; line: string }[] = [
-  { id: 'none', label: 'No calls', line: 'Texts, email and DMs' },
-  { id: 'some', label: 'A few', line: 'Jacques plan answers your phone' },
-  { id: 'busy', label: 'Busy', line: 'Up to about 15 a day' },
-  { id: 'packed', label: 'Packed, 15+', line: 'We price it with you' },
+  { id: 'none', label: 'No calls', line: 'Jack: texts, email and DMs' },
+  { id: 'some', label: 'A few a day', line: 'Jacques picks up' },
+  { id: 'busy', label: 'Up to 15 a day', line: 'Jacques picks up' },
+  { id: 'packed', label: 'More than 15', line: 'Priced with you' },
 ];
 
 const CYCLES: Cycle[] = ['monthly', 'quarterly', 'yearly'];
@@ -40,6 +42,7 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
   const cycle: Cycle = gift ? 'yearly' : ob.cycle;
   const price = cyclePrice(plan.monthly, cycle);
   const founding = planPrice('jacques', { founding: true });
+  const [levelsOpen, setLevelsOpen] = useState(false);
 
   return (
     <div>
@@ -67,8 +70,30 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
         <div className={styles.note}>
           <span className={styles.noteIcon}><Icon name="shield" size={22} /></span>
           <div>
-            <p className={styles.noteTitle}>Everyone starts at Level 1: he asks before anything goes out.</p>
+            <p className={styles.noteTitle}>He starts out asking first.</p>
             <p className={styles.noteSub}>You OK every email, post and reply. He gets more freedom only when you say so.</p>
+            <button
+              type="button"
+              className={styles.levelsToggle}
+              aria-expanded={levelsOpen}
+              onClick={() => { haptic(8); setLevelsOpen((o) => !o); }}
+            >
+              {levelsOpen ? 'Hide the levels' : `See all ${LEVELS.length} levels`}
+              <Icon name="chevronDown" size={14} />
+            </button>
+            <div className={styles.levels} data-open={levelsOpen || undefined} inert={!levelsOpen}>
+              <ol className={styles.levelsInner}>
+                {LEVELS.map((l) => (
+                  <li key={l.level} className={styles.level} data-current={l.level === 1 || undefined}>
+                    <span className={styles.levelNum}>{l.level}</span>
+                    <span>
+                      <span className={styles.levelName}>{l.name}{l.level === 1 && <em className={styles.levelHere}>you start here</em>}</span>
+                      <span className={styles.levelLine}>{l.line}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         </div>
       </Section>
@@ -100,7 +125,8 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
       </Section>
 
       <Section title="Phone calls">
-        <p className={styles.ask}>How many phone calls a day should he answer?</p>
+        <p className={styles.ask}>Jack handles texts, email and DMs. Want your phone answered too? That&apos;s <strong>Jacques</strong>: Jack with a phone line.</p>
+        <p className={styles.askSmall}>About how many calls a day?</p>
         <div className={styles.calls} role="radiogroup" aria-label="Phone calls a day">
           {CALL_OPTIONS.map((o) => (
             <button
@@ -168,7 +194,7 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
                       onClick={() => { haptic(); set({ cycle: c }); }}
                     >
                       <span>{p.label}</span>
-                      <span className={styles.segmentNote}>{c === 'monthly' ? 'Flexible' : p.note}</span>
+                      <span className={styles.segmentNote}>{c === 'monthly' ? 'Flexible' : p.note.split(' · ')[0]}</span>
                     </button>
                   );
                 })}

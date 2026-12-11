@@ -60,7 +60,7 @@ export function MissedCalls() {
           <header className={s.head}>
             <span className={s.headIcon}><MissedGlyph /></span>
             <h2 className={s.title}>{waiting.length === 1 ? 'A missed call' : `${waiting.length} missed calls`}</h2>
-            <span className={s.headSub}>I wrote the text-backs</span>
+            <span className={s.headSub}>I wrote a text back. Edit it or just send.</span>
           </header>
 
           <ul className={s.list}>
@@ -86,7 +86,7 @@ export function MissedCalls() {
                         <Icon name="phone" size={16} />Call back
                       </a>
                       <button type="button" className="p-btn p-btn--primary p-btn--s" disabled={!textFor(call).trim()} onClick={() => send(call)}>
-                        <Icon name="send" size={16} />Send
+                        <Icon name="send" size={16} />Send text
                       </button>
                     </div>
                   </div>

@@ -158,7 +158,7 @@ export function FindFlow({ onDone, onOpen, onCall, onEmail }: {
             ))}
             <button type="button" className={s.answer} style={{ '--i': counts.length } as CSSProperties} onClick={() => start(cap.left)}>
               As many as I can
-              <small>{cap.left} left this week</small>
+              <small>{cap.left} leads left this week</small>
             </button>
           </div>
         </section>

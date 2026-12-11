@@ -60,6 +60,8 @@ prototype/alley/media/*
 !prototype/alley/media/headset.glb
 !prototype/alley/media/scrubscap.glb
 !prototype/alley/media/whiteboard.glb
+!prototype/alley/media/portal/
+!prototype/alley/media/promo/
 
 # client paperwork templates — business docs, not site code
 /business/

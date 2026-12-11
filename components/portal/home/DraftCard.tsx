@@ -127,7 +127,7 @@ export function DraftCard({ draft, leaving, onAct, onEdit }: {
             </span>
           </header>
 
-          {draft.cold && <span className={`p-badge ${styles.cold}`}>New contact: always needs your OK</span>}
+          {draft.cold && <span className={`p-badge ${styles.cold}`}>First time messaging them, so it waits for you</span>}
 
           <p className={styles.why}>{draft.why}</p>
 

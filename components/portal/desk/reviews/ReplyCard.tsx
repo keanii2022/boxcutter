@@ -57,7 +57,7 @@ export function ReplyCard({ review, index, textSaved, canPost, onPost, onSaveTex
 
         <div className={s.replyDraft}>
           <label className={s.replyLabel} htmlFor={`reply-${review.id}`}>
-            {low ? 'A calm reply that owns it' : 'Your reply, ready for your OK'}
+            {low ? 'My reply, calm and owning it. Ready for your OK' : 'Your reply, ready for your OK'}
           </label>
           <textarea
             id={`reply-${review.id}`}

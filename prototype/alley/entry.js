@@ -10,14 +10,13 @@ const FLOATY_SPOTS = [
 ];
 // Gap kept between a task and the screen's side, with room for its drift, so none gets cut off.
 const FLOATY_EDGE_PX = 30;
-const HINT_AFTER_MS = 1600;
+const HINT_AFTER_MS = 3000;
 // Long enough for the language scramble (and its sweep down the screen) to finish.
 const LANG_SETTLE_MS = 1700;
 const DIVE_MS = 2800;
 // The landing's own text comes back once the dive is most of the way in.
 const LANDING_BACK_AT = 0.62;
-const SWIPE_ENTERS_PX = 24;
-const LANDING = ['#intro', '#yours-line', '#yours', '#else-link', '#cue', '#sound', '#now-playing'];
+const LANDING = ['#intro', '#yours-line', '#yours', '#else-link', '#cue', '#portal-link', '#sound', '#now-playing'];
 const DIVE_EASE = 'cubic-bezier(0.7, 0, 0.12, 1)';
 
 export function createEntry({ canvas, skip, reducedMotion, onEnter }) {
@@ -51,30 +50,29 @@ export function createEntry({ canvas, skip, reducedMotion, onEnter }) {
   const hintTimer = setTimeout(() => veil.classList.add('hinted'), HINT_AFTER_MS);
   veil.focus({ preventScroll: true });
 
-  let touchY = null;
-  veil.addEventListener('click', () => enter(true));
+  veil.addEventListener('click', () => enter());
   veil.addEventListener('keydown', (event) => {
     if (['Enter', ' ', 'ArrowDown', 'PageDown'].includes(event.key)) {
       event.preventDefault();
-      enter(true);
+      enter();
     }
   });
+  // The wheel can't unlock sound, so entering on it dove in silent and the sound burst in on a later
+  // tap. It points at the tap instead.
   veil.addEventListener('wheel', (event) => {
     event.preventDefault();
-    if (event.deltaY > 0) enter(false);
+    veil.classList.add('hinted');
   }, { passive: false });
-  veil.addEventListener('touchstart', (event) => { touchY = event.touches[0].clientY; }, { passive: true });
-  veil.addEventListener('touchmove', (event) => {
-    event.preventDefault();
-    if (touchY !== null && touchY - event.touches[0].clientY > SWIPE_ENTERS_PX) enter(false);
-  }, { passive: false });
+  // Holding the page still keeps iOS from scrolling it, but it also cancels the click after a finger
+  // drifts, so the lift itself enters. Lifting a finger counts as a gesture, so sound still comes in.
+  veil.addEventListener('touchmove', (event) => event.preventDefault(), { passive: false });
+  veil.addEventListener('touchend', () => enter());
 
-  // A swipe or the wheel gets in too, so nobody's stuck; only a tap or a key can start sound.
-  function enter(withSound) {
+  function enter() {
     if (!state.open || veil.classList.contains('diving')) return;
     clearTimeout(hintTimer);
     veil.classList.add('diving');
-    if (withSound) onEnter?.();
+    onEnter?.();
     if (reducedMotion) return fadeIn();
 
     for (const floaty of veil.querySelectorAll('.floaty')) blowPast(floaty);

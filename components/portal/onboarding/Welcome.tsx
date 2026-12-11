@@ -5,8 +5,10 @@ import type { StepProps } from './steps';
 import { Button } from '../ui';
 import { Icon } from '../Icon';
 import { usePortal } from '@/lib/portal/store';
-import { guessTrade, TRADES } from '@/lib/portal/trades';
-import type { IconName, Trade } from '@/lib/portal/types';
+import { guessTrade } from '@/lib/portal/trades';
+import { IDEA_KIND, kindByLabel, customKind, type Kind } from '@/lib/portal/kinds';
+import type { IconName } from '@/lib/portal/types';
+import { KindPicker } from './KindPicker';
 import styles from './Welcome.module.css';
 
 const NEXT_UP: { icon: IconName; title: string; line: string }[] = [
@@ -23,15 +25,19 @@ export function Welcome({ next, firstName, gift }: StepProps) {
   const [askDetails] = useState(() => !state.user?.firstName || !state.user?.business);
   const [name, setName] = useState(state.user?.firstName ?? '');
   const [business, setBusiness] = useState(state.user?.business ?? '');
-  // Follows the business name as they type, until they tap a chip themselves.
-  const [pickedTrade, setPickedTrade] = useState<Trade | undefined>(state.user?.trade);
-  const trade = pickedTrade ?? guessTrade(business);
-  const ready = !askDetails || (name.trim() !== '' && business.trim() !== '');
+  const [kind, setKind] = useState<Kind | undefined>(() => {
+    const saved = state.user?.kind;
+    return saved ? kindByLabel(saved) ?? customKind(saved) : undefined;
+  });
+  const idea = kind === IDEA_KIND;
+  // No pick yet: the sample wording follows the business name instead.
+  const trade = kind && kind.group !== 'Other' ? kind.trade : guessTrade(business);
+  const ready = !askDetails || (name.trim() !== '' && (idea || business.trim() !== ''));
 
   const go = () => {
     if (!ready) return;
     if (askDetails) {
-      const details = { firstName: name.trim(), business: business.trim(), trade };
+      const details = { firstName: name.trim(), business: business.trim() || `${name.trim()}'s idea`, trade, kind: kind?.label };
       update((s) => ({ ...s, user: s.user ? { ...s.user, ...details } : { ...details, email: '' } }));
     }
     next();
@@ -72,8 +78,9 @@ export function Welcome({ next, firstName, gift }: StepProps) {
               enterKeyHint="next"
             />
           </label>
+          <KindPicker value={kind} onChange={setKind} />
           <label className={styles.field}>
-            <span className={styles.fieldLabel}>Your business name</span>
+            <span className={styles.fieldLabel}>{idea ? 'A working name, if you have one' : 'Your business name'}</span>
             <input
               className="p-field"
               value={business}
@@ -84,22 +91,6 @@ export function Welcome({ next, firstName, gift }: StepProps) {
               onKeyDown={(e) => { if (e.key === 'Enter') go(); }}
             />
           </label>
-          <div className={styles.field} role="group" aria-labelledby="welcome-trade">
-            <span id="welcome-trade" className={styles.fieldLabel}>What kind of work?</span>
-            <div className={styles.trades}>
-              {TRADES.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`p-chip ${styles.trade}`}
-                  aria-pressed={trade === t.id}
-                  onClick={() => setPickedTrade(t.id)}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       )}
 

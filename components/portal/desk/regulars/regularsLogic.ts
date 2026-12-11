@@ -76,11 +76,11 @@ export function ringColor(r: Rhythm) {
 
 export function statusLine(r: Rhythm) {
   if (r.textedAt) return 'Texted';
-  if (r.group === 'quiet') return r.daysSince >= 60 ? `${Math.round(r.daysSince / 30)} months away` : `${r.daysSince} days away`;
+  if (r.group === 'quiet') return r.daysSince >= 60 ? `Seen ${Math.round(r.daysSince / 30)} months ago` : `Seen ${r.daysSince} days ago`;
   const left = r.daysLeft ?? 0;
   if (left < 0) return `${-left} day${left === -1 ? '' : 's'} late`;
   if (left === 0) return 'Due today';
-  return `In ${left} day${left === 1 ? '' : 's'}`;
+  return `Due in ${left} day${left === 1 ? '' : 's'}`;
 }
 
 export const firstName = (name: string) => name.split(' ')[0];

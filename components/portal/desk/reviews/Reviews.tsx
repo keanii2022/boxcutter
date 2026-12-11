@@ -137,7 +137,7 @@ export function Reviews() {
       <section className={s.block} aria-label="Ask for reviews">
         <div className={s.blockHead}>
           <h2 className={s.blockTitle}>Ask for reviews</h2>
-          <span className={s.blockHint}>{queue.length ? `${queue.length} lined up` : `${asksOut} out`}</span>
+          <span className={s.blockHint}>{queue.length ? `${queue.length} to ask` : `${asksOut} sent`}</span>
         </div>
         {queue.length > 0 ? (
           <AskDeck items={queue} onSend={sendAsk} onSkip={skipAsk} />
@@ -153,7 +153,7 @@ export function Reviews() {
       <section className={s.block} aria-label="Reply to reviews">
         <div className={s.blockHead}>
           <h2 className={s.blockTitle}>Reply to reviews</h2>
-          <span className={s.blockHint}>{waiting.length ? `${waiting.length} waiting` : reviews.length ? 'All replied' : 'None yet'}</span>
+          <span className={s.blockHint}>{waiting.length ? `${waiting.length} need your OK` : reviews.length ? 'All replied' : 'None yet'}</span>
         </div>
         {waiting.length > 0 ? (
           <div className={s.replies}>

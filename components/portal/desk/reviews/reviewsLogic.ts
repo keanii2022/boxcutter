@@ -55,7 +55,7 @@ export function askQueue(state: PortalState): AskItem[] {
     .map((c) => ({ key: c.id, name: c.name, line: `${doneLine} ${agoWord(daysSince(c.lastJob!))}`, text: askText(link, c.name, c.note) }));
   const lined = state.desk.reviewAsks
     .filter((a) => a.status === 'waiting')
-    .map((a) => ({ key: a.id, askId: a.id, name: a.customerName, line: `Lined up ${agoWord(daysSince(a.at))}`, text: askText(link, a.customerName) }));
+    .map((a) => ({ key: a.id, askId: a.id, name: a.customerName, line: `Written ${agoWord(daysSince(a.at))}, not sent yet`, text: askText(link, a.customerName) }));
   return [...fresh, ...lined];
 }
 

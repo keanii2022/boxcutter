@@ -69,3 +69,11 @@
 
 /* Two columns even on a 320px phone; the shared grid drops to one there, which makes the spread feel like a list. */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, calc(50% - 5px)), 1fr)); gap: 10px; }
+
+/* Quieter than the two cards on purpose, so it isn't everyone's default. */
+.both {
+  display: block; margin: 16px auto 0; min-height: 44px; padding: 0 14px; border: 0; background: none;
+  color: var(--p-text-2); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 4px;
+  text-decoration-color: var(--p-hairline); cursor: pointer;
+}
+.both[data-choosing] { color: var(--p-orange-soft); }

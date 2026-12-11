@@ -76,6 +76,51 @@ body {
   color: #fff;
 }
 
+/* The way into the client portal, left of the language button on every screen after the entrance.
+   --lang-w comes from i18n.js because the language button's width changes with its label. */
+#portal-link {
+  position: fixed;
+  top: calc(19px + env(safe-area-inset-top));
+  right: calc(56px + var(--lang-w, 74px) + 8px + env(safe-area-inset-right));
+  z-index: 60;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 11px;
+  border: 1px solid rgba(240, 166, 64, 0.4);
+  border-radius: 13px;
+  background: rgba(240, 166, 64, 0.1);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #ffd9a8;
+  font: 400 11px/1 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.3s ease, color 0.3s ease;
+}
+
+#portal-link:hover,
+#portal-link:focus-visible {
+  border-color: rgba(240, 166, 64, 0.8);
+  color: #fff;
+}
+
+#portal-link .portal-icon {
+  display: none;
+}
+
+/* Narrow phones: the logo only leaves room for an icon. */
+@media (max-width: 359px) {
+  #portal-link {
+    width: 26px;
+    justify-content: center;
+    padding: 0;
+  }
+  #portal-link .portal-word { display: none; }
+  #portal-link .portal-icon { display: block; }
+}
+
 
 /* The language switch: letters shuffle in amber, then each line lands with a small pop. */
 .lang-scrambling {
@@ -435,6 +480,7 @@ body {
   from { opacity: 0; transform: translateY(6px); }
 }
 
+.chatting #portal-link,
 .plain #sound,
 .chatting #sound,
 .plain #now-playing,
@@ -3131,6 +3177,34 @@ body.lost #meet {
   line-height: 1.5;
 }
 
+/* A card with an app screen shows it in a phone-style frame above the words. */
+.idea-open-shot {
+  margin: -4px -4px 14px;
+  pointer-events: none;
+}
+
+.idea-open-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(400px, 42svh);
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  background: #0b0b0d;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.idea-open-shot figcaption {
+  margin-top: 8px;
+  color: rgba(255, 255, 255, 0.4);
+  font: 400 11px/1 "Space Mono", ui-monospace, monospace;
+  text-align: center;
+}
+
 .idea-open-hint {
   margin: 14px 0 0;
   color: rgba(255, 255, 255, 0.35);
@@ -3770,7 +3844,7 @@ body:has(#corner.open) #else-link {
     radial-gradient(ellipse 70% 55% at var(--box-origin, 50% 42%), transparent 0%, rgba(5, 6, 10, 0.55) 55%, rgba(5, 6, 10, 0.92) 100%);
 }
 
-body.entering :is(#intro, #yours-line, #yours, #else-link, #cue, #sound, #now-playing, #ghost) {
+body.entering :is(#intro, #yours-line, #yours, #else-link, #cue, #sound, #now-playing, #ghost, #portal-link) {
   visibility: hidden;
 }
 

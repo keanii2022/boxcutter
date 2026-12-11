@@ -55,7 +55,7 @@ export function RegularSheet({ rhythm, open, text, onText, onSend, canText, onCl
       )}
 
       <label className={s.draftLabel} htmlFor="regular-text">
-        {quiet ? 'A gentle win-back, ready for your OK' : 'Your rebook text, ready for your OK'}
+        {quiet ? 'A hello to bring them back, ready for your OK' : 'Your rebook text, ready for your OK'}
       </label>
       <textarea
         id="regular-text"

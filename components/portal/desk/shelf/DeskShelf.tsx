@@ -281,6 +281,21 @@ export function DeskShelf() {
         })}
       </ul>
 
+      <h2 className={styles.section}>Free tools</h2>
+      <Link href="/portal/desk/replies" className={styles.freeTool} onClick={() => haptic()}>
+        <span className={styles.freeIcon} aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
+            <path d="M8.5 9.5h7M8.5 12.5h4" />
+          </svg>
+        </span>
+        <span className={styles.freeMain}>
+          <span className={styles.freeName}>Reply helper</span>
+          <span className={styles.freeLine}>Not sure what to say? Get a message ready to send.</span>
+        </span>
+        <span className={styles.freeTag}>Free</span>
+      </Link>
+
       {mode === '3d' && <GridCanvas tracks={tracks} handleRef={handle} onReady={onReady} />}
     </main>
   );

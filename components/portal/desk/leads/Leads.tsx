@@ -85,7 +85,7 @@ export function Leads() {
         <span className="p-eyebrow">Leads</span>
         <h1 className="p-title">{TITLES[view]}</h1>
         <p className={s.capLine}>
-          <strong>{cap.left} of {cap.week}</strong> left this week{cap.left > 0 ? `, ${cap.perMorning} fresh each morning` : ''}
+          <strong>{cap.left} of {cap.week}</strong> new leads left this week{cap.left > 0 ? `, ${cap.perMorning} more each morning` : ''}
         </p>
       </header>
 

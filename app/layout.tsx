@@ -51,8 +51,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
+    // Phone browsers (Chrome/Google app on iOS) stamp their own attribute on <html> before React
+    // loads, which Next reports as a hydration error.
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${fraunces.variable} ${spaceGrotesk.variable} ${spaceMono.variable}`}
     >
       <body>

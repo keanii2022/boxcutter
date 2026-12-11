@@ -212,6 +212,15 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       const steps = Math.trunc(drag.carry / REWIND_STEP_PX);
       if (!steps) return;
       drag.carry -= steps * REWIND_STEP_PX;
+      if (steps > 0 && rewind >= maxRewind()) {
+        drag.pastStart = (drag.pastStart ?? 0) + steps * REWIND_STEP_PX;
+        if (drag.pastStart > LEAVE_TALK_PX) {
+          if (drag.card) draggedCard = true;
+          drag = null;
+          leaveToBox();
+        }
+        return;
+      }
       rewind = Math.max(0, rewind + steps);
     }, true);
     const endDrag = (event) => {
@@ -233,6 +242,15 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       const presentEnd = items.length - 1 - rewind;
       if (index >= 0 && index < presentEnd) rewind = items.length - 1 - index;
     });
+    // Pulling down past the first message goes back up the page to the box, the way it came in.
+    function maxRewind() {
+      return Math.max(0, [...log.children].filter((item) => !item.classList.contains('typing')).length - 1);
+    }
+    function leaveToBox() {
+      rewind = 0;
+      wheelCarry = 0;
+      document.dispatchEvent(new CustomEvent('chat:back'));
+    }
     let wheelCarry = 0;
     log.addEventListener('wheel', (event) => {
       const long = event.target.closest?.('#chat .log > .overflows');
@@ -245,6 +263,10 @@ export function createChat({ onOpen, onClose, room = false, sounds }) {
       const steps = Math.trunc(wheelCarry / REWIND_STEP_PX);
       if (!steps) return;
       wheelCarry -= steps * REWIND_STEP_PX;
+      if (steps > 0 && rewind >= maxRewind()) {
+        leaveToBox();
+        return;
+      }
       rewind = Math.max(0, rewind + steps);
     }, { passive: true });
     // iOS ignores overscroll-behavior on a card once the keyboard is up: a swipe past the end of a

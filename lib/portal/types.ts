@@ -10,6 +10,8 @@ export type IconName =
   | 'instagram' | 'globe' | 'trendUp' | 'hourglass' | 'key' | 'logout' | 'edit' | 'trash';
 
 export type Goal = 'money' | 'time';
+/** What they picked on "What do you want more of?"; 'both' is the small link under the two cards. */
+export type GoalPick = Goal | 'both';
 
 export type TaskId =
   | 'find-customers' | 'write-posts' | 'follow-ups' | 'reviews' | 'market' | 'missed-calls'
@@ -28,7 +30,7 @@ export type CallsPerDay = 'none' | 'some' | 'busy' | 'packed';
 export interface Onboarding {
   /** Index into the flow's card list; saved so they can stop and come back. */
   step: number;
-  goal?: Goal;
+  goal?: GoalPick;
   tasks: TaskId[];
   accounts: AccountId[];
   callsPerDay?: CallsPerDay;
@@ -134,6 +136,8 @@ export interface PortalUser {
   email: string;
   /** Picks the sample text the portal shows; guessed from the business name when missing. */
   trade?: Trade;
+  /** Their kind of work in their own words, from the sign-up picker (a KINDS label, "Just an idea for now", or typed). */
+  kind?: string;
   /** Founding client number, if they are one. */
   founding?: number;
 }

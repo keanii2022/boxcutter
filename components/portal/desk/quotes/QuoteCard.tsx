@@ -39,7 +39,7 @@ function NudgeBox({ q, onNudge }: { q: Quote; onNudge: QuoteActions['onNudge'] }
     <div className={s.nudge}>
       <p className={s.nudgeHead}>
         <span className={s.nudgeDot} aria-hidden="true" />
-        {nudge.kind === 'follow-up' ? 'No reply yet. I wrote a follow-up' : 'Past due. I wrote a polite reminder'}
+        {nudge.kind === 'follow-up' ? 'No reply yet. Here’s a follow-up I wrote:' : 'Past due. Here’s a polite reminder I wrote:'}
       </p>
       <p className={s.nudgeBody}>{nudge.body}</p>
       <Button small icon="send" onClick={() => onNudge(q, nudge.chaserId, nudge.body, nudge.kind)}>
@@ -86,7 +86,7 @@ export function QuoteCard({ q, fresh, actions }: { q: Quote; fresh: boolean; act
           <Track stage={q.stage} />
           {(q.stage === 'sent' || q.stage === 'opened') && <NudgeBox q={q} onNudge={actions.onNudge} />}
           {(q.stage === 'sent' || q.stage === 'opened') && (
-            <button type="button" className={s.quietAction} onClick={() => { haptic(); actions.onAccepted(q); }}>They said yes</button>
+            <button type="button" className={s.quietAction} onClick={() => { haptic(); actions.onAccepted(q); }}>Mark as yes</button>
           )}
           {q.stage === 'accepted' && (
             <Button block icon="receipt" onClick={() => actions.onInvoice(q)}>Turn into invoice</Button>

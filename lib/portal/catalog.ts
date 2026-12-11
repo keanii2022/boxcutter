@@ -11,11 +11,11 @@ export interface TaskInfo {
 
 // Built from the site's carousel and Jack's jobs (prototype/alley/jack/facts.js JOBS).
 export const TASKS: TaskInfo[] = [
-  { id: 'find-customers', label: 'Find customers', line: 'Lists of people nearby who want what you sell', icon: 'users', goal: 'money' },
+  { id: 'find-customers', label: 'Find customers', line: 'I go looking for people nearby who need what you do', icon: 'users', goal: 'money' },
   { id: 'follow-ups', label: 'Follow-ups', line: 'Checks back on quotes so work doesn’t go quiet', icon: 'repeat', goal: 'money' },
   { id: 'reviews', label: 'Reviews', line: 'Asks happy customers for a review', icon: 'star', goal: 'money' },
   { id: 'write-posts', label: 'Posts', line: 'Writes your posts in your voice', icon: 'pen', goal: 'money' },
-  { id: 'leads', label: 'New leads', line: 'Answers new inquiries fast, before they move on', icon: 'trendUp', goal: 'money' },
+  { id: 'leads', label: 'Reply fast', line: 'When someone reaches out, they hear back in minutes', icon: 'trendUp', goal: 'money' },
   { id: 'market', label: 'Know my market', line: 'Who your competitors are and what they charge', icon: 'search', goal: 'money' },
   { id: 'google-listing', label: 'Google listing', line: 'Keeps your hours, photos and replies fresh', icon: 'map', goal: 'money' },
   { id: 'quotes', label: 'Quotes', line: 'Turns a request into a clean quote', icon: 'receipt', goal: 'money' },

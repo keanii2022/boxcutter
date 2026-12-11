@@ -102,7 +102,7 @@ export function CallView({ lead, startWithPicker, onClose, onNotInterested }: {
         <h2 className={s.callName}>{lead.name}</h2>
         <p className={s.callSummary}>{lead.summary}</p>
         <div className={s.facts}>
-          <span className={s.fact}><Icon name="clock" size={15} />{lead.bestTime}</span>
+          <span className={s.fact}><Icon name="clock" size={15} />Best time: {lead.bestTime}</span>
           <span className={s.fact}><Icon name="map" size={15} />{lead.distanceMi} mi away</span>
           {lead.status === 'walkthrough' && lead.callBackOn && (
             <span className={s.fact}><Icon name="calendar" size={15} />Walkthrough {dayWord(lead.callBackOn)} {clockWord(lead.callBackOn)}</span>

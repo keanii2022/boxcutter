@@ -137,7 +137,7 @@ export function Regulars() {
 
       <div className={s.total}>
         <CountUp className={s.totalNum} value={waiting} format={wholeDollars} />
-        <span className={s.totalLine}>{waiting > 0 ? 'waiting in regulars due this month' : 'Everyone due this month has a text'}</span>
+        <span className={s.totalLine}>{waiting > 0 ? 'from regulars due this month, once they rebook' : 'Everyone due this month has been texted'}</span>
       </div>
 
       {dueLeft.length > 0 ? (
@@ -146,9 +146,9 @@ export function Regulars() {
         </Button>
       ) : due.length > 0 && <p className={s.calmLine}>I’ll tell you as replies come in.</p>}
 
-      {group('Due now', due, dueLeft.length ? `${dueLeft.length} to text` : 'All texted')}
-      {group('Coming up', soon, 'Filling up')}
-      {group('Gone quiet', quiet, 'Worth a hello')}
+      {group('Due now', due, dueLeft.length ? `${dueLeft.length} to text` : 'All texted. Waiting on replies')}
+      {group('Coming up', soon, 'Not due yet')}
+      {group('Gone quiet', quiet, 'Tap one to send a hello')}
 
       <RegularSheet
         rhythm={opened}

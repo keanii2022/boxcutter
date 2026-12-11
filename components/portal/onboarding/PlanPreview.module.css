@@ -1,5 +1,31 @@
 .quiet { margin: 0 4px; font-size: 14px; color: var(--p-text-3); }
-.ask { margin: 0 4px 12px; font-size: 15px; color: var(--p-text); }
+.ask { margin: 0 4px 12px; font-size: 15px; line-height: 1.45; color: var(--p-text); }
+.askSmall { margin: -4px 4px 10px; font-size: 13.5px; color: var(--p-text-2); }
+
+/* The level ladder folds open under "How he works", so nobody has to go find what Level 1 means. */
+.levelsToggle {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 10px; padding: 0;
+  border: 0; background: none; color: var(--p-orange-soft); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.levelsToggle svg { transition: transform var(--p-fast, 200ms) var(--p-smooth); }
+.levelsToggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+.levels { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 320ms var(--p-smooth); }
+.levels[data-open] { grid-template-rows: 1fr; }
+.levelsInner { min-height: 0; overflow: hidden; display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.levels[data-open] .levelsInner { padding-top: 12px; }
+.level { display: flex; gap: 10px; align-items: flex-start; opacity: 0.6; }
+.level[data-current] { opacity: 1; }
+.levelNum {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px;
+  background: var(--p-surface-2); color: var(--p-text-2); font: 700 12px/1 var(--p-mono);
+}
+.level[data-current] .levelNum { background: var(--p-green-tint); color: var(--p-green); }
+.levelName { display: block; font-weight: 600; font-size: 14px; }
+.levelHere {
+  margin-left: 8px; font: 700 10px/1 var(--p-mono); letter-spacing: 0.1em; text-transform: uppercase;
+  font-style: normal; color: var(--p-green);
+}
+.levelLine { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--p-text-2); }
 
 /* Icon + two lines, used for "How he works" and "When he can go live". */
 .note {

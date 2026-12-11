@@ -2540,6 +2540,9 @@ const corner = createCorner(document.getElementById('corner'), {
 });
 
 document.addEventListener('chat:rest', () => openPlain());
+document.addEventListener('chat:back', () => {
+  if (atJack() && !pour.playing) play(-1);
+});
 document.addEventListener('chat:corner', () => {
   cornerFromChat = !below.classList.contains('open');
   corner.open();

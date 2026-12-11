@@ -5,7 +5,7 @@ import type { StepProps } from './steps';
 import { Button, PickTile, haptic } from '../ui';
 import { Icon } from '../Icon';
 import { tasksFor } from '@/lib/portal/catalog';
-import type { Goal, IconName, TaskId } from '@/lib/portal/types';
+import type { Goal, GoalPick, IconName, TaskId } from '@/lib/portal/types';
 import styles from './OffYourPlate.module.css';
 
 const GOALS: { id: Goal; icon: IconName; title: string; line: string }[] = [
@@ -20,11 +20,11 @@ const PICK_DELAY_MS = 280;
 
 export function OffYourPlate({ ob, set, next }: StepProps) {
   const [phase, setPhase] = useState<'goal' | 'pick'>(ob.goal ? 'pick' : 'goal');
-  const [choosing, setChoosing] = useState<Goal | null>(null);
+  const [choosing, setChoosing] = useState<GoalPick | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const chooseGoal = (goal: Goal) => {
+  const chooseGoal = (goal: GoalPick) => {
     if (choosing) return;
     haptic(12);
     setChoosing(goal);
@@ -62,6 +62,15 @@ export function OffYourPlate({ ob, set, next }: StepProps) {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className={`${styles.both} ${styles.rise}`}
+          style={slot(5)}
+          data-choosing={choosing === 'both' || undefined}
+          onClick={() => chooseGoal('both')}
+        >
+          Honestly, both
+        </button>
       </div>
     );
   }
@@ -71,14 +80,20 @@ export function OffYourPlate({ ob, set, next }: StepProps) {
 
 function Picker({ ob, set, next, onChangeGoal }: Pick<StepProps, 'ob' | 'set' | 'next'> & { onChangeGoal: () => void }) {
   const goal = ob.goal ?? 'money';
-  const tasks = tasksFor(goal);
-  const firstOther = tasks.findIndex((t) => t.goal !== goal);
-  const groups = [
-    { title: goal === 'money' ? 'Best for more money' : 'Best for more time', items: tasks.slice(0, firstOther) },
-    { title: 'Also handy', items: tasks.slice(firstOther) },
-  ];
+  const lead: Goal = goal === 'both' ? 'money' : goal;
+  const tasks = tasksFor(lead);
+  const firstOther = tasks.findIndex((t) => t.goal !== lead);
+  const groups = goal === 'both'
+    ? [
+      { title: 'For more money', items: tasks.slice(0, firstOther) },
+      { title: 'For more time', items: tasks.slice(firstOther) },
+    ]
+    : [
+      { title: goal === 'money' ? 'Best for more money' : 'Best for more time', items: tasks.slice(0, firstOther) },
+      { title: 'Also handy', items: tasks.slice(firstOther) },
+    ];
   const count = ob.tasks.length;
-  const goalLabel = GOALS.find((g) => g.id === goal)!.title;
+  const goalLabel = goal === 'both' ? 'More money and time' : GOALS.find((g) => g.id === goal)!.title;
 
   const toggle = (id: TaskId) =>
     set({ tasks: ob.tasks.includes(id) ? ob.tasks.filter((t) => t !== id) : [...ob.tasks, id] });
@@ -88,7 +103,7 @@ function Picker({ ob, set, next, onChangeGoal }: Pick<StepProps, 'ob' | 'set' | 
   return (
     <div key="pick" className={styles.phase}>
       <button type="button" className={`${styles.change} ${styles.rise}`} style={slot(0)} onClick={onChangeGoal}>
-        <Icon name={goal === 'money' ? 'trendUp' : 'hourglass'} size={15} />
+        <Icon name={goal === 'money' ? 'trendUp' : goal === 'time' ? 'hourglass' : 'sparkle'} size={15} />
         {goalLabel}
         <span className={styles.changeHint}>Change</span>
       </button>

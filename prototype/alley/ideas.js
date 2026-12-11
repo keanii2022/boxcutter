@@ -50,6 +50,10 @@ export function createIdeas(section, sounds = {}) {
   const opened = section.querySelector('.idea-open');
   const openedTitle = opened.querySelector('.idea-open-title');
   const openedDetail = opened.querySelector('.idea-open-detail');
+  const openedShot = opened.querySelector('.idea-open-shot');
+  const openedShotImage = openedShot.querySelector('img');
+  const shotSrc = (name) => `media/portal/${name}.jpg`;
+  let shotsWarmed = false;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const bodies = [...field.querySelectorAll('.idea')].map((element, index) => ({
     element, index, x: 0, y: 0, vx: 0, vy: 0, w: 0, h: 0,
@@ -558,6 +562,12 @@ export function createIdeas(section, sounds = {}) {
     body.element.classList.add('gone');
     openedTitle.textContent = body.element.textContent;
     openedDetail.textContent = body.element.dataset.detail;
+    const shot = body.element.dataset.shot;
+    openedShot.hidden = !shot;
+    if (shot) {
+      openedShotImage.src = shotSrc(shot);
+      openedShotImage.alt = body.element.textContent;
+    }
     if (body.element.dataset.source) {
       const mark = document.createElement('sup');
       mark.textContent = body.element.dataset.source;
@@ -636,6 +646,11 @@ export function createIdeas(section, sounds = {}) {
   return {
     start() {
       if (frame) return;
+      // Fetch the app screens while they read the board, so an opened card never shows a blank frame.
+      if (!shotsWarmed) {
+        shotsWarmed = true;
+        bodies.forEach(({ element }) => { if (element.dataset.shot) new Image().src = shotSrc(element.dataset.shot); });
+      }
       requestAnimationFrame(() => {
         if (!placed) place();
         else measure();

@@ -120,7 +120,7 @@ export function AskDeck({ items, onSend, onSkip }: { items: AskItem[]; onSend: (
           <Icon name="send" size={19} />Send ask
         </button>
       </div>
-      <p className={s.deckHint}>Flick right to send, left to skip</p>
+      <p className={s.deckHint}>Swipe right to send the ask, left to skip</p>
     </div>
   );
 }

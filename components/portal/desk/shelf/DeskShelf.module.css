@@ -147,3 +147,16 @@
   .cell, .badge, .glint, .wave1, .wave2, .tile[data-start] .front, .tile[data-flipped] .big, .tile[data-flipped] .line { animation: none !important; }
   .card { transition: none; }
 }
+
+/* Free tools: a plain row under the 3D grid, no object of its own. */
+.freeTool {
+  display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 14px 16px; min-height: 72px;
+  border-radius: var(--p-radius); background: var(--p-surface); border: 1px solid var(--p-hairline);
+  transition: transform var(--p-fast) var(--p-spring), background var(--p-fast);
+}
+.freeTool:active { transform: scale(0.97); background: var(--p-surface-press); }
+.freeIcon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--p-orange-tint); color: var(--p-orange-soft); }
+.freeMain { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.freeName { font-weight: 600; }
+.freeLine { font-size: 13px; color: var(--p-text-2); }
+.freeTag { flex: none; font: 700 10.5px/1 var(--p-mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 6px 9px; border-radius: 999px; background: var(--p-green-tint); color: var(--p-green); }

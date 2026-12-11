@@ -184,4 +184,6 @@ export function startLanguage() {
     retext(button, t('lang.button'));
   });
   document.body.append(button);
+  // The client login link sits just left of this button, whose width changes with its label.
+  new ResizeObserver(() => document.documentElement.style.setProperty('--lang-w', `${button.offsetWidth}px`)).observe(button);
 }
