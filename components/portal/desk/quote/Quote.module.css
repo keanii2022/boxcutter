@@ -8,6 +8,8 @@
   background: var(--p-orange-tint); color: var(--p-orange-soft);
 }
 .rowTitle { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowBadge { height: 20px; margin-left: 8px; padding: 0 8px; font-size: 9.5px; vertical-align: middle; }
+.resume { margin-top: 12px; }
 .rowTotal { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--p-text); white-space: nowrap; }
 
 /* ---------- Fields ---------- */
@@ -28,6 +30,18 @@
 .problem { font-size: 12.5px; color: var(--p-red); margin-left: 2px; }
 .hint { font-size: 13px; color: var(--p-text-2); margin-left: 2px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.counter { justify-self: end; margin-right: 2px; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--p-text-3); }
+.askFrom { display: grid; gap: 8px; padding: 14px; border-radius: var(--p-radius); background: var(--p-orange-tint); }
+.toggleRow {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px;
+  font-size: 14.5px; font-weight: 600; color: var(--p-text-2); margin-left: 2px;
+}
+.confirm {
+  display: grid; gap: 12px; margin-bottom: 18px; padding: 14px 16px;
+  border-radius: var(--p-radius); background: var(--p-surface); border: 1px solid var(--p-hairline-strong);
+}
+.confirm p { margin: 0; font-weight: 600; color: var(--p-text); }
+.confirmRow { display: flex; flex-wrap: wrap; gap: 8px; }
 .notes { min-height: 96px; resize: none; field-sizing: content; line-height: 1.45; }
 
 /* ---------- Lines ---------- */
@@ -120,12 +134,16 @@
 }
 .docDeposit dt, .docDeposit dd { color: var(--accent-ink) !important; }
 
+.docSmall { font-size: 12.5px; color: var(--ink-2); }
+.docBook { padding-top: 12px; border-top: 1px solid var(--rule); }
 .docNotes { padding-top: 14px; border-top: 1px solid var(--rule); }
 .docNotes p { margin-top: 4px; white-space: pre-wrap; color: var(--ink-2); }
 
 /* ---------- Send ---------- */
 .actions { display: grid; gap: 10px; margin-top: 18px; }
 .sendRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sendRow a { min-width: 0; padding-inline: 12px; gap: 6px; white-space: nowrap; }
+.status { margin-top: 22px; }
 .jackLine { margin: 16px 6px 0; font-size: 13px; color: var(--p-text-3); text-align: center; }
 .outs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
 

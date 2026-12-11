@@ -155,6 +155,10 @@ export interface PortalState {
   /** Saved work from the free tools. Each tool owns its shape in lib/portal/tools/. */
   freeTools?: {
     quotes?: import('./tools/quote').Quote[];
+    /** Highest quote number ever handed out, so a deleted number is never reused. */
+    quoteCounter?: number;
+    quoteDraft?: import('./tools/quote').QuoteDraft;
+    quoteItems?: import('./tools/quote').SavedItem[];
     reviewCard?: import('./tools/reviewCard').ReviewCard;
     idea?: import('./tools/idea').IdeaPlan;
   };
