@@ -138,3 +138,7 @@
   .tile, .tile:hover { transform: none; }
 }
 .bizField input:focus-visible { outline: none; }
+@media (min-width: 860px) {
+  .jack { display: grid; grid-template-columns: 1fr 380px; gap: 28px; align-items: center; }
+  .jack > :last-child { margin-top: 0; }
+}

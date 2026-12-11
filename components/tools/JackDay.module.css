@@ -1,0 +1,29 @@
+.day {
+  margin-top: 18px; padding: 14px 14px 16px; border-radius: var(--p-radius);
+  background: rgba(7, 8, 11, 0.6); border: 1px solid var(--p-hairline);
+}
+.head { display: flex; align-items: center; gap: 8px; font: 700 10.5px/1 var(--p-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--p-text-3); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--p-green); box-shadow: 0 0 0 4px var(--p-green-tint); animation: pulse 2s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 7px transparent; } }
+
+.list { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; min-height: 300px; }
+.beat {
+  display: flex; flex-direction: column; gap: 4px; max-width: 88%;
+  opacity: 0; transform: translateY(10px) scale(0.98);
+  transition: opacity 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.beat[data-on] { opacity: 1; transform: none; }
+.time { font: 700 9.5px/1 var(--p-mono); letter-spacing: 0.08em; color: var(--p-text-3); }
+.text { padding: 9px 12px; border-radius: 15px; font-size: 14px; line-height: 1.4; }
+
+.beat[data-who='in'] { align-self: flex-start; }
+.beat[data-who='in'] .text { background: var(--p-surface-2); border-bottom-left-radius: 5px; }
+.beat[data-who='jack'] { align-self: flex-end; align-items: flex-end; }
+.beat[data-who='jack'] .text { background: var(--p-orange); color: #1b1004; font-weight: 500; border-bottom-right-radius: 5px; }
+.beat[data-who='event'] { align-self: center; align-items: center; max-width: 100%; }
+.beat[data-who='event'] .text {
+  padding: 6px 12px; border-radius: 999px; font-size: 12.5px; color: var(--p-green);
+  background: var(--p-green-tint);
+}
+
+@media (prefers-reduced-motion: reduce) { .beat { transition: none; } .dot { animation: none; } }
