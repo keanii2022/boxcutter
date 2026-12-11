@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { usePortal } from '@/lib/portal/store';
 import { demoState, freshClient } from '@/lib/portal/seed';
+import { carryToolsInto } from '@/lib/portal/tools/publicTools';
 import { Icon } from '../Icon';
 import { Button, haptic, useToast } from '../ui';
 import { CODE_LENGTH, CodeInput } from './CodeInput';
@@ -82,7 +83,7 @@ export function SignIn() {
         router.push(state.onboarding.done ? '/portal' : '/portal/welcome');
         return;
       }
-      update((s) => ({ ...freshClient('owner@gmail.example'), invite: s.invite }));
+      update((s) => carryToolsInto({ ...freshClient('owner@gmail.example'), invite: s.invite }));
       router.push('/portal/welcome');
     }, 650);
   };
@@ -116,7 +117,7 @@ export function SignIn() {
         return;
       }
       // Keep an invite link's gift through sign-in.
-      update((s) => ({ ...freshClient(email.trim()), invite: s.invite }));
+      update((s) => carryToolsInto({ ...freshClient(email.trim()), invite: s.invite }));
       router.push('/portal/welcome');
     }, 1100);
   };

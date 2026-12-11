@@ -27,10 +27,10 @@ interface PortalApi {
 
 const PortalContext = createContext<PortalApi | null>(null);
 
-function load(): PortalState {
-  let loaded = demoState();
+function load(key: string, seed: () => PortalState): PortalState {
+  let loaded = seed();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     const parsed = raw ? (JSON.parse(raw) as PortalState) : null;
     // States saved before the desk existed get the demo desk.
     if (parsed?.version === 1) loaded = { ...parsed, desk: parsed.desk ?? demoDesk() };
@@ -39,21 +39,44 @@ function load(): PortalState {
   return loaded;
 }
 
-// Module-level so every screen shares one copy; useSyncExternalStore keeps React in step with it.
-let current: PortalState | null = null;
-const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };
-const getSnapshot = () => (current ??= load());
+interface Store {
+  subscribe: (listener: () => void) => () => void;
+  getSnapshot: () => PortalState;
+  commit: (change: (s: PortalState) => PortalState) => void;
+  seed: () => PortalState;
+}
+
+// One store per storage key, module-level so every screen under a provider shares one copy, and the portal
+// and the public tools never read each other's saves. useSyncExternalStore keeps React in step with it.
+const stores = new Map<string, Store>();
+function storeFor(key: string, seed: () => PortalState): Store {
+  let store = stores.get(key);
+  if (store) return store;
+  let current: PortalState | null = null;
+  const listeners = new Set<() => void>();
+  const getSnapshot = () => (current ??= load(key, seed));
+  store = {
+    seed,
+    getSnapshot,
+    subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+    commit: (change) => {
+      current = change(getSnapshot());
+      try { localStorage.setItem(key, JSON.stringify(current)); } catch {}
+      listeners.forEach((listener) => listener());
+    },
+  };
+  stores.set(key, store);
+  return store;
+}
 // The server has no saved state, so it renders the blank boot frame and the browser fills it in.
 const getServerSnapshot = () => null;
 
-function commit(change: (s: PortalState) => PortalState) {
-  current = change(getSnapshot());
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(current)); } catch {}
-  listeners.forEach((listener) => listener());
-}
-
-export function PortalProvider({ children }: { children: ReactNode }) {
+export function PortalProvider({ children, storageKey = STORAGE_KEY, seed = demoState }: {
+  children: ReactNode;
+  storageKey?: string;
+  seed?: () => PortalState;
+}) {
+  const { subscribe, getSnapshot, commit } = storeFor(storageKey, seed);
   const state = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   const api = useMemo<PortalApi | null>(() => {
@@ -70,9 +93,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           activity: [{ id: newId(), at: nowIso(), kind: 'paused', text: paused ? 'You paused Jack. Nothing goes out until you resume.' : 'You resumed Jack.' }, ...s.activity],
           history: [{ id: newId(), at: nowIso(), who: 'you', text: paused ? 'Paused Jack' : 'Resumed Jack' }, ...s.history],
         })),
-      resetDemo: () => commit(() => demoState()),
+      resetDemo: () => commit(() => seed()),
     };
-  }, [state]);
+  }, [state, commit, seed]);
 
   // A blank first frame instead of a flash of demo data the visitor's saved state would replace.
   if (!api) return <div className="p-boot" aria-hidden="true" />;
