@@ -22,6 +22,7 @@ import type { PortalState } from '@/lib/portal/types';
 import { QuoteDoc } from './QuoteDoc';
 import s from './Quote.module.css';
 import { useDeskHref } from '@/components/portal/desk/DeskBase';
+import { quoteLink } from '@/lib/portal/tools/quoteLink';
 
 type Step = 'list' | 'customer' | 'items' | 'extras' | 'preview';
 const FLOW: Step[] = ['customer', 'items', 'extras', 'preview'];
@@ -367,6 +368,9 @@ export function QuoteMaker() {
             from={from}
             column={hints.column}
             onCopied={(ok) => toast(ok ? 'Copied' : 'Couldn’t copy. Try Text it or Email it instead.')}
+            ownerPhone={state.freeTools?.quotePhone ?? ''}
+            onOwnerPhone={(quotePhone) => update((st) => ({ ...st, freeTools: { ...st.freeTools, quotePhone } }))}
+            onLinkCopied={(ok) => toast(ok ? 'Link copied' : 'Couldn’t copy the link. Try Text link instead.')}
             onStatus={setStatus}
             onEdit={() => go('customer')}
             onDuplicate={duplicate}
@@ -754,8 +758,9 @@ function ExtrasStep({ quote, hints, onChange, onDone }: { quote: Quote; hints: Q
   );
 }
 
-function PreviewStep({ quote, from, column, onCopied, onStatus, onEdit, onDuplicate, onDelete }: {
+function PreviewStep({ quote, from, column, ownerPhone, onOwnerPhone, onLinkCopied, onCopied, onStatus, onEdit, onDuplicate, onDelete }: {
   quote: Quote; from: QuoteFrom; column: string;
+  ownerPhone: string; onOwnerPhone: (phone: string) => void; onLinkCopied: (ok: boolean) => void;
   onCopied: (ok: boolean) => void; onStatus: (status: QuoteStatus | undefined) => void;
   onEdit: () => void; onDuplicate: () => void; onDelete: () => void;
 }) {
@@ -764,6 +769,17 @@ function PreviewStep({ quote, from, column, onCopied, onStatus, onEdit, onDuplic
   const phone = quote.customer.phone.replace(/[^\d+]/g, '');
   const sms = `sms:${phone}?&body=${encodeURIComponent(text)}`;
   const mail = `mailto:${encodeURIComponent(quote.customer.email)}?subject=${encodeURIComponent(emailSubject(quote, from))}&body=${encodeURIComponent(text)}`;
+  const [link, setLink] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    quoteLink(window.location.origin, { quote, from, column, phone: ownerPhone }).then((made) => live && setLink(made), () => live && setLink(''));
+    return () => { live = false; };
+  }, [quote, from, column, ownerPhone]);
+
+  const greeting = quote.customer.name.trim() ? `Hi ${quote.customer.name.trim().split(/\s+/)[0]}! ` : 'Hi! ';
+  const linkText = `${greeting}Here’s your ${docTitle(quote).toLowerCase()} ${quote.number}${from.business ? ` from ${from.business}` : ''}: ${link}`;
+  const linkSms = `sms:${phone}?&body=${encodeURIComponent(linkText)}`;
 
   return (
     <>
@@ -783,6 +799,17 @@ function PreviewStep({ quote, from, column, onCopied, onStatus, onEdit, onDuplic
         {long && <p className={s.hint}>That’s a long text. Email it or send the PDF so nothing gets cut off.</p>}
         <Button variant="secondary" block icon="receipt" onClick={() => window.print()}>Print or save as PDF</Button>
       </div>
+
+      <section className={s.linkCard} aria-label="Send a link">
+        <span className={s.linkEyebrow}>New · Send a link</span>
+        <p className={s.linkLede}>They open it on their phone and tap <strong>Yes, book it</strong>. Nothing to download, no account.</p>
+        <TextField label="Your number, for their Yes button" value={ownerPhone} onChange={onOwnerPhone} placeholder="(555) 010-0000" max={LIMITS.phone} type="tel" inputMode="tel" optional />
+        <div className={s.sendRow}>
+          <a className="p-btn p-btn--secondary" href={link ? linkSms : undefined} aria-disabled={!link} onClick={() => haptic()}><Icon name="message" size={19} />Text link</a>
+          <Button variant="secondary" icon="copy" disabled={!link} onClick={async () => onLinkCopied(await copyText(link))}>Copy link</Button>
+        </div>
+        {link && <a className={s.linkPeek} href={link} target="_blank" rel="noopener noreferrer">See what they’ll see</a>}
+      </section>
 
       <div className={`${s.field} ${s.status}`}>
         <span className={s.fieldLabel}>

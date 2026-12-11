@@ -159,6 +159,8 @@ export interface PortalState {
     quoteCounter?: number;
     quoteDraft?: import('./tools/quote').QuoteDraft;
     quoteItems?: import('./tools/quote').SavedItem[];
+    /** The owner's number, so a customer opening a quote link can tap Yes to text it back. */
+    quotePhone?: string;
     reviewCard?: import('./tools/reviewCard').ReviewCard;
     idea?: import('./tools/idea').IdeaPlan;
   };

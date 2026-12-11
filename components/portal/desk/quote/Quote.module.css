@@ -147,7 +147,18 @@
 .jackLine { margin: 16px 6px 0; font-size: 13px; color: var(--p-text-3); text-align: center; }
 .outs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
 
+.linkCard {
+  display: grid; gap: 12px; margin-top: 18px; padding: 16px; border-radius: var(--p-radius);
+  background: linear-gradient(160deg, var(--p-orange-tint), transparent 70%), var(--p-bg-raised); border: 1px solid var(--p-hairline);
+}
+.linkEyebrow { font: 700 10.5px/1 var(--p-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--p-orange); }
+.linkLede { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--p-text-2); }
+.linkLede strong { color: var(--p-text); }
+.linkPeek { justify-self: center; font-size: 14px; font-weight: 600; color: var(--p-orange); text-decoration: none; }
+.sendRow a[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+
 @media print {
+  .linkCard { display: none; }
   .doc {
     max-width: 720px; margin: 0 auto; padding: 18px 0 0; border-radius: 0; box-shadow: none; animation: none;
     font-size: 12pt; print-color-adjust: exact; -webkit-print-color-adjust: exact;
