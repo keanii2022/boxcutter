@@ -163,6 +163,7 @@ export interface PortalState {
     quotePhone?: string;
     reviewCard?: import('./tools/reviewCard').ReviewCard;
     idea?: import('./tools/idea').IdeaPlan;
+    replies?: import('./replies').ReplyDraft;
   };
   onboarding: Onboarding;
   plan: { id: PlanId; cycle: Cycle; since: string } | null;
