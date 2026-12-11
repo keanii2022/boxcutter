@@ -26,6 +26,8 @@
   container-type: inline-size;
   display: grid; justify-items: center; align-content: center; aspect-ratio: 3 / 4;
   padding: 7cqw 7cqw 6cqw; border-radius: 18px; background: #fff; color: #111; text-align: center;
+  /* Set here, not inherited: the printed copies sit straight under <body>, outside the portal's font. */
+  font-family: var(--font-space-grotesk), "Space Grotesk", system-ui, sans-serif;
 }
 .face > * { margin: 0; }
 .faceBusiness { font-size: 6.4cqw; font-weight: 750; letter-spacing: -0.01em; line-height: 1.15; overflow-wrap: anywhere; }
@@ -34,7 +36,7 @@
 .faceLine { margin-top: 1.5cqw; font-size: 4.4cqw; color: #55524d; }
 .faceQr { width: 54cqw; height: auto; margin-top: 5cqw; display: block; }
 .faceScan { margin-top: 4cqw; font-size: 3.6cqw; color: #55524d; }
-.faceLink { margin-top: 1.5cqw; font: 600 3.6cqw/1.3 var(--p-mono); color: #111; overflow-wrap: anywhere; }
+.faceLink { margin-top: 1.5cqw; font: 600 3.6cqw/1.3 var(--font-space-mono), ui-monospace, Menlo, monospace; color: #111; overflow-wrap: anywhere; }
 .faceLink[data-long] { font-size: 2.7cqw; }
 
 .note { margin: 14px 6px 0; font-size: 13.5px; line-height: 1.45; color: var(--p-text-2); text-align: center; }
@@ -64,3 +66,14 @@
   print-color-adjust: exact; -webkit-print-color-adjust: exact;
 }
 .sheet .face { aspect-ratio: auto; height: 100%; border-radius: 0.12in; outline: 1px dashed #bbb; outline-offset: -1px; }
+
+.langRow { display: flex; justify-content: center; gap: 8px; margin: 4px 0 14px; }
+.langChip {
+  padding: 8px 14px; border-radius: 99px; border: 1px solid var(--p-hairline-strong); background: transparent;
+  color: var(--p-text-2); font: 600 14px/1 var(--p-font); cursor: pointer;
+}
+.langChip[aria-checked="true"] { background: var(--p-text); color: var(--p-bg); border-color: var(--p-text); }
+.testLine { margin: 12px 6px 0; font-size: 13.5px; line-height: 1.45; color: var(--p-text-2); text-align: center; }
+.testLine a { color: var(--p-text); text-decoration: underline; text-underline-offset: 3px; }
+.counter { margin-top: 18px; padding: 16px; border-radius: var(--p-radius); border: 1px dashed var(--p-hairline-strong); }
+.counterLine { margin: 8px 0 0; font-size: 15px; line-height: 1.5; white-space: pre-line; }

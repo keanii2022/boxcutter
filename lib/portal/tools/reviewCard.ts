@@ -1,5 +1,6 @@
 // Review card: turns whatever review link the owner pastes into one clean URL, plus the words and QR for the card.
 import QRCode from 'qrcode';
+import type { Visit } from '../kinds';
 
 export type ReviewSite = 'google' | 'yelp' | 'facebook' | 'nextdoor' | 'other';
 
@@ -9,16 +10,21 @@ export interface ReviewCard {
   /** False for a Google link that opens the listing instead of the review box. */
   direct: boolean;
   savedAt: string;
+  /** Language on the card and in the message; English when missing. */
+  lang?: CardLang;
 }
 
 export type LinkResult =
   | { ok: true; link: string; site: ReviewSite; direct: boolean }
   | { ok: false; error: string };
 
-// Past this a QR gets too dense to scan off a small card.
-const MAX_LINK = 500;
+// Past this a QR gets too dense to scan off a small card or a phone screen.
+const MAX_LINK = 300;
 
-const NOT_A_LINK = 'That doesn’t look like a link. Paste the one you copied from Google.';
+const NOT_A_LINK = 'That doesn’t look like a link. Paste the review link you copied.';
+
+// Ad and share trackers make the QR denser and mean nothing to the review page.
+const TRACKING = /^(utm_|fbclid$|gclid$|gbraid$|wbraid$|srsltid$|igshid$|mc_cid$|mc_eid$|ref_src$)/;
 
 const SITE_HOSTS: [ReviewSite, RegExp][] = [
   ['yelp', /(^|\.)yelp\.[a-z.]+$/],
@@ -28,11 +34,10 @@ const SITE_HOSTS: [ReviewSite, RegExp][] = [
 
 const writeReviewUrl = (placeId: string) => `https://search.google.com/local/writereview?placeid=${placeId}`;
 
-// Place IDs are url-safe base64 with no dots or slashes, almost always starting "ChIJ".
-function looksLikePlaceId(text: string) {
-  if (!/^[A-Za-z0-9_-]{20,300}$/.test(text)) return false;
-  return text.startsWith('ChIJ') || (/[A-Z]/.test(text) && /[a-z]/.test(text) && /\d/.test(text));
-}
+// Place IDs are url-safe base64. A business's starts with "ChIJ"; inside Google's own link other shapes show up too.
+const PLACE_ID_CHARS = /^[A-Za-z0-9_-]{20,300}$/;
+const looksLikePlaceId = (text: string) => PLACE_ID_CHARS.test(text) && text.startsWith('ChIJ');
+const looseGooglePlaceId = (text: string) => PLACE_ID_CHARS.test(text) && /[A-Z]/.test(text) && /[a-z]/.test(text);
 
 function googleLink(url: URL): LinkResult | null {
   const host = url.hostname;
@@ -43,7 +48,7 @@ function googleLink(url: URL): LinkResult | null {
   }
   if (host === 'search.google.com' && url.pathname.startsWith('/local/writereview')) {
     const placeId = url.searchParams.get('placeid');
-    if (!placeId || !looksLikePlaceId(placeId)) {
+    if (!placeId || !looseGooglePlaceId(placeId)) {
       return { ok: false, error: 'That Google link is missing its place ID. Copy it again from Get more reviews.' };
     }
     return { ok: true, link: writeReviewUrl(placeId), site: 'google', direct: true };
@@ -57,7 +62,9 @@ export function parseReviewLink(input: string): LinkResult {
   if (!text) return { ok: false, error: 'Paste your review link first.' };
 
   // People paste whole messages ("Review us here: https://..."), so pull out the link itself.
-  const token = text.match(/https?:\/\/\S+/i)?.[0] ?? (/\s/.test(text) ? '' : text);
+  const found = text.match(/https?:\/\/\S+/i)?.[0] ?? (/\s/.test(text) ? '' : text);
+  // A link at the end of a sentence drags its period, comma or closing bracket along.
+  const token = found.replace(/[.,;:!?)\]}'"”’>]+$/, '');
   if (!token) return { ok: false, error: NOT_A_LINK };
 
   if (looksLikePlaceId(token)) return { ok: true, link: writeReviewUrl(token), site: 'google', direct: true };
@@ -75,7 +82,7 @@ export function parseReviewLink(input: string): LinkResult {
   url.hash = '';
   url.hostname = url.hostname.replace(/^www\./, '');
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(url.hostname)) return { ok: false, error: NOT_A_LINK };
-  [...url.searchParams.keys()].filter((key) => key.startsWith('utm_')).forEach((key) => url.searchParams.delete(key));
+  [...url.searchParams.keys()].filter((key) => TRACKING.test(key)).forEach((key) => url.searchParams.delete(key));
 
   const result: LinkResult = googleLink(url) ?? {
     ok: true,
@@ -84,7 +91,7 @@ export function parseReviewLink(input: string): LinkResult {
     direct: true,
   };
   if (result.ok && result.link.length > MAX_LINK) {
-    return { ok: false, error: 'That link is too long to fit in a QR code. Use the short one from Get more reviews.' };
+    return { ok: false, error: 'That link is too long to scan well. Use the short review link Google gives you.' };
   }
   return result;
 }
@@ -122,22 +129,57 @@ export function qrModules(link: string): QrModules {
 }
 
 export interface AskWords {
-  visit: string;
+  visit: Visit;
   person: string;
   business: string;
   owner: string;
 }
 
-export const cardHeadline = (w: AskWords) => `Loved your ${w.visit}?`;
-export const CARD_LINE = 'A quick review helps a lot.';
+export type CardLang = 'en' | 'es' | 'both';
 
-export function askMessage(w: AskWords, link: string) {
-  const at = w.business ? ` with ${w.business}` : '';
-  const sign = w.owner ? `\n\nThanks so much,\n${w.owner}` : '\n\nThanks so much!';
+export const LANG_NAMES: Record<CardLang, string> = { en: 'English', es: 'Español', both: 'Both' };
+
+const VISIT_ES: Record<Visit, string> = {
+  appointment: 'cita', job: 'trabajo', order: 'pedido', project: 'proyecto', class: 'clase', booking: 'reserva', session: 'sesión',
+};
+
+export interface CardText {
+  headline: string;
+  line: string;
+  scan: string;
+}
+
+// Neutral on purpose: Google's rules say not to steer only happy customers toward reviews.
+export function cardText(w: AskWords, lang: CardLang = 'en'): CardText {
+  const en = { headline: `How was your ${w.visit}?`, line: 'A quick review helps a lot.', scan: 'Point your phone camera here' };
+  const es = { headline: `¿Qué tal su ${VISIT_ES[w.visit]}?`, line: 'Una reseña rápida nos ayuda mucho.', scan: 'Apunte la cámara de su teléfono aquí' };
+  if (lang === 'en') return en;
+  if (lang === 'es') return es;
+  return { headline: en.headline, line: es.headline, scan: `${en.scan} · Apunte su cámara aquí` };
+}
+
+export function askMessage(w: AskWords, link: string, lang: CardLang = 'en') {
+  const en =
+    `Hi! Thanks again for your ${w.visit}${w.business ? ` with ${w.business}` : ''}. Would you leave a quick review? ` +
+    'Honest feedback really helps a small business like mine, and it only takes a minute.';
+  const es =
+    `¡Hola! Gracias de nuevo por su ${VISIT_ES[w.visit]}${w.business ? ` con ${w.business}` : ''}. ¿Nos dejaría una reseña rápida? ` +
+    'Su opinión sincera ayuda mucho a un negocio pequeño como el mío, y solo toma un minuto.';
+  const thanks = lang === 'es' ? 'Mil gracias' : lang === 'both' ? 'Thank you / Mil gracias' : 'Thanks so much';
+  const sign = w.owner ? `\n\n${thanks},\n${w.owner}` : `\n\n${thanks}!`;
+  const words = lang === 'en' ? en : lang === 'es' ? es : `${en}\n\n${es}`;
+  const subjectEn = w.business ? `A quick favor from ${w.business}` : 'A quick favor';
+  const subjectEs = w.business ? `Un pequeño favor de ${w.business}` : 'Un pequeño favor';
   return {
-    subject: w.business ? `A quick favor from ${w.business}` : 'A quick favor',
-    body:
-      `Hi! Thanks again for your ${w.visit}${at}. If you were happy with it, would you leave a quick review? ` +
-      `It takes a minute and really helps a small business like mine.\n\n${link}${sign}`,
+    subject: lang === 'es' ? subjectEs : subjectEn,
+    body: `${words}\n\n${link}${sign}`,
   };
+}
+
+/** What to say out loud at the counter or the door, pointing at the card. */
+export function counterLine(w: AskWords, site: ReviewSite, lang: CardLang = 'en') {
+  const where = site === 'other' ? '' : ` on ${SITE_NAMES[site]}`;
+  const en = `If you have a minute, a review${where} really helps us. The code’s right here, and honest is perfect.`;
+  const es = `Si tiene un minuto, una reseña${where ? ` en ${SITE_NAMES[site]}` : ''} nos ayuda mucho. El código está aquí, y su opinión sincera es perfecta.`;
+  return lang === 'en' ? en : lang === 'es' ? es : `${en}\n${es}`;
 }

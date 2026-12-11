@@ -3,13 +3,16 @@
 // Review card: free for every signed-in owner. Paste the review link once, then print counter cards with a QR,
 // download one as a PNG, or send the ask by text or email. Link parsing and wording live in lib/portal/tools/reviewCard.ts.
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/portal/Icon';
 import { Button, haptic, useToast } from '@/components/portal/ui';
 import { kindOf } from '@/lib/portal/kinds';
 import { usePortal } from '@/lib/portal/store';
-import { askMessage, parseReviewLink, qrModules, SITE_NAMES, type AskWords, type ReviewCard } from '@/lib/portal/tools/reviewCard';
+import {
+  askMessage, counterLine, LANG_NAMES, parseReviewLink, qrModules, SITE_NAMES,
+  type AskWords, type CardLang, type ReviewCard,
+} from '@/lib/portal/tools/reviewCard';
 import { shortBusiness } from '@/lib/portal/trades';
 import { CardFace } from './CardFace';
 import { cardPng } from './cardPng';
@@ -17,7 +20,6 @@ import s from './ReviewCard.module.css';
 
 type Step = 'link' | 'card' | 'message';
 
-// Same fallback as the reply helper: the trade the portal guessed stands in when they never picked a kind of work.
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -56,10 +58,38 @@ export function ReviewCardTool() {
   const link = saved?.link ?? '';
   const qr = useMemo(() => (link ? qrModules(link) : null), [link]);
 
+  // The step lives in the URL so the phone's back gesture steps back inside the tool instead of leaving it.
+  useEffect(() => {
+    const sync = () => {
+      const wanted = new URLSearchParams(window.location.search).get('step');
+      setStep(wanted === 'message' || wanted === 'link' ? wanted : 'card');
+    };
+    if (saved) sync();
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read the URL once on open; popstate covers the rest
+  }, []);
+
   const go = (next: Step) => {
     haptic();
     setStep(next);
+    window.history.pushState(null, '', next === 'card' ? window.location.pathname : `?step=${next}`);
     window.scrollTo({ top: 0 });
+  };
+
+  // Back to the card the way the phone would: pop our own history entry instead of stacking a new one.
+  const backToCard = () => {
+    haptic();
+    if (new URLSearchParams(window.location.search).get('step')) window.history.back();
+    else setStep('card');
+  };
+
+  const lang: CardLang = saved?.lang ?? 'en';
+  const setLang = (next: CardLang) => {
+    haptic();
+    update((st) => (st.freeTools?.reviewCard
+      ? { ...st, freeTools: { ...st.freeTools, reviewCard: { ...st.freeTools.reviewCard, lang: next } } }
+      : st));
   };
 
   const save = () => {
@@ -68,15 +98,19 @@ export function ReviewCardTool() {
       setError(result.error);
       return;
     }
-    const card: ReviewCard = { link: result.link, site: result.site, direct: result.direct, savedAt: new Date().toISOString() };
+    const card: ReviewCard = { link: result.link, site: result.site, direct: result.direct, savedAt: new Date().toISOString(), lang };
     update((st) => ({ ...st, freeTools: { ...st.freeTools, reviewCard: card } }));
     setDraft(result.link);
-    go('card');
+    if (step === 'link' && new URLSearchParams(window.location.search).get('step')) window.history.back();
+    setStep('card');
+    window.scrollTo({ top: 0 });
   };
 
+  const downloading = useRef(false);
   const download = async () => {
-    if (!qr) return;
-    const blob = await cardPng(words, link, qr);
+    if (!qr || downloading.current) return;
+    downloading.current = true;
+    const blob = await cardPng(words, link, qr, lang).finally(() => { downloading.current = false; });
     if (!blob) {
       toast('Couldn’t make the picture. Try Print instead.');
       return;
@@ -93,9 +127,9 @@ export function ReviewCardTool() {
 
   const back =
     step === 'message' ? (
-      <button type="button" className="p-back" onClick={() => go('card')}><Icon name="arrowLeft" size={18} />Your card</button>
+      <button type="button" className="p-back" onClick={backToCard}><Icon name="arrowLeft" size={18} />Your card</button>
     ) : step === 'link' && saved ? (
-      <button type="button" className="p-back" onClick={() => { setDraft(saved.link); setError(''); go('card'); }}>
+      <button type="button" className="p-back" onClick={() => { setDraft(saved.link); setError(''); backToCard(); }}>
         <Icon name="arrowLeft" size={18} />Your card
       </button>
     ) : (
@@ -124,13 +158,28 @@ export function ReviewCardTool() {
             <p className="p-body-2">Set one by the register or leave one after each {words.visit}.</p>
           </header>
 
-          <div className={s.preview}><CardFace words={words} link={link} qr={qr} /></div>
+          <div className={s.langRow} role="radiogroup" aria-label="Card language">
+            {(Object.keys(LANG_NAMES) as CardLang[]).map((l) => (
+              <button key={l} type="button" role="radio" aria-checked={lang === l} className={s.langChip} onClick={() => setLang(l)}>
+                {LANG_NAMES[l]}
+              </button>
+            ))}
+          </div>
 
-          {saved.site !== 'google' && (
+          <div className={s.preview}><CardFace words={words} link={link} qr={qr} lang={lang} /></div>
+
+          <p className={s.testLine}>
+            Scan it with your phone before you print, or <a href={link} target="_blank" rel="noopener noreferrer">open the link</a> to check it lands on your reviews.
+          </p>
+
+          {saved.site === 'other' && (
+            <p className={s.note}>This sends people to {new URL(link).hostname}. Make sure that page is where your reviews live.</p>
+          )}
+          {saved.site !== 'google' && saved.site !== 'other' && (
             <p className={s.note}>This sends people to {SITE_NAMES[saved.site]}. Google reviews help most when people search for you, so use your Google link if you have one.</p>
           )}
           {saved.site === 'google' && !saved.direct && (
-            <p className={s.note}>This opens your Google listing. The link from Get more reviews opens the review box right away, which gets more reviews.</p>
+            <p className={s.note}>This link opens Google, not your review box. Your profile’s own review link opens the box right away, which gets more reviews.</p>
           )}
 
           <div className={s.actions}>
@@ -139,7 +188,7 @@ export function ReviewCardTool() {
             <Button block variant="secondary" icon="message" onClick={() => go('message')}>Send the ask by message</Button>
           </div>
 
-          <p className={s.jackLine}>Jack asks happy {words.person}s for a review after every {words.visit}.</p>
+          <p className={s.jackLine}>Jack sends this the same day after every {words.visit}, so no {words.person} slips by.</p>
 
           <div className={s.outs}>
             <Button variant="ghost" small icon="edit" onClick={() => { setDraft(saved.link); setError(''); go('link'); }}>Change link</Button>
@@ -148,7 +197,7 @@ export function ReviewCardTool() {
           {createPortal(
             <div className={s.sheet} data-review-sheet="" aria-hidden="true">
               <style>{PRINT_CSS}</style>
-              {[0, 1, 2, 3].map((i) => <CardFace key={i} words={words} link={link} qr={qr} />)}
+              {[0, 1, 2, 3].map((i) => <CardFace key={i} words={words} link={link} qr={qr} lang={lang} />)}
             </div>,
             document.body,
           )}
@@ -159,6 +208,8 @@ export function ReviewCardTool() {
         <MessageStep
           words={words}
           link={link}
+          site={saved.site}
+          lang={lang}
           onCopied={(ok) => toast(ok ? 'Copied' : 'Couldn’t copy. Press and hold the message to copy it.')}
         />
       )}
@@ -207,8 +258,10 @@ function LinkStep({ draft, error, changing, onChange, onSave }: {
   );
 }
 
-function MessageStep({ words, link, onCopied }: { words: AskWords; link: string; onCopied: (ok: boolean) => void }) {
-  const ask = askMessage(words, link);
+function MessageStep({ words, link, site, lang, onCopied }: {
+  words: AskWords; link: string; site: ReviewCard['site']; lang: CardLang; onCopied: (ok: boolean) => void;
+}) {
+  const ask = askMessage(words, link, lang);
   const sms = `sms:?&body=${encodeURIComponent(ask.body)}`;
   const mail = `mailto:?subject=${encodeURIComponent(ask.subject)}&body=${encodeURIComponent(ask.body)}`;
   return (
@@ -228,7 +281,11 @@ function MessageStep({ words, link, onCopied }: { words: AskWords; link: string;
           <a className="p-btn p-btn--secondary" href={mail} onClick={() => haptic()}><Icon name="mail" size={19} />Email it</a>
         </div>
       </div>
-      <p className={s.jackLine}>Jack asks happy {words.person}s for a review after every {words.visit}.</p>
+      <div className={s.counter}>
+        <p className={s.helpTitle}>Or say it at the counter</p>
+        <p className={s.counterLine}>“{counterLine(words, site, lang)}”</p>
+      </div>
+      <p className={s.jackLine}>Jack sends this the same day after every {words.visit}, so no {words.person} slips by.</p>
     </>
   );
 }
