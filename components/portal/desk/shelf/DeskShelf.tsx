@@ -282,24 +282,32 @@ export function DeskShelf() {
       </ul>
 
       <h2 className={styles.section}>Free tools</h2>
-      <Link href="/portal/desk/replies" className={styles.freeTool} onClick={() => haptic()}>
-        <span className={styles.freeIcon} aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
-            <path d="M8.5 9.5h7M8.5 12.5h4" />
-          </svg>
-        </span>
-        <span className={styles.freeMain}>
-          <span className={styles.freeName}>Reply helper</span>
-          <span className={styles.freeLine}>Not sure what to say? Get a message ready to send.</span>
-        </span>
-        <span className={styles.freeTag}>Free</span>
-      </Link>
+      {FREE_TOOLS.map((tool) => (
+        <Link key={tool.href} href={tool.href} className={styles.freeTool} onClick={() => haptic()}>
+          <span className={styles.freeIcon} aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              {tool.paths.map((d) => <path key={d} d={d} />)}
+            </svg>
+          </span>
+          <span className={styles.freeMain}>
+            <span className={styles.freeName}>{tool.name}</span>
+            <span className={styles.freeLine}>{tool.line}</span>
+          </span>
+          <span className={styles.freeTag}>Free</span>
+        </Link>
+      ))}
 
       {mode === '3d' && <GridCanvas tracks={tracks} handleRef={handle} onReady={onReady} />}
     </main>
   );
 }
+
+const FREE_TOOLS = [
+  { href: '/portal/desk/replies', name: 'Reply helper', line: 'Not sure what to say? Get a message ready to send.', paths: ['M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'M8.5 9.5h7M8.5 12.5h4'] },
+  { href: '/portal/desk/quote', name: 'Quote maker', line: 'A clean quote with your name on it, ready to send.', paths: ['M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M14 3v4h4', 'M9 12h6M9 16h4'] },
+  { href: '/portal/desk/review-card', name: 'Review card', line: 'A QR code and link that take people to your reviews.', paths: ['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z', 'M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2'] },
+  { href: '/portal/desk/idea', name: 'Idea starter', line: 'Just an idea? What to charge and your first 10 customers.', paths: ['M9 18h6M10 21h4', 'M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'] },
+];
 
 /** Puts the finger highlight under the touch and returns the offset from the tile's center (-1..1). */
 function moveSheen(el: HTMLElement, e: PointerEvent) {

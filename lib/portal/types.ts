@@ -152,6 +152,12 @@ export interface PortalState {
   /** Set when someone without an invite finished sign-up and sent their plan to Keani; they get the sample desk meanwhile. */
   /** `user` is who they really are, kept apart from the sample desk's made-up owner so free tools still speak as them. */
   planRequest?: { at: string; contact: string; user: PortalUser | null };
+  /** Saved work from the free tools. Each tool owns its shape in lib/portal/tools/. */
+  freeTools?: {
+    quotes?: import('./tools/quote').Quote[];
+    reviewCard?: import('./tools/reviewCard').ReviewCard;
+    idea?: import('./tools/idea').IdeaPlan;
+  };
   onboarding: Onboarding;
   plan: { id: PlanId; cycle: Cycle; since: string } | null;
   paused: boolean;
