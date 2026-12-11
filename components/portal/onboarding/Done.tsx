@@ -7,6 +7,7 @@ import { planFor } from '@/lib/portal/pricing';
 import type { StepProps } from './steps';
 import { Button } from '../ui';
 import { Icon } from '../Icon';
+import { PlanRequest } from './PlanRequest';
 import s from './Done.module.css';
 
 const SPARKS = 12;
@@ -56,7 +57,13 @@ function HomeScreenSteps({ device }: { device: Device }) {
   );
 }
 
-export function Done({ ob }: StepProps) {
+// Only invited clients get a desk of their own; everyone else's sign-up becomes a plan request to Keani.
+export function Done(props: StepProps) {
+  const { state } = usePortal();
+  return state.invite ? <ClientDone {...props} /> : <PlanRequest {...props} />;
+}
+
+function ClientDone({ ob }: StepProps) {
   const router = useRouter();
   const { update } = usePortal();
   const [leaving, setLeaving] = useState(false);

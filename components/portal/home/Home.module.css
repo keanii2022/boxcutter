@@ -35,3 +35,11 @@
 /* Home Screen + notification nudges: quiet setup cards under everything else; each hides itself once done. */
 .setup { display: grid; gap: 12px; margin-top: 28px; }
 .setup:empty { display: none; }
+
+.sample {
+  margin: -6px 0 6px; padding: 12px 14px; border-radius: var(--p-radius);
+  background: rgba(255, 154, 60, 0.08); border: 1px dashed rgba(255, 154, 60, 0.35);
+  font-size: 13.5px; line-height: 1.45; color: var(--p-text-2);
+}
+.sample b { color: var(--p-text); font-weight: 600; }
+.sampleLink { color: var(--p-orange-soft); font-weight: 600; }

@@ -1,6 +1,7 @@
 'use client';
 
 import type { CSSProperties } from 'react';
+import Link from 'next/link';
 import { usePortal } from '@/lib/portal/store';
 import { Icon } from '../Icon';
 import { Button, Row, Section, useToast } from '../ui';
@@ -40,6 +41,13 @@ export function Home() {
         <h1 className="p-title">{greeting(now.getHours())}{name ? `, ${name}` : ''}</h1>
         <p className="p-body-2">{needs}{did}</p>
       </header>
+
+      {state.planRequest && (
+        <p className={`${styles.sample} ${styles.rise}`} style={rise(0)} role="note">
+          <b>This is a sample desk.</b> Bright Paws is made up. Your plan is with Keani, who’ll reach out at {state.planRequest.contact} within a day.{' '}
+          <Link href="/portal/desk/replies" className={styles.sampleLink}>The free reply helper is yours to use now.</Link>
+        </p>
+      )}
 
       {state.paused && (
         <div className={styles.paused} role="status">

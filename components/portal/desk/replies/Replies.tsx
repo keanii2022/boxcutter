@@ -54,12 +54,14 @@ export function Replies() {
   const [kindOpen, setKindOpen] = useState(false);
   const [localKind, setLocalKind] = useState<Kind | null>(null);
 
-  const kind = localKind ?? kindOf(state.user);
+  // On the sample desk the free tool still writes as them, not as the made-up groomer.
+  const me = state.planRequest?.user ?? state.user;
+  const kind = localKind ?? kindOf(me);
   const context: Context = {
     visit: kind.visit,
     person: kind.person,
-    business: state.user?.business ? shortBusiness(state.user.business) : '',
-    owner: state.user?.firstName ?? '',
+    business: me?.business ? shortBusiness(me.business) : '',
+    owner: me?.firstName ?? '',
   };
   const situation = situationById(situationId);
 
@@ -81,7 +83,11 @@ export function Replies() {
     setKindOpen(false);
     setLocalKind(next);
     // Saved to their profile too, so the rest of the portal uses the same words.
-    update((st) => (st.user ? { ...st, user: { ...st.user, kind: next.label } } : st));
+    update((st) => {
+      const req = st.planRequest;
+      if (req?.user) return { ...st, planRequest: { ...req, user: { ...req.user, kind: next.label } } };
+      return st.user ? { ...st, user: { ...st.user, kind: next.label } } : st;
+    });
     setEdited(null);
   };
 

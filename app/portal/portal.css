@@ -301,6 +301,8 @@ button.p-row:active, a.p-row:active { background: var(--p-surface-press); }
   animation: p-toast-in var(--p-med) var(--p-spring) both;
 }
 .p-toast button { color: var(--p-orange); font-weight: 650; padding: 4px 6px; }
+/* A sheet fills the bottom of the screen, so a toast that lands while one is open moves to the top instead of covering it. */
+body:has(.p-sheet) .p-toast { bottom: auto; top: calc(var(--p-safe-top) + 14px); }
 @keyframes p-toast-in { from { opacity: 0; transform: translate(-50%, 16px) scale(0.96); } }
 
 /* ---------- Skeleton + empty ---------- */

@@ -51,3 +51,8 @@
 @keyframes hint-in { from { opacity: 0; transform: translateY(10px); } }
 .hintTitle { font-weight: 600; }
 .hintLine { font-size: 14px; color: var(--p-text-2); line-height: 1.4; }
+
+.contact { display: grid; gap: 8px; width: 100%; max-width: 360px; margin-top: 18px; text-align: left; }
+.problem { font-size: 13px; color: var(--p-red); padding-left: 4px; }
+.contactLabel { font-size: 14px; font-weight: 550; color: var(--p-text-2); padding-left: 4px; }
+.twoButtons { display: grid; gap: 8px; }

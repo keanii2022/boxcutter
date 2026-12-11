@@ -149,6 +149,9 @@ export interface PortalState {
   signedOut?: boolean;
   /** Set from an invite link; the founding gift crosses the real prices out to $0. */
   invite: 'founding-gift' | null;
+  /** Set when someone without an invite finished sign-up and sent their plan to Keani; they get the sample desk meanwhile. */
+  /** `user` is who they really are, kept apart from the sample desk's made-up owner so free tools still speak as them. */
+  planRequest?: { at: string; contact: string; user: PortalUser | null };
   onboarding: Onboarding;
   plan: { id: PlanId; cycle: Cycle; since: string } | null;
   paused: boolean;
