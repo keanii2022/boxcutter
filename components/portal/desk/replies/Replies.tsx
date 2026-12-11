@@ -16,6 +16,7 @@ import { shortBusiness } from '@/lib/portal/trades';
 import type { IconName } from '@/lib/portal/types';
 import { KindSheet } from './KindSheet';
 import s from './Replies.module.css';
+import { useDeskHref } from '@/components/portal/desk/DeskBase';
 
 type Step = 'pick' | 'category' | 'else' | 'details' | 'message';
 
@@ -33,6 +34,7 @@ async function copyText(text: string) {
 }
 
 export function Replies() {
+  const deskHref = useDeskHref();
   const { state, update } = usePortal();
   const toast = useToast();
   const [step, setStep] = useState<Step>('pick');
@@ -105,7 +107,7 @@ export function Replies() {
   return (
     <main className={`p-screen ${s.screen}`}>
       {step === 'pick' ? (
-        <Link href="/portal/desk" className="p-back" onClick={() => haptic()}>
+        <Link href={deskHref()} className="p-back" onClick={() => haptic()}>
           <Icon name="arrowLeft" size={18} />Desk
         </Link>
       ) : (

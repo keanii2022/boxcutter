@@ -17,6 +17,7 @@ import { shortBusiness } from '@/lib/portal/trades';
 import { CardFace } from './CardFace';
 import { cardPng } from './cardPng';
 import s from './ReviewCard.module.css';
+import { useDeskHref } from '@/components/portal/desk/DeskBase';
 
 type Step = 'link' | 'card' | 'message';
 
@@ -39,6 +40,7 @@ const PRINT_CSS = `
 }`;
 
 export function ReviewCardTool() {
+  const deskHref = useDeskHref();
   const { state, update } = usePortal();
   const toast = useToast();
   const saved = state.freeTools?.reviewCard;
@@ -133,7 +135,7 @@ export function ReviewCardTool() {
         <Icon name="arrowLeft" size={18} />Your card
       </button>
     ) : (
-      <Link href="/portal/desk" className="p-back" onClick={() => haptic()}><Icon name="arrowLeft" size={18} />Desk</Link>
+      <Link href={deskHref()} className="p-back" onClick={() => haptic()}><Icon name="arrowLeft" size={18} />Desk</Link>
     );
 
   return (

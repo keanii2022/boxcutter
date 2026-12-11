@@ -21,6 +21,7 @@ import {
 import type { PortalState } from '@/lib/portal/types';
 import { QuoteDoc } from './QuoteDoc';
 import s from './Quote.module.css';
+import { useDeskHref } from '@/components/portal/desk/DeskBase';
 
 type Step = 'list' | 'customer' | 'items' | 'extras' | 'preview';
 const FLOW: Step[] = ['customer', 'items', 'extras', 'preview'];
@@ -66,6 +67,7 @@ const withQuotes = (st: PortalState, change: (quotes: Quote[]) => Quote[]): Port
 });
 
 export function QuoteMaker() {
+  const deskHref = useDeskHref();
   const { state, update } = usePortal();
   const toast = useToast();
   const quotes = state.freeTools?.quotes ?? [];
@@ -309,7 +311,7 @@ export function QuoteMaker() {
   return (
     <main className={`p-screen ${s.screen}`}>
       {step === 'list' ? (
-        <Link href="/portal/desk" className="p-back" onClick={() => haptic()}>
+        <Link href={deskHref()} className="p-back" onClick={() => haptic()}>
           <Icon name="arrowLeft" size={18} />Desk
         </Link>
       ) : (

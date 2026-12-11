@@ -18,6 +18,7 @@ import {
 
 import type { IconName } from '@/lib/portal/types';
 import s from './IdeaStarter.module.css';
+import { useDeskHref } from '@/components/portal/desk/DeskBase';
 
 const STEPS = ['overview', 'what', 'hours', 'costs', 'batchCost', 'perBatch', 'minutes', 'pay', 'price', 'people', 'ask', 'checklist'] as const;
 type Step = (typeof STEPS)[number];
@@ -49,6 +50,7 @@ async function copyText(text: string) {
 }
 
 export function IdeaStarter() {
+  const deskHref = useDeskHref();
   const { state, update } = usePortal();
   const toast = useToast();
 
@@ -135,7 +137,7 @@ export function IdeaStarter() {
   return (
     <main className={`p-screen ${s.screen}`}>
       {step === 'overview' ? (
-        <Link href="/portal/desk" className="p-back" onClick={() => haptic()}>
+        <Link href={deskHref()} className="p-back" onClick={() => haptic()}>
           <Icon name="arrowLeft" size={18} />Desk
         </Link>
       ) : (
@@ -785,6 +787,7 @@ function AskStep({ what, text, edited, price, priceLine, sharePrice, onEdit, onS
 function ChecklistStep({ checks, done, priceLine, onToggle, onPrice }: {
   checks: ReturnType<typeof checksFor>; done: CheckId[]; priceLine: string | null; onToggle: (id: CheckId) => void; onPrice: () => void;
 }) {
+  const deskHref = useDeskHref();
   const doneCount = checks.filter((c) => done.includes(c.id)).length;
   return (
     <>
@@ -815,7 +818,7 @@ function ChecklistStep({ checks, done, priceLine, onToggle, onPrice }: {
                     return isExternal(l.href) ? (
                       <a key={l.label} href={l.href} className={s.link} target="_blank" rel="noopener noreferrer" onClick={() => haptic()}>{l.label}</a>
                     ) : (
-                      <Link key={l.label} href={l.href} className={s.link} onClick={() => haptic()}>{l.label}</Link>
+                      <Link key={l.label} href={deskHref(l.href)} className={s.link} onClick={() => haptic()}>{l.label}</Link>
                     );
                   })}
                 </span>
