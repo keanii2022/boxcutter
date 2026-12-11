@@ -53,6 +53,7 @@
 .number input { font-size: 20px; font-variant-numeric: tabular-nums; }
 .number input[aria-invalid] { border-color: rgba(255, 99, 99, 0.5); }
 .problem { font-size: 13px; color: var(--p-red); margin-left: 2px; }
+.helper { font-size: 13px; color: var(--p-text-3); margin-left: 2px; font-variant-numeric: tabular-nums; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .empty { display: grid; justify-items: start; gap: 12px; }
@@ -66,13 +67,13 @@
 }
 @keyframes card-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
 .cardLabel { font: 700 10.5px/1 var(--p-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--p-text-3); }
-.bigPrice { font: 650 48px/1 var(--p-font); letter-spacing: -0.03em; color: var(--p-orange-soft); overflow-wrap: anywhere; }
+.bigPrice { font: 650 clamp(34px, 12vw, 48px)/1.05 var(--p-font); letter-spacing: -0.03em; color: var(--p-orange-soft); overflow-wrap: anywhere; }
 .bigPrice small { font-size: 17px; font-weight: 550; letter-spacing: 0; color: var(--p-text-2); }
 
 .math { display: grid; gap: 6px; margin-top: 6px; }
 .math div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
-.math dt { color: var(--p-text-2); min-width: 0; }
-.math dd { font-variant-numeric: tabular-nums; color: var(--p-text); text-align: right; }
+.math dt { color: var(--p-text-2); min-width: 0; overflow-wrap: anywhere; }
+.math dd { flex: none; font-variant-numeric: tabular-nums; color: var(--p-text); text-align: right; white-space: nowrap; }
 .mathRound { padding-top: 6px; border-top: 1px solid var(--p-hairline); font-weight: 600; }
 
 .segmented {
@@ -86,6 +87,23 @@
 .segmented button:active { transform: scale(0.96); }
 .segmented button[aria-checked="true"] { background: var(--p-orange); color: #160b00; }
 .hint { margin: 10px 4px 0; line-height: 1.45; }
+.inlineLink { color: var(--p-orange-soft); font-weight: 600; white-space: nowrap; }
+
+.units { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.unitsLabel { font-size: 14px; font-weight: 600; color: var(--p-text-2); margin: 0 2px; }
+
+.goal { padding-top: 10px; border-top: 1px solid var(--p-hairline); font-size: 14px; line-height: 1.6; color: var(--p-text-2); }
+.goal strong { color: var(--p-text); font-weight: 600; }
+.goalAmount {
+  padding: 1px 8px; border-radius: 8px; font-weight: 650; color: var(--p-orange-soft);
+  background: var(--p-orange-tint); border: 1px dashed rgba(255, 154, 60, 0.5);
+}
+.goalEdit { display: inline-flex; align-items: center; gap: 2px; font-weight: 650; color: var(--p-text); }
+.goalEdit input {
+  width: 6.5ch; padding: 1px 6px; border-radius: 8px; font: inherit; color: var(--p-text);
+  background: var(--p-surface-2); border: 1px solid var(--p-hairline-strong);
+}
+.goalEdit input[aria-invalid] { border-color: rgba(255, 99, 99, 0.5); }
 
 .week { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--p-radius); background: var(--p-surface); border: 1px solid var(--p-hairline); }
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -137,7 +155,8 @@
   background: none; border: 0; outline: none; color: var(--p-text);
   font-size: 17px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
 }
-.editHint { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--p-text-3); }
+.editHint { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12px; color: var(--p-text-3); }
+.reset { margin-left: auto; min-height: 32px; font-size: 13px; font-weight: 600; color: var(--p-orange-soft); }
 .chips + .card, .idea + .card { margin-top: 12px; }
 
 /* ---------- Checklist ---------- */
@@ -161,3 +180,7 @@
 .checkLine { font-size: 13px; line-height: 1.4; color: var(--p-text-2); }
 .checkLinks { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: 48px; }
 .link { min-height: 32px; display: inline-flex; align-items: center; font-size: 13.5px; font-weight: 600; color: var(--p-orange-soft); }
+.helpLine { margin: 16px 6px 0; font-size: 13px; line-height: 1.5; color: var(--p-text-2); }
+.helpLine a { color: var(--p-orange-soft); font-weight: 600; }
+
+.footnote { margin: 18px 6px 0; font-size: 12px; color: var(--p-text-3); text-align: center; }
