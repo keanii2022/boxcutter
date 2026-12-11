@@ -142,3 +142,7 @@
   .jack { display: grid; grid-template-columns: 1fr 380px; gap: 28px; align-items: center; }
   .jack > :last-child { margin-top: 0; }
 }
+.homeTip {
+  display: flex; align-items: center; justify-content: center; gap: 8px; margin: 22px 0 0;
+  font-size: 13.5px; color: var(--p-text-2);
+}

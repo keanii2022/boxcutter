@@ -18,6 +18,8 @@ const BUSINESS_MAX = 60;
 export function ToolsHub() {
   const { state, update } = usePortal();
   const [kindOpen, setKindOpen] = useState(false);
+  // iPhone Safari has no install prompt, so say how; the hub only renders in the browser.
+  const [homeTip] = useState(() => /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches);
   const user = state.user;
   const picked = Boolean(user?.kind);
   const kind = kindOf(user);
@@ -186,6 +188,13 @@ export function ToolsHub() {
           person={kind.person}
         />
       </section>
+
+      {homeTip && (
+        <p className={s.homeTip}>
+          <Icon name="phone" size={16} />
+          Keep these like an app: tap Share, then Add to Home Screen.
+        </p>
+      )}
 
       <p className={s.footer}>
         Everything you make stays on this phone until you sign up. General info,
