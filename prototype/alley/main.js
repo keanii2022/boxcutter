@@ -232,6 +232,7 @@ const promoUniforms = {
   uRoom: { value: new THREE.Vector4(0, -6, 0.5, 0) },
   uWallPanel: { value: new THREE.Vector4(0, 1, 1, 0) },
   uWallHold: { value: new THREE.Vector2(-1, 0) },
+  uSideScreen: { value: new THREE.Vector3(1, 0.5, 0) },
 };
 let promoReady = false;
 let promoWanted = true;
@@ -287,13 +288,15 @@ function wallScreenAt(clientX, clientY) {
   const py = ro.y + rd.y * t;
   const pz = ro.z + rd.z * t;
   const w = panel.z;
-  // SIDE_INSET and CEILING_ABOVE in goo-shaders.js.
-  const sideInset = 0.5;
-  if (rd.y > 0 && (panel.x + panel.y * 1.05 - ro.y) / rd.y < t) return -1;
+  // Mirrors roomWall in goo-shaders.js (CEILING_MARGIN there).
+  const side = promoUniforms.uSideScreen.value;
+  const ceilingY = Math.max(panel.x + panel.y, side.z + (panel.y * side.x) / 2) + panel.y * 0.06;
+  if (rd.y > 0 && (ceilingY - ro.y) / rd.y < t) return -1;
+  const sideW = w * side.x;
   const along = tile === 1 ? (px - room.x) / w + 0.5
-    : tile === 0 ? 1 - ((-(px - leftX) * s + (pz - room.y) * c) / w - sideInset)
-    : ((px - rightX) * s + (pz - room.y) * c) / w - sideInset;
-  const v = (py - panel.x) / panel.y;
+    : tile === 0 ? 1 - ((-(px - leftX) * s + (pz - room.y) * c) / sideW - side.y)
+    : ((px - rightX) * s + (pz - room.y) * c) / sideW - side.y;
+  const v = tile === 1 ? (py - panel.x) / panel.y : (py - side.z) / (panel.y * side.x) + 0.5;
   const margin = 0.12;
   return along > -margin && along < 1 + margin && v > -margin && v < 1 + margin ? tile : -1;
 }
@@ -2409,7 +2412,7 @@ function frame(now) {
 // It's a booth, not a hall: the back wall sits just behind the box and is exactly as wide as its
 // screen, so the side walls' screens start right at its edges with no dark gap at the corners. The
 // side walls then angle out so that, level with the box, they reach boothWidth of the view's edges.
-const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32 };
+const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneSideScale: 1.9, phoneSideInset: 0.2 };
 // Where the captions sit in the promo, as fractions of its height from the bottom.
 const PROMO_CAPTION = { top: 0.955, bottom: 0.815 };
 const PROMO_GAP_PX = 10;
@@ -2467,6 +2470,10 @@ function placePromo(dt) {
   const splay = Math.atan2(Math.max(0, viewHalfAtBox * PROMO_ROOM.boothWidth - boothHalf), boxSize * PROMO_ROOM.backGap);
   promoUniforms.uRoom.value.set(HOME_CAMERA.x, HOME_CAMERA.z - depth, boothHalf, composite.uFloorY.value);
   promoUniforms.uWallPanel.value.set(captionY - (height * (PROMO_CAPTION.top + PROMO_CAPTION.bottom)) / 2, height, width, splay);
+  // On a tall phone the side screens come forward and grow, so they frame the box like a booth.
+  const boxY = camera.position.y + (BOX_DISTANCE * pitchSin) / pitchCos;
+  if (camera.aspect < 1) promoUniforms.uSideScreen.value.set(PROMO_ROOM.phoneSideScale, PROMO_ROOM.phoneSideInset, boxY);
+  else promoUniforms.uSideScreen.value.set(1, 0.5, captionY - (height * (PROMO_CAPTION.top + PROMO_CAPTION.bottom)) / 2 + height / 2);
 }
 
 // The way in zooms the whole canvas around the box, so it needs to know where the box is on screen.
