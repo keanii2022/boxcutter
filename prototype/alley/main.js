@@ -2416,7 +2416,7 @@ function frame(now) {
 // side walls then angle out so that, level with the box, they reach boothWidth of the view's edges.
 // On a tall phone the back screen instead stands on the floor, phoneScreenHeight of the view tall, so
 // the box overlaps its lower half like a booth.
-const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneMaxAspect: 0.7, phoneScreenHeight: 0.34, phoneBoothWidth: 1.1, phoneSideScale: 1.5, phoneSideInset: 0 };
+const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneMaxAspect: 0.7, phoneScreenHeight: 0.4, phoneBoothWidth: 1.1, phoneSideScale: 1.1, phoneSideInset: 0.6 };
 // Where the captions sit in the promo, as fractions of its height from the bottom.
 const PROMO_CAPTION = { top: 0.955, bottom: 0.815 };
 const PROMO_GAP_PX = 10;
