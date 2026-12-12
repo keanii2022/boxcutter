@@ -137,7 +137,12 @@ export function SignIn() {
   const mailCode = async () => {
     if (!realSignIn) return true;
     setSending(true);
-    const { error } = await auth().signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
+    const { error } = await auth().signInWithOtp({ email: email.trim(), options: {
+        shouldCreateUser: true,
+        // Supabase's built-in mailer sends a sign-in link, not the code, until custom email is set up.
+        emailRedirectTo: `${window.location.origin}/portal/sign-in`,
+      },
+    });
     setSending(false);
     if (error) toast(error.status === 429 ? 'Too many codes for now. Try again in a few minutes.' : "Couldn't send the code. Try again.");
     return !error;
@@ -265,7 +270,7 @@ export function SignIn() {
                 ) : (
                   <button type="button" className={styles.resend} onClick={resend}>Resend code</button>
                 )}
-                {!realSignIn && <span className={styles.demoNote}>Demo: any 6 digits work</span>}
+                <span className={styles.demoNote}>{realSignIn ? 'Got a link instead? Tap it on this device.' : 'Demo: any 6 digits work'}</span>
               </div>
             </form>
           )}
