@@ -3985,3 +3985,68 @@ body.entering #lang {
   opacity: 0;
   pointer-events: none;
 }
+
+/* A booth wall's full video, opened by pressing and holding the wall. */
+#wall-film {
+  position: fixed;
+  inset: 0;
+  z-index: 190;
+  display: grid;
+  place-items: center;
+  background: rgba(6, 6, 8, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+#wall-film[hidden] { display: none; }
+#wall-film.open { opacity: 1; }
+#wall-film video {
+  height: min(100dvh, calc(100vw * 16 / 9));
+  aspect-ratio: 9 / 16;
+  max-width: 100vw;
+  object-fit: contain;
+  background: #000;
+  transform: scale(0.94);
+  transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+#wall-film.open video { transform: scale(1); }
+@media (min-width: 700px) {
+  #wall-film video { height: calc(100dvh - 48px); border-radius: 18px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+}
+#wall-film .close {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: #f4f2ef;
+  background: rgba(20, 20, 24, 0.7);
+  cursor: pointer;
+}
+#wall-film .close:focus-visible { outline: 2px solid #ffb062; outline-offset: 2px; }
+#wall-film .bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(244, 242, 239, 0.12);
+}
+#wall-film .bar span {
+  display: block;
+  height: 100%;
+  background: #ffb062;
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 0.25s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  #wall-film, #wall-film video { transition: none; }
+}

@@ -231,6 +231,7 @@ const promoUniforms = {
   uVideoOn: { value: 0 },
   uRoom: { value: new THREE.Vector4(0, -6, 0.5, 0) },
   uWallPanel: { value: new THREE.Vector4(0, 1, 1, 0) },
+  uWallHold: { value: new THREE.Vector2(-1, 0) },
 };
 let promoReady = false;
 let promoWanted = true;
@@ -247,6 +248,113 @@ if (reducedMotion) {
   window.addEventListener('pointerdown', playPromo, { capture: true });
   window.addEventListener('keydown', playPromo, { capture: true });
 }
+
+// --- Pressing and holding a booth wall opens that moment's full video, with sound.
+// Tiles run left to right: Monday's calls, Wednesday's leads, the month's money.
+const WALL_FILMS = ['media/promo/jack-monday.mp4', 'media/promo/jack-wednesday.mp4', 'media/promo/jack-month.mp4'];
+const WALL_HOLD_MS = 550;
+const WALL_HOLD_SLOP_PX = 12;
+const wallFilm = document.getElementById('wall-film');
+const wallFilmVideo = wallFilm.querySelector('video');
+const wallFilmBar = wallFilm.querySelector('.bar span');
+const wallRay = new THREE.Raycaster();
+const wallNdc = new THREE.Vector2();
+const wallHold = { tile: -1, start: 0, frame: 0, opened: false };
+
+// Mirrors roomWall() in goo-shaders.js: which wall screen (with a little margin) is under a point, or -1.
+function wallScreenAt(clientX, clientY) {
+  if (promoUniforms.uVideoOn.value < 0.5) return -1;
+  wallNdc.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
+  wallRay.setFromCamera(wallNdc, camera);
+  const { origin: ro, direction: rd } = wallRay.ray;
+  const room = promoUniforms.uRoom.value;
+  const panel = promoUniforms.uWallPanel.value;
+  const c = Math.cos(panel.w);
+  const s = Math.sin(panel.w);
+  const leftX = room.x - room.z;
+  const rightX = room.x + room.z;
+  let t = Infinity;
+  let tile = -1;
+  if (rd.z < 0) { t = (room.y - ro.z) / rd.z; tile = 1; }
+  const dl = rd.x * c + rd.z * s;
+  if (dl < 0) { const h = ((leftX - ro.x) * c + (room.y - ro.z) * s) / dl; if (h < t) { t = h; tile = 0; } }
+  const dr = -rd.x * c + rd.z * s;
+  if (dr < 0) { const h = (-(rightX - ro.x) * c + (room.y - ro.z) * s) / dr; if (h < t) { t = h; tile = 2; } }
+  if (tile < 0 || t < 0) return -1;
+  // A press on the floor's reflection of a wall doesn't count.
+  if (rd.y < 0 && (room.w - ro.y) / rd.y < t) return -1;
+  const px = ro.x + rd.x * t;
+  const py = ro.y + rd.y * t;
+  const pz = ro.z + rd.z * t;
+  const w = panel.z;
+  const along = tile === 1 ? (px - room.x) / w + 0.5
+    : tile === 0 ? 1 - (-(px - leftX) * s + (pz - room.y) * c) / w
+    : ((px - rightX) * s + (pz - room.y) * c) / w;
+  const v = (py - panel.x) / panel.y;
+  const margin = 0.12;
+  return along > -margin && along < 1 + margin && v > -margin && v < 1 + margin ? tile : -1;
+}
+
+function startWallHold(tile) {
+  wallHold.tile = tile;
+  wallHold.start = performance.now();
+  wallHold.opened = false;
+  const fill = () => {
+    const held = Math.min(1, (performance.now() - wallHold.start) / WALL_HOLD_MS);
+    promoUniforms.uWallHold.value.set(tile, held);
+    if (held < 1) { wallHold.frame = requestAnimationFrame(fill); return; }
+    wallHold.opened = true;
+    endWallHold();
+    openWallFilm(tile);
+  };
+  wallHold.frame = requestAnimationFrame(fill);
+}
+
+function endWallHold() {
+  cancelAnimationFrame(wallHold.frame);
+  wallHold.tile = -1;
+  promoUniforms.uWallHold.value.set(-1, 0);
+}
+
+function openWallFilm(tile) {
+  haptic(18);
+  window.bcTrack('wall_film_opened', { wall: ['monday', 'wednesday', 'month'][tile] });
+  wallFilmVideo.src = WALL_FILMS[tile];
+  wallFilmVideo.muted = false;
+  wallFilmBar.style.transform = 'scaleX(0)';
+  wallFilm.hidden = false;
+  requestAnimationFrame(() => wallFilm.classList.add('open'));
+  promo.pause();
+  wallFilmVideo.play().catch(() => {
+    // Some browsers refuse sound without a fresh tap; play muted rather than not at all.
+    wallFilmVideo.muted = true;
+    wallFilmVideo.play().catch(() => {});
+  });
+  wallFilm.querySelector('.close').focus({ preventScroll: true });
+}
+
+function closeWallFilm() {
+  if (wallFilm.hidden) return;
+  wallFilm.classList.remove('open');
+  wallFilmVideo.pause();
+  setTimeout(() => {
+    wallFilm.hidden = true;
+    wallFilmVideo.removeAttribute('src');
+    wallFilmVideo.load();
+  }, 260);
+  playPromo();
+}
+
+wallFilm.querySelector('.close').addEventListener('click', closeWallFilm);
+wallFilm.addEventListener('click', (event) => {
+  if (event.target === wallFilm) closeWallFilm();
+  else if (event.target === wallFilmVideo) wallFilmVideo.paused ? wallFilmVideo.play() : wallFilmVideo.pause();
+});
+window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeWallFilm(); });
+wallFilmVideo.addEventListener('timeupdate', () => {
+  wallFilmBar.style.transform = `scaleX(${wallFilmVideo.currentTime / (wallFilmVideo.duration || 1)})`;
+});
+wallFilmVideo.addEventListener('ended', () => setTimeout(closeWallFilm, 900));
 
 const goo = {
   uEnvMap: { value: envTarget.texture },
@@ -269,6 +377,7 @@ const goo = {
   uShiver: { value: 0 },
   uTight: { value: 0 },
   uSqueeze: { value: new THREE.Vector4(1, 0, 0, 0) },
+  uHeld: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
   uPull: { value: new THREE.Vector4() },
   uPullRadius: { value: 0.2 },
   uGrabA: { value: new THREE.Vector4(0, 0, 0, 0.28) },
@@ -708,6 +817,7 @@ function glideDeformers(dt) {
     pull.radius += (pull.radiusTarget - pull.radius) * glide(GLIDE_RATE.pullRadius, dt);
   }
 
+  updateHeldSqueezes(dt);
   if (Math.abs(squeeze.spring.x) < 0.01 && Math.abs(squeeze.spring.v) < 0.05) squeeze.axis.copy(squeeze.axisTarget);
   else squeeze.axis.lerp(squeeze.axisTarget, glide(GLIDE_RATE.squeezeAxis, dt)).normalize();
 
@@ -748,9 +858,12 @@ const GESTURE_PINCH = 4;
 const GESTURE_OFF_BOX = 5;
 // A finger on Jack in the chat room: dragging stretches him instead of moving the page.
 const GESTURE_JACK = 6;
+// A finger on a box that's holding a pinched shape: dragging turns it, a flick spins it, a tap lets go.
+const GESTURE_TURN = 7;
+const TURN_RADIANS_PER_PX = 0.012;
 const makeTouch = () => ({ id: -1, x: 0, y: 0, startX: 0, startY: 0, startTime: 0, lastStamp: 0, speed: 0, vx: 0, vy: 0 });
 const touches = [makeTouch(), makeTouch()];
-const pointer = { gesture: GESTURE_NONE, present: false, snapped: false, pinchStartDistance: 1, pinchStartAngle: 0, squirted: false, boxWidthPx: 170 };
+const pointer = { gesture: GESTURE_NONE, present: false, snapped: false, pinchStartDistance: 1, pinchStartAngle: 0, pinchBase: 0, squirted: false, boxWidthPx: 170 };
 let interacted = false;
 
 function setPointerNdc(x, y) {
@@ -849,23 +962,6 @@ function squirtTask(now) {
   popTask(x, y);
 }
 
-// x/y: where the task pops from (between the fingers, or the cursor for a touchpad pinch).
-function spreadSnap(now, x = (touches[0].x + touches[1].x) / 2, y = (touches[0].y + touches[1].y) / 2) {
-  pointer.squirted = true;
-  // Measure from here on, so the fingers staying apart doesn't stretch it straight back out.
-  pointer.pinchStartDistance = pinchDistance();
-  squeeze.target = 0;
-  retune(squeeze.spring, 'squeezeRelease');
-  jelly.squash.v += 1.4;
-  jelly.twist.v += randomBetween(-1.2, 1.2);
-  ripple(PINCH_RIPPLE_POINT, 0.03, now);
-  sound.snap(1);
-  sound.done();
-  haptic(25);
-  snapFlash(x, y);
-  popTask(x, y);
-}
-
 function updateSqueezeAxis() {
   const dx = touches[1].x - touches[0].x;
   const dy = touches[1].y - touches[0].y;
@@ -905,10 +1001,7 @@ function endPrimaryGesture(now) {
 canvas.addEventListener('pointerdown', (event) => {
   flushHaptic();
   sound.unlock();
-  if (shapeHeld) {
-    letGoOfHeldShape(event.clientX, event.clientY);
-    return;
-  }
+  if (holdingShape() && !boxTouchable()) letGoOfHeldShape();
   if (!interacted) window.bcTrack('box_touched');
   markInteracted();
   loadJack();
@@ -933,11 +1026,15 @@ canvas.addEventListener('pointerdown', (event) => {
     }
     endPrimaryGesture(now);
     pointer.gesture = GESTURE_PINCH;
+    // Whatever shape it holds stays put, and this pinch works on top of it like play-doh.
+    if (shapeHeld) bakeLiveSqueeze();
+    heldReleasing = false;
+    pointer.pinchBase = 0;
+    shapeHeld = false;
     pointer.pinchStartDistance = pinchDistance();
     pointer.pinchStartAngle = pinchAngle();
     pointer.boxWidthPx = boxWidthOnScreen();
     pointer.squirted = false;
-    pointer.spreadArmed = false;
     retune(squeeze.spring, 'squeeze');
     updateSqueezeAxis();
     return;
@@ -950,6 +1047,10 @@ canvas.addEventListener('pointerdown', (event) => {
   if (!boxTouchable() || !hitTestBox()) {
     const jackPoint = roomChatOpen && jackAlive ? grabPointOnJack(event.clientX, event.clientY) : null;
     pointer.gesture = jackPoint ? GESTURE_JACK : GESTURE_OFF_BOX;
+    if (!jackPoint && slot === 0) {
+      const wall = wallScreenAt(event.clientX, event.clientY);
+      if (wall !== -1) startWallHold(wall);
+    }
     if (jackPoint) {
       jack.grab(jackPoint);
       pointer.jackModelPerPx = JACK_TOP_MODEL / Math.max(1, roomFeet.y - roomHead.y);
@@ -960,6 +1061,13 @@ canvas.addEventListener('pointerdown', (event) => {
     return;
   }
   noteTouch(now);
+  if (holdingShape()) {
+    // Catching it stops any spin it had, so the finger turns it from where it is.
+    tossSpin.set(0, 0, 0);
+    spinFlung = false;
+    pointer.gesture = GESTURE_TURN;
+    return;
+  }
   pointer.gesture = GESTURE_PRESS;
   tryOn.until = 0;
   if (grab.mode === GRAB_REACH) releaseGrab('grabReach');
@@ -1002,12 +1110,16 @@ canvas.addEventListener('pointermove', (event) => {
     return;
   }
   if (slot === 0 && pointer.gesture === GESTURE_OFF_BOX) {
+    if (wallHold.tile !== -1 && Math.hypot(event.clientX - touch.startX, event.clientY - touch.startY) > WALL_HOLD_SLOP_PX) endWallHold();
+    if (wallHold.opened) return;
     if (event.pointerType !== 'mouse') dragScroll(event.clientY - touch.y, event.timeStamp / 1000 - touch.lastStamp);
     touch.x = event.clientX;
     touch.y = event.clientY;
     touch.lastStamp = event.timeStamp / 1000;
     return;
   }
+  const stepX = event.clientX - touch.x;
+  const stepY = event.clientY - touch.y;
   // Event timestamps, not frame time: several moves can land in one frame and would divide by ~0.
   const moved = Math.hypot(event.clientX - touch.x, event.clientY - touch.y);
   const stamp = event.timeStamp / 1000;
@@ -1027,11 +1139,10 @@ canvas.addEventListener('pointermove', (event) => {
     const pinched = distance < pointer.pinchStartDistance
       ? 1 - distance / pointer.pinchStartDistance
       : -(distance - pointer.pinchStartDistance) * SPREAD_GAIN / pointer.boxWidthPx;
-    squeeze.target = THREE.MathUtils.clamp(pinched, -SPREAD_MAX, SQUEEZE_MAX);
+    squeeze.target = THREE.MathUtils.clamp(pointer.pinchBase + pinched, -liveStretchMax(), SQUEEZE_MAX);
     if (squeeze.target >= SQUIRT_AT && !pointer.squirted) squirtTask(now);
-    // Stretched far enough, it's ready to pop a task, but holds the stretch until the fingers let go.
-    else if (squeeze.target <= -SPREAD_SNAP_AT) pointer.spreadArmed = true;
-    else if (squeeze.target > -SPREAD_SNAP_AT * 0.5) pointer.spreadArmed = false;
+    // At the end of one pinch's range, what it has so far is kept and the fingers keep stretching from there.
+    else if (squeeze.target <= -SPREAD_MAX * 0.95 && squeeze.spring.x < -1) pointer.pinchBase -= bakeLiveSqueeze();
     // Wrapped so turning past straight up doesn't jump a full circle.
     const turned = Math.atan2(Math.sin(pinchAngle() - pointer.pinchStartAngle), Math.cos(pinchAngle() - pointer.pinchStartAngle));
     pinchTwist = THREE.MathUtils.clamp(-turned * PINCH_TWIST_PER_RADIAN, -PINCH_TWIST_MAX, PINCH_TWIST_MAX);
@@ -1039,6 +1150,13 @@ canvas.addEventListener('pointermove', (event) => {
     return;
   }
   if (slot !== 0) return;
+  if (pointer.gesture === GESTURE_TURN) {
+    if (reducedMotion) return;
+    swipeEuler.set(stepY * TURN_RADIANS_PER_PX, stepX * TURN_RADIANS_PER_PX, 0);
+    tossQuat.premultiply(swipeTurn.setFromEuler(swipeEuler)).normalize();
+    swipeSpinSpeed = Math.max(swipeSpinSpeed, Math.hypot(stepX, stepY) * TURN_RADIANS_PER_PX * 60);
+    return;
+  }
   setPointerNdc(event.clientX, event.clientY);
   if (pointer.gesture === GESTURE_PRESS && Math.hypot(touch.x - touch.startX, touch.y - touch.startY) > 8) {
     pointer.gesture = GESTURE_DRAG;
@@ -1059,11 +1177,16 @@ function releasePointer(event) {
   const now = goo.uTime.value;
   const touch = touches[slot];
 
+  if (slot === 0) endWallHold();
+  // The hold already opened a video, so this let-go isn't also a tap.
+  if (slot === 0 && wallHold.opened) {
+    wallHold.opened = false;
+    pointer.gesture = GESTURE_NONE;
+  }
   if (pointer.gesture === GESTURE_PINCH) {
-    pointer.spreadArmed = false;
     const tossed = tossFromPinch(event.timeStamp / 1000);
-    // Not flung: the box keeps the shape it was pinched to until the next tap snaps it back.
-    if (!tossed && !pointer.squirted) {
+    // It keeps the shape it was pinched to, however far, flicked or not, until a tap lets it go.
+    if (!pointer.squirted) {
       shapeHeld = true;
     } else {
       squeeze.target = 0;
@@ -1072,6 +1195,10 @@ function releasePointer(event) {
       ripple(PINCH_RIPPLE_POINT, 0.018, now);
     }
     pinchTwist = 0;
+    pointer.gesture = GESTURE_NONE;
+  } else if (slot === 0 && pointer.gesture === GESTURE_TURN) {
+    if (Math.hypot(touch.x - touch.startX, touch.y - touch.startY) < 8) letGoOfHeldShape();
+    else flickHeldShape(touch, event.timeStamp / 1000);
     pointer.gesture = GESTURE_NONE;
   } else if (slot === 0 && pointer.gesture === GESTURE_PRESS) {
     // Tap: the dent springs back past flat and the whole body rings. Longer, faster presses ring harder.
@@ -1232,6 +1359,10 @@ function updateFingerResponse(now) {
   const shy = mood.excitement > 0.35;
   let reachScale = 1;
 
+  if (pointer.gesture === GESTURE_TURN) {
+    if (grab.mode === GRAB_REACH) releaseGrab('grabReach');
+    return;
+  }
   if (pointer.gesture === GESTURE_PINCH) {
     if (grab.mode === GRAB_REACH) releaseGrab('grabReach');
     jelly.twistTarget += pinchTwist;
@@ -1363,7 +1494,7 @@ function writeUniforms(t) {
   const grabExtent = grabLength > 0 ? root.length() + grabLength + grab.width : 0;
   // A long two-finger stretch, or a hard squeeze ballooning the sides, reaches past the resting bounds too.
   const squeezed = Math.max(0, Math.min(0.66, squeeze.spring.x));
-  const spreadExtent = BASE_BOUND_RADIUS * Math.max(1, 1 - Math.min(0, squeeze.spring.x) * 0.9, (1 + 0.3 * squeezed) / Math.sqrt(1 - squeezed));
+  const spreadExtent = BASE_BOUND_RADIUS * heldExtent() * Math.max(1, 1 - Math.min(0, squeeze.spring.x) * 0.9, (1 + 0.3 * squeezed) / Math.sqrt(1 - squeezed));
   goo.uBoundRadius.value = Math.max(spreadExtent, grabExtent);
 }
 
@@ -2382,9 +2513,70 @@ function tossFromPinch(stamp) {
   return true;
 }
 
+// A one-finger flick off a held shape spins it the way a two-finger toss does, minus the slingshot bonus.
+function flickHeldShape(touch, stamp) {
+  if (reducedMotion || stamp - touch.lastStamp > 0.08 || Math.hypot(touch.vx, touch.vy) < TOSS_MIN_SPEED) return;
+  tossSpin.y += touch.vx * TOSS_SPIN_PER_PX;
+  tossSpin.x += touch.vy * TOSS_SPIN_PER_PX;
+  if (tossSpin.length() > TOSS_MAX_SPIN) tossSpin.setLength(TOSS_MAX_SPIN);
+  sound.whoosh(Math.min(1, Math.hypot(touch.vx, touch.vy) / 2000));
+  haptic(12);
+}
+
 const PINCH_SQUEEZE_PER_PX = 0.012;
 
 let shapeHeld = false;
+// Earlier pinches the box keeps, newest first, each on its own axis in box space, like play-doh.
+// The live pinch moves in here when the next one starts, so every pinch builds on the last.
+const HELD_SLOTS = 8;
+// Past this much lengthening one way it runs off a phone screen, so stretching that way stops there;
+// other directions, or squashing it shorter first, still work.
+const HELD_MAX_LENGTH = 3.6;
+const HELD_RELEASE_RATE = 7;
+const heldSqueezes = [];
+let heldReleasing = false;
+const holdingShape = () => shapeHeld || (heldSqueezes.length > 0 && !heldReleasing);
+// How much longer the held layers have made it along one direction.
+const heldLengthAlong = (axis) => heldSqueezes.reduce((n, h) => n * Math.max(0.3, 1 - h.w * h.axis.dot(axis) ** 2), 1);
+const liveStretchMax = () => THREE.MathUtils.clamp(HELD_MAX_LENGTH / heldLengthAlong(squeeze.axisTarget) - 1, 0, SPREAD_MAX);
+// Returns the amount moved over, so a pinch still going can carry on from it without a jump.
+function bakeLiveSqueeze() {
+  const w = squeeze.spring.x;
+  squeeze.target -= w;
+  squeeze.spring.x = 0;
+  if (Math.abs(w) < 0.01) return w;
+  const newest = heldSqueezes[0];
+  // The same way again just lengthens (or flattens) that layer.
+  if (newest && Math.abs(newest.axis.dot(squeeze.axis)) > 0.97 && Math.sign(newest.w) === Math.sign(w)) {
+    newest.w = 1 - (1 - newest.w) * (1 - w);
+  } else {
+    heldSqueezes.unshift({ axis: squeeze.axis.clone(), w });
+    // Out of slots, the oldest two fold into one; it's long settled, so the small change in shape is hard to spot.
+    if (heldSqueezes.length > HELD_SLOTS) {
+      const oldest = heldSqueezes.pop();
+      const next = heldSqueezes[heldSqueezes.length - 1];
+      next.w = THREE.MathUtils.clamp(1 - (1 - next.w) * (1 - oldest.w), 1 - HELD_MAX_LENGTH, 0.66);
+    }
+  }
+  return w;
+}
+function updateHeldSqueezes(dt) {
+  if (heldReleasing) {
+    const keep = 1 - glide(HELD_RELEASE_RATE, dt);
+    for (let i = heldSqueezes.length - 1; i >= 0; i--) {
+      heldSqueezes[i].w *= keep;
+      if (Math.abs(heldSqueezes[i].w) < 0.004) heldSqueezes.splice(i, 1);
+    }
+    if (!heldSqueezes.length) heldReleasing = false;
+  }
+  goo.uHeld.value.forEach((slot, i) => {
+    const held = heldSqueezes[i];
+    if (held) slot.set(held.axis.x, held.axis.y, held.axis.z, held.w);
+    else slot.w = 0;
+  });
+}
+// How far past its resting size the held layers reach.
+const heldExtent = () => heldSqueezes.reduce((n, h) => n * (h.w < 0 ? 1 - h.w * 0.9 : (1 + 0.3 * h.w) / Math.sqrt(1 - h.w)), 1);
 // The box turns exactly as far as the fingers move on each swipe event, with no momentum of its own:
 // the touchpad's own coasting after the fingers lift carries it, so it feels glued to the fingers.
 const SWIPE_RADIANS_PER_PX = 0.008;
@@ -2447,22 +2639,30 @@ function stopFling() {
 const spinModeOn = () => performance.now() - lastSwipeAt < SPIN_MODE_HOLD_MS;
 
 // Pinching in squeezes, spreading stretches; the box springs back once the fingers stop.
+// Each touchpad pinch (until the fingers pause) builds on the shape the last one left.
+const PINCH_PAUSE_MS = 250;
+let lastPinchAt = -Infinity;
 function squeezeFromPinch(deltaY) {
-  squeeze.target = THREE.MathUtils.clamp(squeeze.target + deltaY * PINCH_SQUEEZE_PER_PX, -SPREAD_MAX, SQUEEZE_MAX * 0.9);
+  const at = performance.now();
+  if (at - lastPinchAt > PINCH_PAUSE_MS && shapeHeld) bakeLiveSqueeze();
+  lastPinchAt = at;
+  heldReleasing = false;
+  squeeze.target = THREE.MathUtils.clamp(squeeze.target + deltaY * PINCH_SQUEEZE_PER_PX, -liveStretchMax(), SQUEEZE_MAX * 0.9);
+  if (squeeze.target <= -SPREAD_MAX * 0.95 && squeeze.spring.x < -1) bakeLiveSqueeze();
   updateSqueezeAxis();
   shapeHeld = true;
 }
 
-// A pinch (phone or touchpad) leaves the box in whatever shape it was pinched to; the next tap or
-// click snaps it back.
-function letGoOfHeldShape(x = cursorX, y = cursorY) {
-  if (!shapeHeld) return;
+// A pinch (phone or touchpad) leaves the box in whatever shape it was pinched to; dragging or
+// flicking it spins it in that shape, and the next tap or click springs it back into a box.
+function letGoOfHeldShape() {
+  if (!holdingShape()) return;
   shapeHeld = false;
-  // Stretched far enough, it snaps back into a box and pops a task out.
-  if (squeeze.target <= -SPREAD_SNAP_AT) return spreadSnap(goo.uTime.value, x, y);
+  heldReleasing = true;
   retune(squeeze.spring, 'squeezeRelease');
-  // Same as letting go of a phone pinch: the squish as it springs back.
-  sound.squish(0.6 + Math.abs(squeeze.spring.x));
+  // Same as letting go of a phone pinch: the squish as it springs back, bigger the more it was worked.
+  sound.squish(Math.min(1.6, 0.6 + Math.abs(squeeze.spring.x) + 0.3 * heldSqueezes.length));
+  jelly.squash.v += Math.min(1.2, 0.3 * heldSqueezes.length);
   squeeze.target = 0;
 }
 let cursorX = window.innerWidth / 2;
