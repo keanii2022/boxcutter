@@ -12,7 +12,7 @@ import { createChat, readSavedChat } from './chat.js';
 import { createIdeas } from './ideas.js';
 import { createCorner } from './corner.js';
 import { createEntry } from './entry.js';
-import { startLanguage, onLangChange, t, retext } from './i18n.js';
+import { startLanguage, onLangChange, t, retext, currentLang } from './i18n.js';
 
 // Before anything writes text, so a returning Spanish visitor never sees English flash first.
 startLanguage();
@@ -213,7 +213,9 @@ const vec4Array = (count) => Array.from({ length: count }, () => new THREE.Vecto
 const promo = document.createElement('video');
 promo.className = 'promo-source';
 // The three moments of the week, each its own 9s loop, side by side (one decoder, always in step).
-promo.src = 'media/promo/jack-promo-walls.mp4';
+// Each language has its own cut, since the captions are burned into the picture.
+const promoFile = () => `media/promo/jack-promo-walls${currentLang() === 'es' ? '-es' : ''}.mp4`;
+promo.src = promoFile();
 promo.muted = true;
 promo.loop = true;
 promo.playsInline = true;
@@ -255,10 +257,22 @@ if (reducedMotion) {
   window.addEventListener('pointerdown', playPromo, { capture: true });
   window.addEventListener('keydown', playPromo, { capture: true });
 }
+// Switching language swaps the walls to the other cut at the same moment; the texture keeps the last
+// frame until the new file has one, so the walls never go dark in between.
+onLangChange(() => {
+  const at = promo.currentTime;
+  const wasPlaying = !promo.paused;
+  promo.src = promoFile();
+  promo.addEventListener('loadedmetadata', () => {
+    promo.currentTime = reducedMotion ? PROMO_STILL_AT : at;
+    if (wasPlaying) promo.play().catch(() => {});
+  }, { once: true });
+});
 
 // --- Pressing and holding a booth wall opens that moment's full video, with sound.
 // Tiles run left to right: Monday's calls, Wednesday's leads, the month's money.
-const WALL_FILMS = ['media/promo/jack-monday.mp4', 'media/promo/jack-wednesday.mp4', 'media/promo/jack-month.mp4'];
+const WALL_FILMS = ['monday', 'wednesday', 'month'];
+const wallFilmFile = (tile) => `media/promo/jack-${WALL_FILMS[tile]}${currentLang() === 'es' ? '-es' : ''}.mp4`;
 const WALL_HOLD_MS = 550;
 const WALL_HOLD_SLOP_PX = 12;
 const wallFilm = document.getElementById('wall-film');
@@ -303,8 +317,8 @@ function wallScreenAt(clientX, clientY) {
     : tile === 0 ? 1 - ((-(px - leftX) * s + (pz - room.y) * c) / sideW - side.y)
     : ((px - rightX) * s + (pz - room.y) * c) / sideW - side.y;
   if (tile !== 1 && view.w > 0) {
-    const q = Math.abs(px - view.x) / Math.max(view.y - pz, 1e-3);
-    along = (q - view.z) / (view.w - view.z);
+    const fromCorner = tile === 0 ? -(px - leftX) * s + (pz - room.y) * c : (px - rightX) * s + (pz - room.y) * c;
+    along = (fromCorner - view.x) / (view.y - view.x);
     if (tile === 0) along = 1 - along;
   }
   const v = tile === 1 ? (py - panel.x) / panel.y : (py - side.z) / (panel.y * side.x) + 0.5;
@@ -339,8 +353,8 @@ let wallFilmTimer = 0;
 function openWallFilm(tile) {
   clearTimeout(wallFilmTimer);
   haptic(18);
-  window.bcTrack('wall_film_opened', { wall: ['monday', 'wednesday', 'month'][tile] });
-  wallFilmVideo.src = WALL_FILMS[tile];
+  window.bcTrack('wall_film_opened', { wall: WALL_FILMS[tile] });
+  wallFilmVideo.src = wallFilmFile(tile);
   wallFilmVideo.muted = false;
   wallFilmBar.style.transform = 'scaleX(0)';
   wallFilm.hidden = false;
@@ -2539,7 +2553,10 @@ function placePromo(dt) {
   const backSlope = boothHalf / depth;
   const edgeSlope = tanHalf * camera.aspect;
   const span = edgeSlope - backSlope;
-  if (phone) promoUniforms.uSideView.value.set(HOME_CAMERA.x, HOME_CAMERA.z, backSlope + span * PROMO_ROOM.phoneSideInset, backSlope + span * PROMO_ROOM.phoneSideEnd);
+  // Where along the wall the screen starts and ends, picked as fractions of the view's width so it fills
+  // the wall on screen: a point d out from the back corner sits at (boothHalf + d·sin) / (depth − d·cos).
+  const fromCornerAt = (slope) => (slope * depth - boothHalf) / (Math.sin(splay) + slope * Math.cos(splay));
+  if (phone) promoUniforms.uSideView.value.set(fromCornerAt(backSlope + span * PROMO_ROOM.phoneSideInset), fromCornerAt(backSlope + span * PROMO_ROOM.phoneSideEnd), 0, 1);
   else promoUniforms.uSideView.value.set(0, 0, 0, 0);
 }
 
