@@ -70,6 +70,19 @@ vec3 roomAmbient(vec3 p, float w) {
   float nearBack = exp(-(p.z - uRoom.y) / (2.2 * w));
   return vec3(0.007, 0.0055, 0.0045) + warm * (0.03 + 0.22 * nearBack);
 }
+// The screens' orange light thrown onto the ceiling and floor: strongest along the foot and top of the
+// screen walls, fading out into the middle of the room and toward the camera.
+const vec3 SCREEN_GLOW = vec3(1.0, 0.42, 0.1);
+uniform float uGlowStrength;
+vec3 castGlow(vec3 p, float w) {
+  float c = cos(uWallPanel.w);
+  float s = sin(uWallPanel.w);
+  float toLeft = dot(p - vec3(uRoom.x - uRoom.z, 0.0, uRoom.y), vec3(c, 0.0, s));
+  float toRight = dot(p - vec3(uRoom.x + uRoom.z, 0.0, uRoom.y), vec3(-c, 0.0, s));
+  float toBack = p.z - uRoom.y;
+  float nearWall = exp(-min(toLeft, toRight) / (0.9 * w)) * 0.8 + exp(-toBack / (0.8 * w));
+  return SCREEN_GLOW * uGlowStrength * nearWall * exp(-toBack / (9.0 * w));
+}
 vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   vec3 leftCorner = vec3(uRoom.x - uRoom.z, 0.0, uRoom.y);
   vec3 rightCorner = vec3(uRoom.x + uRoom.z, 0.0, uRoom.y);
@@ -96,7 +109,7 @@ vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
     float leftEdge = dot(p - leftCorner, leftNormal);
     float rightEdge = dot(p - rightCorner, rightNormal);
     float edge = min(min(leftEdge, rightEdge), p.z - uRoom.y);
-    return ambient * (0.18 + 1.6 * exp(-edge / (0.12 * w)));
+    return ambient * (0.18 + 1.6 * exp(-edge / (0.12 * w))) + castGlow(p, w);
   }
   // Distance from the back corner, along the wall.
   float fromCorner = tile == 0.0 ? dot(p - leftCorner, vec3(-s, 0.0, c))
@@ -524,7 +537,7 @@ void main() {
       float grazing = pow(1.0 - abs(rd.y), 3.0);
       // Warm light pools where the floor meets the screen walls, the same glow the ceiling seams get.
       float seamGlow = 0.15 + 1.2 * exp(-seenT * length(rd.xz) / (0.12 * uWallPanel.z));
-      vec3 gloss = roomAmbient(floorPoint, uWallPanel.z) * seamGlow + seen * (0.32 + 0.6 * grazing);
+      vec3 gloss = roomAmbient(floorPoint, uWallPanel.z) * seamGlow + castGlow(floorPoint, uWallPanel.z) * 0.8 + seen * (0.32 + 0.6 * grazing);
       // The near floor sinks into the dark at the bottom of the screen.
       gloss *= smoothstep(0.0, 0.3, uv.y) * 0.7 + 0.3;
       floorCol = mix(floorCol, gloss, uVideoOn);

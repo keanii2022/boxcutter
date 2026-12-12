@@ -238,6 +238,7 @@ const promoUniforms = {
   uWallHold: { value: new THREE.Vector2(-1, 0) },
   uSideScreen: { value: new THREE.Vector4(1, 0.5, 0, 0) },
   uSideView: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uGlowStrength: { value: 0.12 },
 };
 let promoReady = false;
 let promoWanted = true;
@@ -1667,7 +1668,16 @@ function placeYoursLine() {
   // On a tall phone the small box sits low enough that following it would put the line over the back
   // screen, so there it stays up under the header, above the booth.
   const follow = ((1 - boxTop.y) / 2) * window.innerHeight;
-  const y = camera.aspect < PHONE_MAX_ASPECT ? Math.min(follow, window.innerHeight * YOURS_LINE_PHONE_TOP) : follow;
+  let y = follow;
+  if (camera.aspect < PHONE_MAX_ASPECT) y = Math.min(follow, window.innerHeight * YOURS_LINE_PHONE_TOP);
+  else if (camera.aspect < 1) {
+    // A portrait tablet: keep the line just above the back screen rather than over its words.
+    const room = promoUniforms.uRoom.value;
+    const panel = promoUniforms.uWallPanel.value;
+    boxTop.set(room.x, panel.x + panel.y, room.y).project(camera);
+    // Never up into the header, though.
+    y = Math.max(Math.min(follow, ((1 - boxTop.y) / 2) * window.innerHeight - YOURS_LINE_GAP), window.innerHeight * 0.11);
+  }
   yoursLineY = yoursLineY === null ? y : yoursLineY + (y - yoursLineY) * 0.04;
   yoursLine.style.top = `${yoursLineY.toFixed(1)}px`;
   boxTop.copy(goo.uCenter.value).project(camera);
@@ -1680,6 +1690,7 @@ const GLIMPSE_MS = 5600;
 const GLIMPSE_FADE_MS = 450;
 const YOURS_LINE_MS = 5000;
 const YOURS_LINE_PHONE_TOP = 0.15;
+const YOURS_LINE_GAP = 56;
 // The landing line stays on one message; more entries here would take turns.
 const YOURS_LINES = ['yours.price'];
 const YOURS_LINE_FADE_MS = 280;
