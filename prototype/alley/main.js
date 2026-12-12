@@ -2272,8 +2272,10 @@ function frame(now) {
 // share of the screen height tall (smaller if its caption wouldn't fit), the back wall sits a few
 // box-widths behind the box, and the back screen hangs so its caption lands in the biggest clear gap
 // above the box: under the top bar on phones, between the headline and the box on wide screens.
-// The side walls run forward from the back corners, opening only a little, so the box stands in a room.
-const PROMO_ROOM = { screenHeight: 0.46, backGap: 3.6, splay: THREE.MathUtils.degToRad(5) };
+// It's a booth, not a hall: the back wall sits just behind the box and the side walls run forward
+// close to the screen's edges, so the viewer is inside it with the box. boothWidth is the booth's
+// share of the view's width at the box; maxWidth caps it in screen-widths so wide screens stay a booth.
+const PROMO_ROOM = { screenHeight: 0.46, backGap: 1.6, splay: 0, boothWidth: 0.94, maxWidth: 3.2 };
 // Where the captions sit in the promo, as fractions of its height from the bottom.
 const PROMO_CAPTION = { top: 0.955, bottom: 0.815 };
 const PROMO_GAP_PX = 10;
@@ -2321,7 +2323,9 @@ function placePromo(dt) {
   const pitchSin = Math.sin(CAMERA_PITCH);
   // The camera rises a little once the way in opens, so this uses where it is now, not its home spot.
   const captionY = camera.position.y + (depth * (rayY * pitchCos + pitchSin)) / (pitchCos - rayY * pitchSin);
-  promoUniforms.uRoom.value.set(HOME_CAMERA.x, HOME_CAMERA.z - depth, width / 2, composite.uFloorY.value);
+  const viewHalfAtBox = BOX_DISTANCE * tanHalf * camera.aspect;
+  const boothHalf = Math.max(width / 2, Math.min(viewHalfAtBox * PROMO_ROOM.boothWidth, (width * PROMO_ROOM.maxWidth) / 2));
+  promoUniforms.uRoom.value.set(HOME_CAMERA.x, HOME_CAMERA.z - depth, boothHalf, composite.uFloorY.value);
   promoUniforms.uWallPanel.value.set(captionY - (height * (PROMO_CAPTION.top + PROMO_CAPTION.bottom)) / 2, height, width, PROMO_ROOM.splay);
 }
 

@@ -25,9 +25,9 @@ float hash12(vec2 p) {
 
 // The box stands in a room whose walls are the promo: three portrait screens (left, back, right),
 // one moment of the week each, tiled side by side in uVideo. uRoom = (centre x, back wall z, half
-// width, floor y); uWallPanel = (screen bottom y, height, width, splay). The back wall is exactly one
-// screen wide; the side walls hinge off its corners and open toward the camera by the splay angle
-// (0 = a square room), so the side screens turn to face the viewer instead of running edge-on.
+// width, floor y); uWallPanel = (screen bottom y, height, width, splay). The back wall can be wider
+// than its screen, which hangs in the middle; the side walls hinge off its corners and open toward the
+// camera by the splay angle (0 = square), each with its screen starting at the back corner.
 // Outside the screens the walls are near black, lit only by a soft spill from the nearest screen.
 const promoRoom = /* glsl */ `
 uniform sampler2D uVideo;
@@ -69,7 +69,7 @@ vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   float fromCorner = tile == 0.0 ? dot(p - leftCorner, vec3(-s, 0.0, c))
                    : tile == 2.0 ? dot(p - rightCorner, vec3(s, 0.0, c))
                    : min(p.x - leftCorner.x, rightCorner.x - p.x);
-  float along = tile == 1.0 ? (p.x - leftCorner.x) / (2.0 * uRoom.z)
+  float along = tile == 1.0 ? (p.x - uRoom.x) / w + 0.5
               : tile == 0.0 ? 1.0 - fromCorner / w
               : fromCorner / w;
   vec3 col = wallScreen(tile, vec2(along, (p.y - uWallPanel.x) / uWallPanel.y), bias);
