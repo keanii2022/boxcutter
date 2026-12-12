@@ -43,7 +43,7 @@ vec3 wallScreen(float tile, vec2 v, float bias) {
   // The promo's dark grey background is crushed to black so each screen melts into its wall.
   vec3 screen = max(texture2D(uVideo, atlas, bias).rgb - 0.055, 0.0) * 1.1 * e.x * e.y;
   // The app screens sit back a little so the page's own words over them stay easy to read.
-  screen *= mix(0.62, 1.0, smoothstep(0.78, 0.81, v.y));
+  screen *= mix(0.8, 1.0, smoothstep(0.78, 0.81, v.y));
   vec2 outside = max(max(-v, v - 1.0), 0.0) * vec2(1.0, 0.5625);
   vec3 spill = texture2D(uVideo, atlas, bias + 7.0).rgb * exp(-length(outside) * 5.0) * 0.32;
   return screen + spill;
@@ -62,7 +62,7 @@ vec3 roomAmbient(vec3 p, float w) {
   // Pulled toward the promo's orange so the room glows warm, not grey.
   vec3 warm = dot(average, vec3(0.333)) * vec3(1.25, 0.72, 0.38);
   float nearBack = exp(-(p.z - uRoom.y) / (2.2 * w));
-  return vec3(0.011, 0.0095, 0.009) + warm * (0.22 + 0.75 * nearBack);
+  return vec3(0.008, 0.007, 0.0065) + warm * (0.14 + 0.6 * nearBack);
 }
 vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   vec3 leftCorner = vec3(uRoom.x - uRoom.z, 0.0, uRoom.y);
@@ -108,7 +108,9 @@ vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   float ao = smoothstep(0.0, 0.35 * w, fromCorner) * 0.35 + 0.65;
   ao *= smoothstep(0.0, 0.4 * w, p.y - uRoom.w) * 0.4 + 0.6;
   ao *= smoothstep(0.0, 0.25 * w, ceilingY - p.y) * 0.35 + 0.65;
-  return (ambient + col * 0.9) * ao;
+  // A thin warm line down each back corner, like light catching the seam.
+  float seamGlow = exp(-fromCorner / (0.025 * w)) * smoothstep(0.0, 0.3 * w, p.y - uRoom.w);
+  return (ambient + col * 1.05) * ao + ambient * seamGlow * 2.5;
 }
 `;
 
