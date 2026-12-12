@@ -183,8 +183,6 @@ uniform vec3 uBulgeNeg;
 uniform float uShiver;
 uniform float uTight;
 uniform vec4 uSqueeze;
-// Earlier pinches the box was left holding, newest first (axis, amount), like play-doh keeping its shape.
-uniform vec4 uHeld[8];
 uniform vec4 uPull;
 uniform float uPullRadius;
 uniform vec4 uGrabA;
@@ -251,19 +249,6 @@ vec3 grabWarp(vec3 p, out float stretch) {
   return p - uGrabB.xyz * g;
 }
 
-// Pinch squeeze: shrink along the pinch axis and bulge the other two so volume holds.
-void squeezeWarp(inout vec3 p, inout float warpFix, vec4 sq) {
-  if (sq.w == 0.0) return;
-  float along = 1.0 - sq.w;
-  float across = inversesqrt(along);
-  float a = dot(p, sq.xyz);
-  // Pulled apart, the middle thins into a neck like taffy; squeezed, it balloons out between the fingers.
-  float middle = exp(-a * a / (along * along) * 3.0);
-  float neck = 1.0 - 0.38 * clamp(-sq.w, 0.0, 1.0) * middle + 0.3 * clamp(sq.w, 0.0, 1.0) * middle;
-  p = sq.xyz * (a / along) + (p - sq.xyz * a) / (across * neck);
-  warpFix *= min(along, across * neck);
-}
-
 float boxShape(vec3 p) {
   float stretch;
   p = grabWarp(p, stretch);
@@ -281,9 +266,17 @@ float boxShape(vec3 p) {
   p.xz /= squashXZ;
   float warpFix = min(squashY, squashXZ) / (stretch * (1.0 + length(uShear) * 1.6 + abs(uTwist) * 0.5));
 
-  // The live pinch is undone first, then the held ones newest to oldest, so each lands on the shape before it.
-  squeezeWarp(p, warpFix, uSqueeze);
-  for (int i = 0; i < 8; i++) squeezeWarp(p, warpFix, uHeld[i]);
+  // Pinch squeeze: shrink along the pinch axis and bulge the other two so volume holds.
+  if (uSqueeze.w != 0.0) {
+    float along = 1.0 - uSqueeze.w;
+    float across = inversesqrt(along);
+    float a = dot(p, uSqueeze.xyz);
+    // Pulled apart, the middle thins into a neck like taffy; squeezed, it balloons out between the fingers.
+    float middle = exp(-a * a / (along * along) * 3.0);
+    float neck = 1.0 - 0.38 * clamp(-uSqueeze.w, 0.0, 1.0) * middle + 0.3 * clamp(uSqueeze.w, 0.0, 1.0) * middle;
+    p = uSqueeze.xyz * (a / along) + (p - uSqueeze.xyz * a) / (across * neck);
+    warpFix *= min(along, across * neck);
+  }
 
   float tight = uTight;
   vec3 b = vec3(0.42 + 0.08 * uSlump, 0.42 - 0.19 * uSlump, 0.42 + 0.08 * uSlump) * uBreath * (1.0 - 0.07 * tight);
