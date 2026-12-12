@@ -396,6 +396,13 @@
     <span aria-live="polite"></span>
     <button type="button" aria-pressed="true">on</button>
   </div>
+  <div id="wall-film" hidden>
+    <video playsinline preload="none"></video>
+    <button type="button" class="close" aria-label="Close" data-t-attr="aria-label:a11y.close">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <div class="bar" aria-hidden="true"><span></span></div>
+  </div>
   <script type="module" src="main.js"></script>
 </body>
 </html>
