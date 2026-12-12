@@ -4,12 +4,13 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { newId, nowIso, usePortal } from '@/lib/portal/store';
 import { demoState } from '@/lib/portal/seed';
-import { accountInfo, taskInfo } from '@/lib/portal/catalog';
+import { accountLabel, taskLabel } from '@/lib/portal/catalog';
 import { cyclePrice, money, planFor, planPrice } from '@/lib/portal/pricing';
 import type { GoalPick, Onboarding, PortalUser } from '@/lib/portal/types';
 import type { StepProps } from './steps';
 import { Button } from '../ui';
 import { Icon } from '../Icon';
+import { getLang, useLang } from '@/lib/portal/lang';
 import s from './Done.module.css';
 
 const SPARKS = 12;
@@ -18,6 +19,7 @@ const GOALS: Record<GoalPick, string> = { money: 'More money', time: 'More time'
 const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 const looksLikePhone = (v: string) => v.replace(/\D/g, '').length >= 10;
 
+// Keani reads these, so the labels and picks go in English whatever the portal's language.
 // Rows for the same /api/plan email the site chat sends, so a portal sign-up lands in Keani's inbox the same way.
 function planRows(ob: Onboarding, user: PortalUser | null, contact: string) {
   const pick = planFor(ob.callsPerDay);
@@ -33,8 +35,8 @@ function planRows(ob: Onboarding, user: PortalUser | null, contact: string) {
     Work: user?.kind ?? '',
     Contact: contact,
     Wants: ob.goal ? GOALS[ob.goal] : '',
-    'Off their plate': ob.tasks.map((t) => taskInfo(t).label).join(', '),
-    Accounts: ob.accounts.map((a) => accountInfo(a).label).join(', ') || 'None picked',
+    'Off their plate': ob.tasks.map((t) => taskLabel(t, 'en')).join(', '),
+    Accounts: ob.accounts.map((a) => accountLabel(a, 'en')).join(', ') || 'None picked',
     Plan: plan,
     Signed: ob.signedName ? `Yes, as ${ob.signedName}` : 'No',
     From: 'Portal sign-up',
@@ -50,12 +52,13 @@ export function PlanRequest({ ob }: StepProps) {
   const [contact, setContact] = useState(user?.email && !user.email.endsWith('.example') ? user.email : '');
   const [stage, setStage] = useState<'ask' | 'sending' | 'sent'>(state.planRequest ? 'sent' : 'ask');
   const [problem, setProblem] = useState('');
+  const { tx } = useLang();
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
     const value = contact.trim();
     if (!looksLikeEmail(value) && !looksLikePhone(value)) {
-      setProblem('A phone number or email, so Keani can reach you.');
+      setProblem(tx('A phone number or email, so Keani can reach you.', 'Un teléfono o correo, para que Keani te pueda contactar.'));
       return;
     }
     setProblem('');
@@ -64,12 +67,12 @@ export function PlanRequest({ ob }: StepProps) {
       const res = await fetch('/api/plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: `portal-${newId()}`, plan: planRows(ob, user, value), facts: {}, transcript: [], final: true, booked: false, lang: 'en' }),
+        body: JSON.stringify({ id: `portal-${newId()}`, plan: planRows(ob, user, value), facts: {}, transcript: [], final: true, booked: false, lang: getLang() }),
       });
       if (!res.ok) throw new Error(String(res.status));
     } catch {
       setStage('ask');
-      setProblem('That didn’t go through. Check your connection and try again.');
+      setProblem(tx('That didn’t go through. Check your connection and try again.', 'No se pudo enviar. Revisa tu conexión e inténtalo otra vez.'));
       return;
     }
     update((st) => ({ ...st, planRequest: { at: nowIso(), contact: value, user: st.user } }));
@@ -86,17 +89,17 @@ export function PlanRequest({ ob }: StepProps) {
     return (
       <form className={s.done} onSubmit={send} noValidate>
         <div className={s.hero}>
-          <h1 className="p-title">Where can Keani reach you?</h1>
+          <h1 className="p-title">{tx('Where can Keani reach you?', '¿Dónde te puede contactar Keani?')}</h1>
           <p className={`p-body-2 ${s.lede}`}>
-            Keani reads every plan and gets back to you within a day to set Jack up with you.
+            {tx('Keani reads every plan and gets back to you within a day to set Jack up with you.', 'Keani lee cada plan y te responde en menos de un día para preparar a Jack contigo.')}
           </p>
           <label className={s.contact}>
-            <span className={s.contactLabel}>Phone or email</span>
+            <span className={s.contactLabel}>{tx('Phone or email', 'Teléfono o correo')}</span>
             <input
               className="p-field"
               value={contact}
               onChange={(e) => { setContact(e.target.value); setProblem(''); }}
-              placeholder="(415) 555-0123 or you@email.com"
+              placeholder={tx('(415) 555-0123 or you@email.com', '(415) 555-0123 o tu@correo.com')}
               autoComplete="email"
               inputMode="email"
               aria-invalid={Boolean(problem)}
@@ -107,7 +110,7 @@ export function PlanRequest({ ob }: StepProps) {
         </div>
         <div className="p-step-footer">
           <Button block icon="arrowRight" type="submit" disabled={stage === 'sending'}>
-            {stage === 'sending' ? 'Sending…' : 'Send my plan to Keani'}
+            {stage === 'sending' ? tx('Sending…', 'Enviando…') : tx('Send my plan to Keani', 'Enviar mi plan a Keani')}
           </Button>
         </div>
       </form>
@@ -124,15 +127,15 @@ export function PlanRequest({ ob }: StepProps) {
           ))}
           <span className={s.mark}><Icon name="check" size={34} stroke={2.4} /></span>
         </div>
-        <h1 className="p-title">Got it{user?.firstName ? `, ${user.firstName}` : ''}.</h1>
+        <h1 className="p-title">{tx('Got it', 'Listo')}{user?.firstName ? `, ${user.firstName}` : ''}.</h1>
         <p className={`p-body-2 ${s.lede}`}>
-          Keani will reach out within a day. While you wait, look around a sample desk: a made-up dog groomer, so you can see what Jack does all day.
+          {tx('Keani will reach out within a day. While you wait, look around a sample desk: a made-up dog groomer, so you can see what Jack does all day.', 'Keani te contacta en menos de un día. Mientras, date una vuelta por un escritorio de muestra: una estética canina inventada, para que veas lo que Jack hace todo el día.')}
         </p>
       </div>
       <div className={`p-step-footer ${s.twoButtons}`}>
-        <Button block icon="arrowRight" onClick={sampleDesk}>See a sample desk</Button>
+        <Button block icon="arrowRight" onClick={sampleDesk}>{tx('See a sample desk', 'Ver un escritorio de muestra')}</Button>
         {/* The site is plain HTML served at /, outside the Next app, so this is a full page load on purpose. */}
-        <a className="p-btn p-btn--ghost p-btn--block" href="/">Back to the site</a>
+        <a className="p-btn p-btn--ghost p-btn--block" href="/">{tx('Back to the site', 'Volver al sitio')}</a>
       </div>
     </div>
   );

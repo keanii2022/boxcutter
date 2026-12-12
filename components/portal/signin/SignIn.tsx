@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { usePortal } from '@/lib/portal/store';
+import { both, tr, useLang } from '@/lib/portal/lang';
 import { auth, realSignIn, signedInAs } from '@/lib/portal/auth';
 import { demoState, freshClient } from '@/lib/portal/seed';
 import { carryToolsInto } from '@/lib/portal/tools/publicTools';
@@ -30,6 +31,7 @@ export function SignIn() {
   const router = useRouter();
   const toast = useToast();
   const { state, update } = usePortal();
+  const { tx, txt } = useLang();
   const [stage, setStage] = useState<Stage>('choose');
   const [direction, setDirection] = useState<'forward' | 'back'>('forward');
   const [email, setEmail] = useState('');
@@ -39,7 +41,7 @@ export function SignIn() {
   const [resendIn, setResendIn] = useState(RESEND_SECONDS);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [sending, setSending] = useState(false);
-  const [codeError, setCodeError] = useState('Enter all 6 digits.');
+  const [codeError, setCodeError] = useState(() => both('Enter all 6 digits.', 'Escribe los 6 dígitos.'));
 
   const go = (next: Stage) => {
     setDirection(ORDER.indexOf(next) > ORDER.indexOf(stage) ? 'forward' : 'back');
@@ -92,7 +94,7 @@ export function SignIn() {
     if (!realSignIn) return;
     const params = new URLSearchParams(window.location.search);
     if (params.has('error_description')) {
-      toast("Google sign-in didn't finish. Try again.");
+      toast(tr('Google sign-in didn’t finish. Try again.', 'No se terminó de entrar con Google. Inténtalo otra vez.'));
       return;
     }
     if (!params.has('code')) return;
@@ -131,7 +133,7 @@ export function SignIn() {
     });
     if (error) {
       setGoogleBusy(false);
-      toast("Couldn't reach Google. Try again.");
+      toast(tx('Couldn’t reach Google. Try again.', 'No pudimos conectar con Google. Inténtalo otra vez.'));
     }
   };
 
@@ -145,7 +147,9 @@ export function SignIn() {
       },
     });
     setSending(false);
-    if (error) toast(error.status === 429 ? 'Too many codes for now. Try again in a few minutes.' : "Couldn't send the code. Try again.");
+    if (error) toast(error.status === 429
+      ? tx('Too many codes for now. Try again in a few minutes.', 'Demasiados códigos por ahora. Inténtalo en unos minutos.')
+      : tx('Couldn’t send the code. Try again.', 'No se pudo enviar el código. Inténtalo otra vez.'));
     return !error;
   };
 
@@ -164,19 +168,21 @@ export function SignIn() {
     setInvalid(false);
     if (!(await mailCode())) return;
     setResendIn(RESEND_SECONDS);
-    toast(`New code sent to ${email.trim()}`);
+    toast(tx(`New code sent to ${email.trim()}`, `Código nuevo enviado a ${email.trim()}`));
   };
 
   const verify = async (digits: string[]) => {
     if (digits.some((d) => !d)) {
-      setCodeError('Enter all 6 digits.');
+      setCodeError(both('Enter all 6 digits.', 'Escribe los 6 dígitos.'));
       return shake();
     }
     haptic(14);
     if (realSignIn) {
       const { data, error } = await auth().verifyOtp({ email: email.trim(), token: digits.join(''), type: 'email' });
       if (error || !data.user) {
-        setCodeError(error?.status === 429 ? 'Too many tries. Wait a minute, then try again.' : "That code didn't work. Check it, or send a new one.");
+        setCodeError(error?.status === 429
+          ? both('Too many tries. Wait a minute, then try again.', 'Demasiados intentos. Espera un minuto y vuelve a intentar.')
+          : both('That code didn’t work. Check it, or send a new one.', 'Ese código no funcionó. Revísalo o pide uno nuevo.'));
         return shake();
       }
     }
@@ -198,8 +204,8 @@ export function SignIn() {
     <main className={`p-screen p-screen--bare ${styles.screen}`}>
       <header className={styles.hero} data-compact={compact || undefined}>
         <span className={styles.mark}><Icon name="box" size={34} stroke={2} /></span>
-        <h1 className={styles.title}>Your Jack, in your pocket.</h1>
-        <p className={`p-body-2 ${styles.lede}`}>See what&apos;s waiting, OK it in a tap, pause him anytime.</p>
+        <h1 className={styles.title}>{tx('Your Jack, in your pocket.', 'Tu Jack, en tu bolsillo.')}</h1>
+        <p className={`p-body-2 ${styles.lede}`}>{tx('See what’s waiting, OK it in a tap, pause him anytime.', 'Ve lo que espera, dale tu OK con un toque, páusalo cuando quieras.')}</p>
       </header>
 
       {/* +2 covers the card's top and bottom border. */}
@@ -218,10 +224,10 @@ export function SignIn() {
                 onClick={() => { haptic(); continueWithGoogle(); }}
                 disabled={googleBusy}
               >
-                {googleBusy ? <span className={styles.spinner} aria-label="Signing in" /> : <><GMark /> Continue with Google</>}
+                {googleBusy ? <span className={styles.spinner} aria-label={tx('Signing in', 'Entrando')} /> : <><GMark /> {tx('Continue with Google', 'Seguir con Google')}</>}
               </button>
-              <div className={styles.or} aria-hidden="true"><span>or</span></div>
-              <Button variant="secondary" block icon="mail" onClick={() => go('email')}>Continue with email</Button>
+              <div className={styles.or} aria-hidden="true"><span>{tx('or', 'o')}</span></div>
+              <Button variant="secondary" block icon="mail" onClick={() => go('email')}>{tx('Continue with email', 'Seguir con correo')}</Button>
             </div>
           )}
 
@@ -229,8 +235,8 @@ export function SignIn() {
             <form className={styles.stack} onSubmit={sendCode} noValidate>
               <BackButton onClick={() => go('choose')} />
               <div className={styles.faceHead}>
-                <h2 className="p-title-m">What&apos;s your email?</h2>
-                <p className="p-small">I&apos;ll send you a 6-digit code. Nothing to remember.</p>
+                <h2 className="p-title-m">{tx('What’s your email?', '¿Cuál es tu correo?')}</h2>
+                <p className="p-small">{tx('I’ll send you a 6-digit code. Nothing to remember.', 'Te mando un código de 6 dígitos. Nada que recordar.')}</p>
               </div>
               <input
                 className={`p-field ${styles.emailField}`}
@@ -240,38 +246,38 @@ export function SignIn() {
                 autoCapitalize="none"
                 spellCheck={false}
                 enterKeyHint="send"
-                placeholder="you@business.com"
-                aria-label="Email"
+                placeholder={tx('you@business.com', 'tu@negocio.com')}
+                aria-label={tx('Email', 'Correo')}
                 aria-invalid={invalid || undefined}
                 data-invalid={invalid || undefined}
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setInvalid(false); }}
                 autoFocus
               />
-              {invalid && <p className={styles.error} role="alert">That email doesn&apos;t look quite right.</p>}
+              {invalid && <p className={styles.error} role="alert">{tx('That email doesn’t look quite right.', 'Ese correo no se ve del todo bien.')}</p>}
               <button type="submit" className="p-btn p-btn--primary p-btn--block" onClick={() => haptic()} disabled={sending}>
-                {sending ? 'Sending…' : 'Send code'}
+                {sending ? tx('Sending…', 'Enviando…') : tx('Send code', 'Enviar código')}
               </button>
             </form>
           )}
 
           {stage === 'code' && (
             <form className={styles.stack} onSubmit={(e) => { e.preventDefault(); verify(code); }} noValidate>
-              <BackButton onClick={() => go('email')} label="Change email" />
+              <BackButton onClick={() => go('email')} label={tx('Change email', 'Cambiar correo')} />
               <div className={styles.faceHead}>
-                <h2 className="p-title-m">Check your email</h2>
-                <p className="p-small">I sent a code to <strong className={styles.sentTo}>{email.trim()}</strong></p>
+                <h2 className="p-title-m">{tx('Check your email', 'Revisa tu correo')}</h2>
+                <p className="p-small">{tx('I sent a code to ', 'Te mandé un código a ')}<strong className={styles.sentTo}>{email.trim()}</strong></p>
               </div>
               <CodeInput digits={code} onChange={onCodeChange} invalid={invalid} />
-              {invalid && <p className={styles.error} role="alert">{codeError}</p>}
-              <button type="submit" className="p-btn p-btn--primary p-btn--block" onClick={() => haptic()}>Continue</button>
+              {invalid && <p className={styles.error} role="alert">{txt(codeError)}</p>}
+              <button type="submit" className="p-btn p-btn--primary p-btn--block" onClick={() => haptic()}>{tx('Continue', 'Seguir')}</button>
               <div className={styles.codeFoot}>
                 {resendIn > 0 ? (
-                  <span className={styles.resendWait}>Resend code in 0:{String(resendIn).padStart(2, '0')}</span>
+                  <span className={styles.resendWait}>{tx('Resend code in', 'Reenviar código en')} 0:{String(resendIn).padStart(2, '0')}</span>
                 ) : (
-                  <button type="button" className={styles.resend} onClick={resend}>Resend code</button>
+                  <button type="button" className={styles.resend} onClick={resend}>{tx('Resend code', 'Reenviar código')}</button>
                 )}
-                <span className={styles.demoNote}>{realSignIn ? 'Got a link instead? Tap it on this device.' : 'Demo: any 6 digits work'}</span>
+                <span className={styles.demoNote}>{realSignIn ? tx('Got a link instead? Tap it on this device.', '¿Te llegó un enlace? Tócalo en este dispositivo.') : tx('Demo: any 6 digits work', 'Demo: sirve cualquier código de 6 dígitos')}</span>
               </div>
             </form>
           )}
@@ -283,8 +289,8 @@ export function SignIn() {
                   <path d="M5 12.5 10 17.5 19 7.5" pathLength={1} />
                 </svg>
               </span>
-              <p className="p-title-m">You&apos;re in</p>
-              <p className="p-small">Setting things up for you…</p>
+              <p className="p-title-m">{tx('You’re in', 'Ya entraste')}</p>
+              <p className="p-small">{tx('Setting things up for you…', 'Preparando todo para ti…')}</p>
             </div>
           )}
         </div>
@@ -292,17 +298,18 @@ export function SignIn() {
 
       <p className={styles.fine}>
         <Icon name="lock" size={14} />
-        No passwords. Keani never sees your accounts&apos; passwords.
+        {tx('No passwords. Keani never sees your accounts’ passwords.', 'Sin contraseñas. Keani nunca ve las contraseñas de tus cuentas.')}
       </p>
     </main>
   );
 }
 
-function BackButton({ onClick, label = 'Back' }: { onClick: () => void; label?: string }) {
+function BackButton({ onClick, label }: { onClick: () => void; label?: string }) {
+  const { tx } = useLang();
   return (
     <button type="button" className={styles.back} onClick={() => { haptic(); onClick(); }}>
       <Icon name="arrowLeft" size={17} />
-      {label}
+      {label ?? tx('Back', 'Atrás')}
     </button>
   );
 }

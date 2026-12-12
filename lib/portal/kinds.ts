@@ -1,6 +1,7 @@
 // Every kind of work someone can pick at sign-up, plus the words that change with it.
 // `trade` is the nearest of the four sample sets the desk's demo wording is written for;
 // `visit` and `person` let shared templates (like the reply helper) talk the owner's language.
+import { tr } from './lang';
 import { tradeOf } from './trades';
 import type { PortalUser, Trade } from './types';
 
@@ -95,6 +96,156 @@ const GROUPS: [group: string, trade: Trade, rows: Row[]][] = [
 export const KINDS: Kind[] = GROUPS.flatMap(([group, trade, rows]) =>
   rows.map(([label, visit, person, own]) => ({ label, group, trade: own ?? trade, visit, person })));
 
+// Spanish names for the labels and groups above. The English label stays the key: it's what gets saved
+// and what the tools match on, so only the words shown on screen change.
+const SPANISH: Record<string, string> = {
+  'Home services': 'Servicios para el hogar',
+  'Cleaning': 'Limpieza',
+  'Outdoor': 'Exteriores',
+  'Pets': 'Mascotas',
+  'Beauty': 'Belleza',
+  'Health and wellness': 'Salud y bienestar',
+  'Fitness': 'Ejercicio',
+  'Food and drink': 'Comida y bebida',
+  'Shops and makers': 'Tiendas y artesanos',
+  'Auto': 'Autos',
+  'Events and creative': 'Eventos y creativos',
+  'Lessons and care': 'Clases y cuidado',
+  'Professional': 'Profesionales',
+  'Idea': 'Idea',
+  'Other': 'Otro',
+  'Handyman': 'Reparaciones del hogar',
+  'Plumbing': 'Plomería',
+  'Electrical': 'Electricidad',
+  'Painting': 'Pintura',
+  'Roofing': 'Techos',
+  'HVAC': 'Aire acondicionado y calefacción',
+  'Carpentry': 'Carpintería',
+  'Flooring': 'Pisos',
+  'Remodeling': 'Remodelación',
+  'General contractor': 'Contratista general',
+  'Locksmith': 'Cerrajería',
+  'Appliance repair': 'Reparación de electrodomésticos',
+  'Moving': 'Mudanzas',
+  'Junk removal': 'Retiro de basura',
+  'Pest control': 'Control de plagas',
+  'Solar install': 'Instalación solar',
+  'Pressure washing': 'Lavado a presión',
+  'Garage doors': 'Puertas de garaje',
+  'Window install': 'Instalación de ventanas',
+  'Pool service': 'Mantenimiento de albercas',
+  'Tile and stone': 'Azulejo y piedra',
+  'House cleaning': 'Limpieza de casas',
+  'Office cleaning': 'Limpieza de oficinas',
+  'Move-out cleaning': 'Limpieza de mudanza',
+  'Carpet cleaning': 'Limpieza de alfombras',
+  'Window cleaning': 'Limpieza de ventanas',
+  'Airbnb turnover': 'Limpieza de Airbnb',
+  'Laundry and ironing': 'Lavandería y planchado',
+  'Car detailing': 'Detallado de autos',
+  'Organizing': 'Organización',
+  'Landscaping': 'Jardinería',
+  'Lawn care': 'Cuidado de pasto',
+  'Tree service': 'Servicio de árboles',
+  'Gardening': 'Jardines',
+  'Irrigation': 'Riego',
+  'Fencing': 'Cercas',
+  'Snow removal': 'Retiro de nieve',
+  'Hardscaping': 'Patios y muros',
+  'Pet grooming': 'Estética de mascotas',
+  'Dog walking': 'Paseo de perros',
+  'Pet sitting': 'Cuidado de mascotas',
+  'Dog training': 'Entrenamiento de perros',
+  'Boarding and daycare': 'Hotel y guardería de mascotas',
+  'Mobile vet': 'Veterinario a domicilio',
+  'Hair salon': 'Salón de belleza',
+  'Barber': 'Barbería',
+  'Nails': 'Uñas',
+  'Lashes and brows': 'Pestañas y cejas',
+  'Makeup artist': 'Maquillaje',
+  'Skin care': 'Cuidado de la piel',
+  'Tattoo': 'Tatuajes',
+  'Piercing': 'Perforaciones',
+  'Waxing': 'Depilación',
+  'Braiding': 'Trenzas',
+  'Spray tan': 'Bronceado en spray',
+  'Massage': 'Masajes',
+  'Chiropractor': 'Quiropráctico',
+  'Physical therapy': 'Fisioterapia',
+  'Acupuncture': 'Acupuntura',
+  'Dentist': 'Dentista',
+  'Therapist': 'Terapeuta',
+  'Nutritionist': 'Nutriólogo',
+  'Med spa': 'Spa médico',
+  'Home care': 'Cuidado en casa',
+  'Doula': 'Doula',
+  'Personal trainer': 'Entrenador personal',
+  'Yoga studio': 'Estudio de yoga',
+  'Pilates': 'Pilates',
+  'Martial arts': 'Artes marciales',
+  'Gym': 'Gimnasio',
+  'Dance studio': 'Estudio de baile',
+  'Swim lessons': 'Clases de natación',
+  'Restaurant': 'Restaurante',
+  'Cafe': 'Cafetería',
+  'Bakery': 'Panadería',
+  'Food truck': 'Food truck',
+  'Catering': 'Banquetes',
+  'Private chef': 'Chef privado',
+  'Meal prep': 'Comidas preparadas',
+  'Bar': 'Bar',
+  'Cake maker': 'Pasteles',
+  'Coffee cart': 'Carrito de café',
+  'Boutique': 'Boutique',
+  'Florist': 'Florería',
+  'Online shop': 'Tienda en línea',
+  'Jewelry': 'Joyería',
+  'Candles and soap': 'Velas y jabones',
+  'Print shop': 'Imprenta',
+  'Thrift and vintage': 'Segunda mano y vintage',
+  'Tailor': 'Sastrería',
+  'Shoe repair': 'Reparación de calzado',
+  'Bike shop': 'Taller de bicis',
+  'Phone repair': 'Reparación de celulares',
+  'Auto repair': 'Taller mecánico',
+  'Mobile mechanic': 'Mecánico a domicilio',
+  'Tires': 'Llantas',
+  'Towing': 'Grúas',
+  'Window tint': 'Polarizado',
+  'Body shop': 'Hojalatería y pintura',
+  'Photographer': 'Fotógrafo',
+  'Videographer': 'Videógrafo',
+  'DJ': 'DJ',
+  'Event planner': 'Organizador de eventos',
+  'Wedding planner': 'Organizador de bodas',
+  'Party rentals': 'Renta para fiestas',
+  'Musician': 'Músico',
+  'Graphic design': 'Diseño gráfico',
+  'Web design': 'Diseño web',
+  'Interior design': 'Diseño de interiores',
+  'Tutoring': 'Tutorías',
+  'Music lessons': 'Clases de música',
+  'Driving school': 'Escuela de manejo',
+  'Childcare': 'Cuidado de niños',
+  'Nanny': 'Niñera',
+  'Language lessons': 'Clases de idiomas',
+  'Art classes': 'Clases de arte',
+  'Bookkeeping': 'Contabilidad',
+  'Tax prep': 'Preparación de impuestos',
+  'Real estate': 'Bienes raíces',
+  'Insurance': 'Seguros',
+  'Notary': 'Notaría',
+  'Consulting': 'Consultoría',
+  'Lawyer': 'Abogado',
+  'Property management': 'Administración de propiedades',
+  'Travel agent': 'Agente de viajes',
+  'Just an idea for now': 'Por ahora solo es una idea',
+};
+
+/** A kind's name in the current language; typed-in kinds show as typed. */
+export const kindName = (kind: Kind) => tr(kind.label, SPANISH[kind.label] ?? kind.label);
+export const groupName = (group: string) => tr(group, SPANISH[group] ?? group);
+
 /** The handful shown before they type anything. */
 export const POPULAR = ['House cleaning', 'Handyman', 'Hair salon', 'Landscaping', 'Pet grooming', 'Bakery'];
 
@@ -107,7 +258,7 @@ export const kindByLabel = (label: string | undefined): Kind | undefined =>
 /** Their own words when nothing in the list fits; the sample wording falls back to general. */
 export const customKind = (label: string): Kind => ({ label, group: 'Other', trade: 'handyman', visit: 'job', person: 'customer' });
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
+const norm = (s: string) => s.normalize('NFD').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
 
 /** Word-start matches first ("dog" finds Dog walking before Hot dog cart), then anywhere. */
 export function searchKinds(query: string, limit = 6): Kind[] {
@@ -116,9 +267,10 @@ export function searchKinds(query: string, limit = 6): Kind[] {
   const starts: Kind[] = [];
   const inside: Kind[] = [];
   for (const k of KINDS) {
-    const label = norm(k.label);
-    const hay = `${label} ${norm(k.group)}`;
-    if (label.startsWith(q) || label.split(' ').some((w) => w.startsWith(q))) starts.push(k);
+    // Both languages, so a bilingual owner finds "Plumbing" by typing either word.
+    const names = [norm(k.label), norm(SPANISH[k.label] ?? '')];
+    const hay = `${names.join(' ')} ${norm(k.group)} ${norm(SPANISH[k.group] ?? '')}`;
+    if (names.some((name) => name && (name.startsWith(q) || name.split(' ').some((w) => w.startsWith(q))))) starts.push(k);
     else if (hay.includes(q)) inside.push(k);
   }
   return [...starts, ...inside].slice(0, limit);

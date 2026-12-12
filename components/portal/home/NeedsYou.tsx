@@ -6,7 +6,8 @@ import { newId, nowIso, usePortal } from '@/lib/portal/store';
 import type { Draft } from '@/lib/portal/types';
 import { Icon } from '../Icon';
 import { Button, Sheet, haptic, useToast } from '../ui';
-import { DraftCard, KIND_LABEL, type DraftAction } from './DraftCard';
+import { DraftCard, kindLabel, type DraftAction } from './DraftCard';
+import { both, useLang } from '@/lib/portal/lang';
 import styles from './Home.module.css';
 
 const SHOW_FIRST = 2;
@@ -14,11 +15,12 @@ const SHOW_FIRST = 2;
 // Long enough for the fly-out and the stack closing up (see DraftCard.module.css).
 const LEAVE_MS = 700;
 
-const lowerFirst = (s: string) => (s.startsWith('Your ') ? `your ${s.slice(5)}` : s);
+const lowerFirst = (s: string) => (s.startsWith('Your ') ? `your ${s.slice(5)}` : s.startsWith('Tu ') ? `tu ${s.slice(3)}` : s);
 
 export function NeedsYou() {
   const { state, update } = usePortal();
   const toast = useToast();
+  const { tx } = useLang();
   // Cards stay mounted while they animate out, even though the store already moved them on.
   const [leaving, setLeaving] = useState<Record<string, DraftAction>>({});
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -44,12 +46,14 @@ export function NeedsYou() {
 
   const act = (draft: Draft, action: DraftAction) => {
     const activityId = newId();
-    const what = `${KIND_LABEL[draft.kind].toLowerCase()} to ${lowerFirst(draft.to)}`;
+    const to = lowerFirst(draft.to);
+    const what = `${kindLabel(draft.kind, 'en').toLowerCase()} to ${to}`;
+    const que = `${kindLabel(draft.kind, 'es').toLowerCase()} para ${to}`;
     update((s) => ({
       ...s,
       drafts: s.drafts.map((d) => (d.id === draft.id ? { ...d, status: action === 'approve' ? 'approved' : 'skipped' } : d)),
       activity: action === 'approve'
-        ? [{ id: activityId, at: nowIso(), kind: s.paused ? 'system' : 'sent', text: s.paused ? `Approved: ${what}. Goes out when you resume.` : `Sent: ${what}` }, ...s.activity]
+        ? [{ id: activityId, at: nowIso(), kind: s.paused ? 'system' : 'sent', text: s.paused ? both(`Approved: ${what}. Goes out when you resume.`, `Aprobado: ${que}. Sale cuando reanudes a Jack.`) : both(`Sent: ${what}`, `Enviado: ${que}`) }, ...s.activity]
         : s.activity,
     }));
 
@@ -57,9 +61,9 @@ export function NeedsYou() {
     clearTimeout(timers.current[draft.id]);
     timers.current[draft.id] = setTimeout(() => forget(draft.id), LEAVE_MS);
 
-    const text = action === 'skip' ? 'Skipped. I won’t send it.' : state.paused ? 'Approved. It goes out when you resume.' : `Sent to ${lowerFirst(draft.to)}.`;
+    const text = action === 'skip' ? tx('Skipped. I won’t send it.', 'Omitido. No lo voy a enviar.') : state.paused ? tx('Approved. It goes out when you resume.', 'Aprobado. Sale cuando me reanudes.') : tx(`Sent to ${to}.`, `Enviado a ${to}.`);
     toast(text, {
-      label: 'Undo',
+      label: tx('Undo', 'Deshacer'),
       run: () => {
         forget(draft.id);
         update((s) => ({
@@ -78,7 +82,7 @@ export function NeedsYou() {
     const body = editing.text.trim();
     if (body) update((s) => ({ ...s, drafts: s.drafts.map((d) => (d.id === editing.id ? { ...d, body } : d)) }));
     setEditing(null);
-    toast('Saved your changes.');
+    toast(tx('Saved your changes.', 'Se guardaron tus cambios.'));
   };
 
   return (
@@ -86,8 +90,8 @@ export function NeedsYou() {
       {shown.length === 0 ? (
         <div className={`p-card ${styles.caughtUp}`}>
           <span className={`p-empty-icon ${styles.caughtUpIcon}`}><Icon name="check" size={26} stroke={2.4} /></span>
-          <p className={styles.caughtUpTitle}>You’re all caught up.</p>
-          <p className="p-small">Anything I write waits here for your OK.</p>
+          <p className={styles.caughtUpTitle}>{tx('You’re all caught up.', 'Estás al día.')}</p>
+          <p className="p-small">{tx('Anything I write waits here for your OK.', 'Todo lo que escribo espera aquí tu OK.')}</p>
         </div>
       ) : (
         <div>
@@ -102,27 +106,27 @@ export function NeedsYou() {
           ))}
           {!showAll && shown.length > SHOW_FIRST && (
             <button type="button" className={styles.moreDrafts} onClick={() => { haptic(); setShowAll(true); }}>
-              {shown.length - SHOW_FIRST} more waiting for your OK<Icon name="chevronDown" size={16} />
+              {tx(`${shown.length - SHOW_FIRST} more waiting for your OK`, shown.length - SHOW_FIRST === 1 ? '1 más espera tu OK' : `${shown.length - SHOW_FIRST} más esperan tu OK`)}<Icon name="chevronDown" size={16} />
             </button>
           )}
-          <p className={styles.swipeHint}>Tap Approve when it looks right. Swipe left to skip.</p>
+          <p className={styles.swipeHint}>{tx('Tap Approve when it looks right. Swipe left to skip.', 'Toca Aprobar cuando se vea bien. Desliza a la izquierda para omitir.')}</p>
         </div>
       )}
 
       {/* Portaled out of .p-screen: its z-index stacking context would put the sheet under the tab bar. */}
       {createPortal(
-      <Sheet open={!!editing} onClose={closeEdit} title="Edit the message">
-        <p className="p-small">Change anything you like. I’ll send it word for word.</p>
+      <Sheet open={!!editing} onClose={closeEdit} title={tx('Edit the message', 'Edita el mensaje')}>
+        <p className="p-small">{tx('Change anything you like. I’ll send it word for word.', 'Cambia lo que quieras. Lo envío tal cual.')}</p>
         <textarea
           className={`p-field ${styles.editField}`}
-          aria-label="Message"
+          aria-label={tx('Message', 'Mensaje')}
           value={editing?.text ?? ''}
           onChange={(e) => setEditing((ed) => (ed ? { ...ed, text: e.target.value } : ed))}
           rows={7}
         />
         <div className={styles.editActions}>
-          <Button variant="secondary" onClick={closeEdit}>Cancel</Button>
-          <Button onClick={saveEdit} disabled={!editing?.text.trim()}>Save</Button>
+          <Button variant="secondary" onClick={closeEdit}>{tx('Cancel', 'Cancelar')}</Button>
+          <Button onClick={saveEdit} disabled={!editing?.text.trim()}>{tx('Save', 'Guardar')}</Button>
         </div>
       </Sheet>,
       document.querySelector('.p-app') ?? document.body,

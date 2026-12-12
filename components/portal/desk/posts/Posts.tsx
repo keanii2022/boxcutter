@@ -8,10 +8,11 @@ import { Icon } from '@/components/portal/Icon';
 import { Button, haptic, Sheet, useToast } from '@/components/portal/ui';
 import { newId, nowIso, usePortal } from '@/lib/portal/store';
 import { tradeOf } from '@/lib/portal/trades';
+import { both, useLang, type Txt } from '@/lib/portal/lang';
 import type { Activity, PortalState, Post } from '@/lib/portal/types';
 import { captionFor, CHANNELS, TONES, type Channel, type Tone } from './captions';
 import { DEMO_PHOTOS, PostPhoto } from './DemoPhotos';
-import { dayNumber, dayWord, groupPosts, postsForGroup, reducedMotion, shrinkPhoto, stripDays, todayKey, weekdayShort, type PostGroup } from './postLogic';
+import { dayNumber, dayWord, groupPosts, ofDayEs, postsForGroup, reducedMotion, shrinkPhoto, stripDays, todayKey, weekdayShort, type PostGroup } from './postLogic';
 import { useDragToDay } from './useDragToDay';
 import s from './posts.module.css';
 
@@ -30,9 +31,9 @@ const TICK_MS = 16;
 const SWAP_MS = 150;
 const DEFAULT_CHANNELS: Channel[] = ['instagram', 'facebook'];
 
-const channelNames = (channels: Channel[]) => {
+const channelNames = (channels: Channel[], and: string) => {
   const names = channels.map((c) => CHANNELS.find((x) => x.id === c)?.label ?? c);
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? '';
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} ${and} ${names.at(-1)}` : names[0] ?? '';
 };
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -40,6 +41,7 @@ export function Posts() {
   const { state, update } = usePortal();
   const trade = tradeOf(state.user);
   const toast = useToast();
+  const { tx } = useLang();
   const groups = useMemo(() => groupPosts(state.desk.posts), [state.desk.posts]);
   const days = stripDays();
   const today = todayKey();
@@ -101,7 +103,7 @@ export function Posts() {
     try {
       start(await shrinkPhoto(file));
     } catch {
-      toast('I couldn’t open that photo. Try another?');
+      toast(tx('I couldn’t open that photo. Try another?', 'No pude abrir esa foto. ¿Probamos otra?'));
     }
   };
 
@@ -126,7 +128,7 @@ export function Posts() {
   };
 
   /** Changes posts and logs the line in one go, and hands back an Undo that puts both back exactly. */
-  const commitPosts = (change: (posts: Post[]) => Post[], line: string, kind: Activity['kind'] = 'booked') => {
+  const commitPosts = (change: (posts: Post[]) => Post[], line: Txt, kind: Activity['kind'] = 'booked') => {
     const before = state.desk.posts;
     const activityId = newId();
     update((st) => ({
@@ -145,22 +147,25 @@ export function Posts() {
     const fresh = postsForGroup({ id: was.id, photo: was.photo, caption: was.caption.trim(), day, status: 'scheduled' }, was.channels);
     const undo = commitPosts(
       (posts) => [...posts.filter((p) => !p.id.startsWith(`${was.id}~`)), ...fresh],
-      `Scheduled a post for ${dayWord(day)} on ${channelNames(was.channels)}`,
+      both(
+        `Scheduled a post for ${dayWord(day, 'en')} on ${channelNames(was.channels, 'and')}`,
+        `Programaste una publicación para ${dayWord(day, 'es')} en ${channelNames(was.channels, 'y')}`,
+      ),
     );
     haptic(24);
     setFreshId(was.id);
     setComposer(null);
-    toast(`Scheduled for ${dayWord(day)}`, { label: 'Undo', run: () => { undo(); setComposer(was); setTyped(null); } });
+    toast(tx(`Scheduled for ${dayWord(day)}`, `Programada para ${dayWord(day)}`), { label: tx('Undo', 'Deshacer'), run: () => { undo(); setComposer(was); setTyped(null); } });
   };
 
   const { ghost: ghostRef, ...drag } = useDragToDay({ source: cardRef, slots: slotRefs, canDrop, onDrop: schedule });
 
-  const setGroupStatus = (group: PostGroup, status: Post['status'], line: string, done: string) => {
+  const setGroupStatus = (group: PostGroup, status: Post['status'], line: Txt, done: string) => {
     const undo = commitPosts((posts) => posts.map((p) => (p.id.startsWith(`${group.id}~`) ? { ...p, status } : p)), line);
     haptic(18);
     setFreshId(group.id);
     setOpenId(null);
-    toast(done, { label: 'Undo', run: undo });
+    toast(done, { label: tx('Undo', 'Deshacer'), run: undo });
   };
 
   const edit = (group: PostGroup) => {
@@ -174,11 +179,19 @@ export function Posts() {
 
   const approve = (group: PostGroup) => {
     if (group.day < today) { edit(group); return; }
-    setGroupStatus(group, 'scheduled', `Scheduled Jack’s post for ${dayWord(group.day)}`, `Scheduled for ${dayWord(group.day)}`);
+    setGroupStatus(
+      group, 'scheduled',
+      both(`Scheduled Jack’s post for ${dayWord(group.day, 'en')}`, `Programaste la publicación de Jack para ${dayWord(group.day, 'es')}`),
+      tx(`Scheduled for ${dayWord(group.day)}`, `Programada para ${dayWord(group.day)}`),
+    );
   };
 
   const pullBack = (group: PostGroup) =>
-    setGroupStatus(group, 'draft', `Pulled back the ${dayWord(group.day)} post`, 'Pulled back. It’s in drafts.');
+    setGroupStatus(
+      group, 'draft',
+      both(`Pulled back the ${dayWord(group.day, 'en')} post`, `Quitaste la publicación ${ofDayEs(group.day)}`),
+      tx('Pulled back. It’s in drafts.', 'Quitada. Está en borradores.'),
+    );
 
   const drafts = groups.filter((g) => g.status === 'draft' && g.id !== composer?.id);
   const open = groups.find((g) => g.id === openId) ?? null;
@@ -188,18 +201,22 @@ export function Posts() {
   return (
     <main className={`p-screen ${s.screen}`}>
       <Link href="/portal/desk" className="p-back" onClick={() => haptic()}>
-        <Icon name="arrowLeft" size={18} />Desk
+        <Icon name="arrowLeft" size={18} />{tx('Desk', 'Escritorio')}
       </Link>
 
       <header className="p-page-header">
-        <span className="p-eyebrow">Posts</span>
-        <h1 className="p-title">This week</h1>
-        <p className={s.sub}>{upcoming ? `${upcoming} scheduled. ` : ''}Pick a photo, I’ll write the words.</p>
+        <span className="p-eyebrow">{tx('Posts', 'Publicaciones')}</span>
+        <h1 className="p-title">{tx('This week', 'Esta semana')}</h1>
+        <p className={s.sub}>
+          {upcoming ? tx(`${upcoming} scheduled. `, upcoming === 1 ? '1 programada. ' : `${upcoming} programadas. `) : ''}
+          {tx('Pick a photo, I’ll write the words.', 'Elige una foto, yo escribo el texto.')}
+        </p>
       </header>
 
       {igFbConnected < 2 && (
         <p className={s.connectLine}>
-          I’ll hold posts until Instagram and Facebook are connected. <Link href="/portal/connect">Connect</Link>
+          {tx('I’ll hold posts until Instagram and Facebook are connected. ', 'Guardo las publicaciones hasta que conectes Instagram y Facebook. ')}
+          <Link href="/portal/connect">{tx('Connect', 'Conectar')}</Link>
         </p>
       )}
 
@@ -207,42 +224,42 @@ export function Posts() {
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
 
       {!composer ? (
-        <section className={s.roll} aria-label="Pick a photo">
+        <section className={s.roll} aria-label={tx('Pick a photo', 'Elige una foto')}>
           <button type="button" className={s.addPhoto} onClick={() => { haptic(); fileRef.current?.click(); }}>
             <span className={s.addIcon}><Icon name="plus" size={26} stroke={2} /></span>
             <span className={s.addText}>
-              <span className={s.addTitle}>Add a photo</span>
-              <span className={s.addSub}>From your camera roll</span>
+              <span className={s.addTitle}>{tx('Add a photo', 'Agrega una foto')}</span>
+              <span className={s.addSub}>{tx('From your camera roll', 'De tu galería')}</span>
             </span>
           </button>
-          <p className={s.rollLabel}>Or try one of these</p>
+          <p className={s.rollLabel}>{tx('Or try one of these', 'O prueba una de estas')}</p>
           <div className={s.rollGrid}>
             {DEMO_PHOTOS[trade].map((p, i) => (
-              <button key={p.key} type="button" className={s.rollTile} style={{ animationDelay: `${80 + i * 50}ms` }} aria-label={p.label} onClick={() => start(p.key)}>
+              <button key={p.key} type="button" className={s.rollTile} style={{ animationDelay: `${80 + i * 50}ms` }} aria-label={tx(p.label, p.es)} onClick={() => start(p.key)}>
                 <PostPhoto photo={p.key} />
               </button>
             ))}
           </div>
         </section>
       ) : (
-        <section ref={composerRef} className={s.composer} key={composer.id} aria-label="New post">
+        <section ref={composerRef} className={s.composer} key={composer.id} aria-label={tx('New post', 'Nueva publicación')}>
           <div ref={cardRef} className={s.photoWrap} data-lifted={drag.dragging} {...drag.handlers}>
-            <PostPhoto photo={composer.photo} alt="Your photo" />
-            {armed && <span className={s.grabHint}>Hold and drag to a day</span>}
+            <PostPhoto photo={composer.photo} alt={tx('Your photo', 'Tu foto')} />
+            {armed && <span className={s.grabHint}>{tx('Hold and drag to a day', 'Mantén y arrastra a un día')}</span>}
           </div>
-          <button type="button" className={s.clear} aria-label="Start over" onClick={() => { haptic(); setComposer(null); }}>
+          <button type="button" className={s.clear} aria-label={tx('Start over', 'Empezar de nuevo')} onClick={() => { haptic(); setComposer(null); }}>
             <Icon name="x" size={18} />
           </button>
 
           <div className={s.captionBox} data-swapping={swapping}>
             {thinking ? (
-              <p className={s.thinking} aria-live="polite"><span className={s.dots}><i /><i /><i /></span>Writing a caption</p>
+              <p className={s.thinking} aria-live="polite"><span className={s.dots}><i /><i /><i /></span>{tx('Writing a caption', 'Escribiendo el texto')}</p>
             ) : typed !== null ? (
               <p className={s.captionText} aria-hidden="true">{composer.caption.slice(0, typed)}<span className={s.caret} /></p>
             ) : (
               <textarea
                 className={s.captionText}
-                aria-label="Caption"
+                aria-label={tx('Caption', 'Texto')}
                 value={composer.caption}
                 rows={3}
                 ref={(el) => { if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; } }}
@@ -252,12 +269,12 @@ export function Posts() {
           </div>
 
           <div className={s.controls} data-ready={!typing}>
-            <div className={s.chipRow} role="group" aria-label="Tone">
+            <div className={s.chipRow} role="group" aria-label={tx('Tone', 'Tono')}>
               {TONES.map((t) => (
-                <button key={t.id} type="button" className="p-chip" aria-pressed={composer.tone === t.id} disabled={typing} onClick={() => setTone(t.id)}>{t.label}</button>
+                <button key={t.id} type="button" className="p-chip" aria-pressed={composer.tone === t.id} disabled={typing} onClick={() => setTone(t.id)}>{tx(t.label, t.es)}</button>
               ))}
             </div>
-            <div className={s.chipRow} role="group" aria-label="Post to">
+            <div className={s.chipRow} role="group" aria-label={tx('Post to', 'Publicar en')}>
               {CHANNELS.map((c) => {
                 const on = composer.channels.includes(c.id);
                 return (
@@ -271,10 +288,10 @@ export function Posts() {
         </section>
       )}
 
-      <section className={s.week} aria-label="This week">
+      <section className={s.week} aria-label={tx('This week', 'Esta semana')}>
         <div className={s.weekHead}>
-          <h2 className={s.weekTitle}>{armed ? 'Drop it on a day' : 'The week'}</h2>
-          {armed && <span className={s.weekHint}>or tap one</span>}
+          <h2 className={s.weekTitle}>{armed ? tx('Drop it on a day', 'Suéltala en un día') : tx('The week', 'La semana')}</h2>
+          {armed && <span className={s.weekHint}>{tx('or tap one', 'o toca uno')}</span>}
         </div>
         <div className={s.strip} data-armed={armed}>
           {days.map((day) => {
@@ -290,8 +307,8 @@ export function Posts() {
                 data-over={drag.over === day}
                 data-droppable={droppable}
               >
-                {droppable && <button type="button" className={s.slotHit} aria-label={`Schedule for ${dayWord(day)}`} onClick={() => schedule(day)} />}
-                <span className={s.slotDay}>{day === today ? 'Today' : weekdayShort(day)}</span>
+                {droppable && <button type="button" className={s.slotHit} aria-label={tx(`Schedule for ${dayWord(day)}`, `Programar para ${dayWord(day)}`)} onClick={() => schedule(day)} />}
+                <span className={s.slotDay}>{day === today ? tx('Today', 'Hoy') : weekdayShort(day)}</span>
                 <span className={s.slotNum}>{dayNumber(day)}</span>
                 <div className={s.thumbs}>
                   {dayGroups.slice(0, 2).map((g) => (
@@ -301,7 +318,7 @@ export function Posts() {
                       className={s.thumb}
                       data-status={g.status}
                       data-fresh={g.id === freshId}
-                      aria-label={`${g.status === 'posted' ? 'Posted' : 'Scheduled'} ${dayWord(day)}: ${g.caption.slice(0, 40)}`}
+                      aria-label={`${g.status === 'posted' ? tx('Posted', 'Publicada') : tx('Scheduled', 'Programada')} ${dayWord(day)}: ${g.caption.slice(0, 40)}`}
                       onClick={() => { haptic(); setOpenId(g.id); }}
                     >
                       <PostPhoto photo={g.photo} />
@@ -314,22 +331,22 @@ export function Posts() {
             );
           })}
         </div>
-        <p className={s.legend}><i data-k="posted" />Posted<i data-k="scheduled" />Scheduled</p>
+        <p className={s.legend}><i data-k="posted" />{tx('Posted', 'Publicada')}<i data-k="scheduled" />{tx('Scheduled', 'Programada')}</p>
       </section>
 
       {drafts.length > 0 && (
-        <section className={s.drafts} aria-label="Waiting for your yes">
-          <h2 className={s.weekTitle}>Waiting for your yes</h2>
+        <section className={s.drafts} aria-label={tx('Waiting for your yes', 'Esperando tu OK')}>
+          <h2 className={s.weekTitle}>{tx('Waiting for your yes', 'Esperando tu OK')}</h2>
           {drafts.map((g) => (
             <article key={g.id} className={s.draft}>
               <PostPhoto photo={g.photo} className={s.draftPhoto} />
               <div className={s.draftMain}>
-                <span className={s.draftKicker}><Icon name="sparkle" size={14} />I made one for {dayWord(g.day)}</span>
+                <span className={s.draftKicker}><Icon name="sparkle" size={14} />{tx(`I made one for ${dayWord(g.day)}`, `Hice una para ${dayWord(g.day)}`)}</span>
                 <p className={s.draftCaption}>{g.caption}</p>
               </div>
               <div className={s.draftActions}>
-                <Button small onClick={() => approve(g)}>{g.day < today ? 'Pick a day' : `Schedule for ${weekdayShort(g.day)}`}</Button>
-                <Button small variant="ghost" onClick={() => edit(g)}>Change it</Button>
+                <Button small onClick={() => approve(g)}>{g.day < today ? tx('Pick a day', 'Elige un día') : tx(`Schedule for ${weekdayShort(g.day)}`, `Programar para el ${weekdayShort(g.day)}`)}</Button>
+                <Button small variant="ghost" onClick={() => edit(g)}>{tx('Change it', 'Cambiarla')}</Button>
               </div>
             </article>
           ))}
@@ -349,22 +366,22 @@ export function Posts() {
         document.querySelector('.p-app') ?? document.body,
       )}
 
-      <Sheet open={!!open} onClose={() => setOpenId(null)} label="Post">
+      <Sheet open={!!open} onClose={() => setOpenId(null)} label={tx('Post', 'Publicación')}>
         {open && (
           <div className={s.sheetBody}>
-            <PostPhoto photo={open.photo} className={s.sheetPhoto} alt="Post photo" />
+            <PostPhoto photo={open.photo} className={s.sheetPhoto} alt={tx('Post photo', 'Foto de la publicación')} />
             <div className={s.sheetMeta}>
-              <span className={`p-badge${open.status === 'posted' ? ' p-badge--green' : ''}`}>{open.status === 'posted' ? 'Posted' : open.status === 'scheduled' ? 'Scheduled' : 'Draft'}</span>
-              <span className="p-small">{capitalize(dayWord(open.day))} on {channelNames(open.channels)}</span>
+              <span className={`p-badge${open.status === 'posted' ? ' p-badge--green' : ''}`}>{open.status === 'posted' ? tx('Posted', 'Publicada') : open.status === 'scheduled' ? tx('Scheduled', 'Programada') : tx('Draft', 'Borrador')}</span>
+              <span className="p-small">{capitalize(dayWord(open.day))} {tx('on', 'en')} {channelNames(open.channels, tx('and', 'y'))}</span>
             </div>
             <p className={s.sheetCaption}>{open.caption}</p>
             {open.status === 'scheduled' && (
               <div className={s.sheetActions}>
-                <Button block variant="secondary" icon="edit" onClick={() => edit(open)}>Edit</Button>
-                <Button block variant="ghost" icon="undo" onClick={() => pullBack(open)}>Pull it back</Button>
+                <Button block variant="secondary" icon="edit" onClick={() => edit(open)}>{tx('Edit', 'Editar')}</Button>
+                <Button block variant="ghost" icon="undo" onClick={() => pullBack(open)}>{tx('Pull it back', 'Quitarla')}</Button>
               </div>
             )}
-            {open.status === 'posted' && <p className="p-small">It’s live. I’ll tell you how it does.</p>}
+            {open.status === 'posted' && <p className="p-small">{tx('It’s live. I’ll tell you how it does.', 'Ya está publicada. Te cuento cómo le va.')}</p>}
           </div>
         )}
       </Sheet>

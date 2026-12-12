@@ -9,6 +9,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createRef, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { useLang } from '@/lib/portal/lang';
 import { usePortal } from '@/lib/portal/store';
 import { haptic } from '@/components/portal/ui';
 import { SHELF_TOOLS, shelfBadges, type ToolId } from './tools';
@@ -41,6 +42,7 @@ function canUse3d() {
 
 export function DeskShelf() {
   const { state } = usePortal();
+  const { tx, lang } = useLang();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>('pending');
   const [drawn, setDrawn] = useState(false);
@@ -74,13 +76,17 @@ export function DeskShelf() {
   }, [router]);
 
   const badges = useMemo(() => shelfBadges(state), [state]);
-  const backs = useMemo(() => tileBacks(state), [state]);
+  // tileBacks writes its lines with tr(), so a language switch has to rebuild them.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const backs = useMemo(() => tileBacks(state), [state, lang]);
   const connected = useMemo(() => state.connections.filter((c) => c.status === 'connected').map((c) => c.account), [state.connections]);
   const sweep = state.desk.sweep.status;
   const hint =
-    (sweep === 'never' ? 'Start with Jack’s brain.' : sweep === 'review' ? 'Your client list is ready to look over.' : 'Tap anything to open it.') +
+    (sweep === 'never' ? tx('Start with Jack’s brain.', 'Empieza con el cerebro de Jack.')
+      : sweep === 'review' ? tx('Your client list is ready to look over.', 'Tu lista de clientes está lista para revisar.')
+      : tx('Tap anything to open it.', 'Toca cualquiera para abrirla.')) +
     // Shown until the owner flips one tile for the first time.
-    (knowsFlip ? '' : ' Double-tap a tool to flip it.');
+    (knowsFlip ? '' : tx(' Double-tap a tool to flip it.', ' Toca dos veces una herramienta para voltearla.'));
 
   const onReady = useCallback(() => setDrawn(true), []);
 
@@ -189,17 +195,17 @@ export function DeskShelf() {
 
   const label = (id: ToolId, name: string) => {
     const n = badges[id] ?? 0;
-    return n > 0 ? `${name}, ${n} waiting` : name;
+    return n > 0 ? tx(`${name}, ${n} waiting`, `${name}, ${n} ${n === 1 ? 'pendiente' : 'pendientes'}`) : name;
   };
 
   return (
     <main className={`p-screen ${styles.desk}`}>
       <div className={styles.head}>
         <div>
-          <h1 className="p-title">Jack&apos;s desk</h1>
+          <h1 className="p-title">{tx('Jack’s desk', 'El escritorio de Jack')}</h1>
           <p className={`p-body-2 ${styles.hint}`}>{hint}</p>
         </div>
-        <button type="button" className={styles.sound} onClick={toggleSound} aria-pressed={sound} aria-label="Sounds">
+        <button type="button" className={styles.sound} onClick={toggleSound} aria-pressed={sound} aria-label={tx('Sounds', 'Sonidos')}>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z" />
             {sound ? (
@@ -225,8 +231,8 @@ export function DeskShelf() {
         handlers={{ onPointerDown: (e) => onDown('brain')(e), onPointerMove: (e) => onMove('brain')(e), onPointerUp: (e) => onUp('brain')(e), onClick: (e) => onClick('brain')(e) }}
       />
 
-      <h2 className={styles.section}>Jack&apos;s tools</h2>
-      <ul className={styles.grid} aria-label="Jack's tools" data-leaving={leaving ? '' : undefined}>
+      <h2 className={styles.section}>{tx('Jack’s tools', 'Las herramientas de Jack')}</h2>
+      <ul className={styles.grid} aria-label={tx('Jack’s tools', 'Las herramientas de Jack')} data-leaving={leaving ? '' : undefined}>
         {TOOLS.map((t, i) => {
           const n = badges[t.id] ?? 0;
           const start = false;
@@ -237,7 +243,7 @@ export function DeskShelf() {
               <Link
                 href={t.href}
                 className={styles.tile}
-                aria-label={label(t.id, t.label)}
+                aria-label={label(t.id, tx(t.label, t.labelEs))}
                 data-flipped={isFlipped ? '' : undefined}
                 data-hot={n > 0 || start ? '' : undefined}
                 data-start={start ? '' : undefined}
@@ -262,7 +268,7 @@ export function DeskShelf() {
                       loading={i < 3 ? 'eager' : undefined}
                       draggable={false}
                     />
-                    <span className={styles.name}>{t.name}</span>
+                    <span className={styles.name}>{tx(t.name, t.nameEs)}</span>
                     <span className={styles.sheen} />
                     <span className={styles.glint} />
                     {n > 0 && <span className={styles.badge}>{n > 9 ? '9+' : n}</span>}
@@ -281,7 +287,7 @@ export function DeskShelf() {
         })}
       </ul>
 
-      <h2 className={styles.section}>Free tools</h2>
+      <h2 className={styles.section}>{tx('Free tools', 'Herramientas gratis')}</h2>
       {FREE_TOOLS.map((tool) => (
         <Link key={tool.href} href={tool.href} className={styles.freeTool} onClick={() => haptic()}>
           <span className={styles.freeIcon} aria-hidden="true">
@@ -290,10 +296,10 @@ export function DeskShelf() {
             </svg>
           </span>
           <span className={styles.freeMain}>
-            <span className={styles.freeName}>{tool.name}</span>
-            <span className={styles.freeLine}>{tool.line}</span>
+            <span className={styles.freeName}>{tx(tool.name, tool.nameEs)}</span>
+            <span className={styles.freeLine}>{tx(tool.line, tool.lineEs)}</span>
           </span>
-          <span className={styles.freeTag}>Free</span>
+          <span className={styles.freeTag}>{tx('Free', 'Gratis')}</span>
         </Link>
       ))}
 
@@ -303,10 +309,10 @@ export function DeskShelf() {
 }
 
 const FREE_TOOLS = [
-  { href: '/portal/desk/replies', name: 'Reply helper', line: 'Not sure what to say? Get a message ready to send.', paths: ['M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'M8.5 9.5h7M8.5 12.5h4'] },
-  { href: '/portal/desk/quote', name: 'Quote maker', line: 'A clean quote with your name on it, ready to send.', paths: ['M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M14 3v4h4', 'M9 12h6M9 16h4'] },
-  { href: '/portal/desk/review-card', name: 'Review card', line: 'A QR code and link that take people to your reviews.', paths: ['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z', 'M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2'] },
-  { href: '/portal/desk/idea', name: 'Idea starter', line: 'Just an idea? What to charge and your first 10 customers.', paths: ['M9 18h6M10 21h4', 'M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'] },
+  { href: '/portal/desk/replies', name: 'Reply helper', nameEs: 'Ayuda para responder', line: 'Not sure what to say? Get a message ready to send.', lineEs: '¿No sabes qué decir? Ten un mensaje listo para enviar.', paths: ['M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'M8.5 9.5h7M8.5 12.5h4'] },
+  { href: '/portal/desk/quote', name: 'Quote maker', nameEs: 'Hacer cotizaciones', line: 'A clean quote with your name on it, ready to send.', lineEs: 'Una cotización limpia con tu nombre, lista para enviar.', paths: ['M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M14 3v4h4', 'M9 12h6M9 16h4'] },
+  { href: '/portal/desk/review-card', name: 'Review card', nameEs: 'Tarjeta de reseñas', line: 'A QR code and link that take people to your reviews.', lineEs: 'Un código QR y un enlace que llevan a la gente a tus reseñas.', paths: ['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z', 'M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2'] },
+  { href: '/portal/desk/idea', name: 'Idea starter', nameEs: 'Arranca tu idea', line: 'Just an idea? What to charge and your first 10 customers.', lineEs: '¿Solo una idea? Cuánto cobrar y tus primeros 10 clientes.', paths: ['M9 18h6M10 21h4', 'M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'] },
 ];
 
 /** Puts the finger highlight under the touch and returns the offset from the tile's center (-1..1). */

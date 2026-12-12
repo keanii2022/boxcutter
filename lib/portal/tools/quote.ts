@@ -2,6 +2,7 @@
 // so a half-typed "12." survives a save; every total is worked out in whole cents to dodge float drift.
 
 import type { Kind } from '../kinds';
+import { getLang, localeOf, tr, type Lang } from '../lang';
 
 export type LineUnit = 'flat' | 'each' | 'hour';
 
@@ -40,6 +41,8 @@ export interface Quote {
   docType?: DocType;
   /** Missing means on: the "reply YES to book" line. */
   replyYes?: boolean;
+  /** The language it was made in, so the customer always gets it in that one. Missing (older saves) means the current language. */
+  lang?: Lang;
 }
 
 /** A line the owner kept to tap back in on the next quote. */
@@ -73,10 +76,14 @@ const MAX_VALID_DAYS = 365;
 const MAX_SAVED_ITEMS = 24;
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 export const formatMoney = (cents: number) => money.format(cents / 100);
-export const formatDate = (iso: string) => day.format(new Date(iso));
+export const formatDate = (iso: string, lang: Lang = getLang()) =>
+  new Intl.DateTimeFormat(localeOf(lang), { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(iso));
+
+/** The language the customer sees this quote in. */
+export const quoteLang = (quote: Quote): Lang => quote.lang ?? getLang();
+const pick = (lang: Lang, en: string, es: string) => (lang === 'es' ? es : en);
 
 export const blankItem = (id: string): QuoteItem => ({ id, description: '', qty: '1', price: '', unit: 'flat' });
 
@@ -87,14 +94,15 @@ export function blankQuote(id: string, itemId: string): Quote {
     customer: { name: '', phone: '', email: '' },
     items: [blankItem(itemId)],
     taxPct: '', discount: { mode: 'percent', value: '' }, deposit: { mode: 'percent', value: '' }, notes: '',
-    validDays: String(DEFAULT_VALID_DAYS), docType: 'quote', replyYes: true,
+    validDays: String(DEFAULT_VALID_DAYS), docType: 'quote', replyYes: true, lang: getLang(),
   };
 }
 
 export const unitOf = (item: QuoteItem): LineUnit => item.unit ?? 'each';
-export const docTitle = (quote: Quote) => (quote.docType === 'estimate' ? 'Estimate' : 'Quote');
+export const docTitle = (quote: Quote, lang = quoteLang(quote)) =>
+  quote.docType === 'estimate' ? pick(lang, 'Estimate', 'Presupuesto') : pick(lang, 'Quote', 'Cotización');
 export const replyYesOn = (quote: Quote) => quote.replyYes !== false;
-export const ESTIMATE_LINE = 'Final price may change if the job changes.';
+export const estimateLine = (lang: Lang) => pick(lang, 'Final price may change if the job changes.', 'El precio final puede cambiar si cambia el trabajo.');
 
 const bare = (raw: string) => raw.trim().replace(/^\$\s*/, '').replace(/\s*%$/, '');
 const GROUPED = /^(?:\d{1,3}(?:,\d{3})+|\d*)(?:\.\d*)?$/;
@@ -102,10 +110,10 @@ const GROUPED = /^(?:\d{1,3}(?:,\d{3})+|\d*)(?:\.\d*)?$/;
 /** Why typed text isn't a plain amount: digits, one dot, commas only every three digits, an optional $ or %. */
 export function numberProblem(raw: string): string | null {
   const text = bare(raw);
-  if (text.startsWith('-')) return 'Can’t be below zero';
-  if (!/\d/.test(text) || /[^\d.,]/.test(text)) return 'Numbers only';
-  if ((text.match(/\./g) ?? []).length > 1 || /\.\d*,/.test(text)) return 'One dot for cents, like 1250.50';
-  if (!GROUPED.test(text)) return 'Commas go every 3 digits, like 1,250';
+  if (text.startsWith('-')) return tr('Can’t be below zero', 'No puede ser menos de cero');
+  if (!/\d/.test(text) || /[^\d.,]/.test(text)) return tr('Numbers only', 'Solo números');
+  if ((text.match(/\./g) ?? []).length > 1 || /\.\d*,/.test(text)) return tr('One dot for cents, like 1250.50', 'Un solo punto para los centavos, como 1250.50');
+  if (!GROUPED.test(text)) return tr('Commas go every 3 digits, like 1,250', 'Las comas van cada 3 dígitos, como 1,250');
   return null;
 }
 
@@ -123,13 +131,13 @@ export function amountProblem(raw: string, kind: AmountKind): string | null {
   const problem = numberProblem(raw);
   if (problem) return problem;
   const n = readNumber(raw) ?? 0;
-  if (kind === 'percent' && n > 100) return 'Up to 100%';
-  if (kind === 'qty' && n > MAX_QTY) return 'Up to 100,000';
+  if (kind === 'percent' && n > 100) return tr('Up to 100%', 'Hasta 100%');
+  if (kind === 'qty' && n > MAX_QTY) return tr('Up to 100,000', 'Hasta 100,000');
   if (kind === 'price' || kind === 'flat') {
-    if (/\.\d{3,}$/.test(bare(raw))) return 'Up to 2 decimals';
-    if (n > MAX_PRICE) return 'Up to $1,000,000';
+    if (/\.\d{3,}$/.test(bare(raw))) return tr('Up to 2 decimals', 'Hasta 2 decimales');
+    if (n > MAX_PRICE) return tr('Up to $1,000,000', 'Hasta $1,000,000');
   }
-  if (kind === 'days' && (!Number.isInteger(n) || n < 1 || n > MAX_VALID_DAYS)) return 'Whole days, 1 to 365';
+  if (kind === 'days' && (!Number.isInteger(n) || n < 1 || n > MAX_VALID_DAYS)) return tr('Whole days, 1 to 365', 'Días completos, de 1 a 365');
   return null;
 }
 
@@ -140,7 +148,8 @@ const qtyOf = (item: QuoteItem) => (unitOf(item) === 'flat' || item.qty.trim() =
 export const lineCents = (item: QuoteItem) => Math.round(qtyOf(item) * toCents(usable(item.price, 'price')));
 
 /** Why one line can't go out as typed, beyond its own fields. */
-export const lineProblem = (item: QuoteItem) => (lineCents(item) > MAX_LINE_CENTS ? 'One line can be up to $1,000,000' : null);
+export const lineProblem = (item: QuoteItem) =>
+  lineCents(item) > MAX_LINE_CENTS ? tr('One line can be up to $1,000,000', 'Una línea puede ser de hasta $1,000,000') : null;
 
 export interface Totals {
   subtotal: number;
@@ -198,30 +207,34 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
 
 /** The first thing stopping the quote from going out, in plain words. */
 export function quoteProblem(quote: Quote, visit: string): string | null {
-  if (!quote.customer.name.trim()) return 'Add who it’s for first.';
+  if (!quote.customer.name.trim()) return tr('Add who it’s for first.', 'Primero agrega para quién es.');
   const items = filledItems(quote);
-  if (items.length === 0) return `Add at least one line to the ${visit}.`;
+  if (items.length === 0) return tr(`Add at least one line to the ${visit}.`, 'Agrega por lo menos una línea.');
   for (const item of items) {
     const name = `“${clip(item.description.trim(), 30)}”`;
-    if (!item.description.trim()) return 'One line is missing what it’s for.';
-    if (item.price.trim() === '') return `${name} needs a price.`;
-    if (amountProblem(item.price, 'price') || amountProblem(item.qty, 'qty')) return `Check the numbers on ${name}.`;
-    if (lineProblem(item)) return `${name} is over $1,000,000. Split it into smaller lines.`;
+    if (!item.description.trim()) return tr('One line is missing what it’s for.', 'A una línea le falta decir qué es.');
+    if (item.price.trim() === '') return tr(`${name} needs a price.`, `${name} necesita un precio.`);
+    if (amountProblem(item.price, 'price') || amountProblem(item.qty, 'qty')) return tr(`Check the numbers on ${name}.`, `Revisa los números de ${name}.`);
+    if (lineProblem(item)) return tr(`${name} is over $1,000,000. Split it into smaller lines.`, `${name} pasa de $1,000,000. Divídelo en líneas más pequeñas.`);
   }
-  if (totalsOf(quote).subtotal <= 0) return 'The total is $0.00. Add a price above zero.';
+  if (totalsOf(quote).subtotal <= 0) return tr('The total is $0.00. Add a price above zero.', 'El total es $0.00. Agrega un precio mayor a cero.');
   return null;
 }
 
 /** Problems on the extras screen, which only block leaving that screen. */
 export function extrasProblem(quote: Quote): string | null {
   const off = quote.discount;
-  if (amountProblem(quote.taxPct, 'percent')) return 'Check the tax.';
-  if (off && amountProblem(off.value, off.mode)) return 'Check the discount.';
-  if (amountProblem(quote.deposit.value, quote.deposit.mode)) return 'Check the deposit.';
-  if (amountProblem(quote.validDays, 'days')) return 'Check how long it’s good for.';
+  if (amountProblem(quote.taxPct, 'percent')) return tr('Check the tax.', 'Revisa el impuesto.');
+  if (off && amountProblem(off.value, off.mode)) return tr('Check the discount.', 'Revisa el descuento.');
+  if (amountProblem(quote.deposit.value, quote.deposit.mode)) return tr('Check the deposit.', 'Revisa el depósito.');
+  if (amountProblem(quote.validDays, 'days')) return tr('Check how long it’s good for.', 'Revisa la vigencia.');
   const t = totalsOf(quote);
-  if (t.total <= 0) return t.discount > 0 ? 'The discount takes the total to $0.00. Make it smaller.' : 'The total is $0.00. Add a price above zero.';
-  if (t.depositOver) return `The deposit is more than the ${formatMoney(t.total)} total.`;
+  if (t.total <= 0) {
+    return t.discount > 0
+      ? tr('The discount takes the total to $0.00. Make it smaller.', 'El descuento deja el total en $0.00. Hazlo más pequeño.')
+      : tr('The total is $0.00. Add a price above zero.', 'El total es $0.00. Agrega un precio mayor a cero.');
+  }
+  if (t.depositOver) return tr(`The deposit is more than the ${formatMoney(t.total)} total.`, `El depósito es más que el total de ${formatMoney(t.total)}.`);
   return null;
 }
 
@@ -232,30 +245,34 @@ export function nextNumber(quotes: Quote[], counter = 0): { number: string; coun
   return { number: `Q-${String(count).padStart(4, '0')}`, count };
 }
 
-const plainNumber = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+const plainNumber = (n: number, lang: Lang) => n.toLocaleString(localeOf(lang), { maximumFractionDigits: 2 });
 
 /** "3 hrs × $45.00/hr" or "3 × $40.00" when there's more than one, plus the line amount. */
-export function priceLine(item: QuoteItem) {
+export function priceLine(item: QuoteItem, lang: Lang = getLang()) {
   const qty = qtyOf(item);
   const rate = formatMoney(toCents(usable(item.price, 'price')));
   const unit = unitOf(item);
   const each = unit === 'hour'
-    ? `${plainNumber(qty)} ${qty === 1 ? 'hr' : 'hrs'} × ${rate}/hr`
-    : unit === 'each' && qty !== 1 ? `${plainNumber(qty)} × ${rate}` : '';
+    ? pick(lang, `${plainNumber(qty, lang)} ${qty === 1 ? 'hr' : 'hrs'} × ${rate}/hr`, `${plainNumber(qty, lang)} h × ${rate}/h`)
+    : unit === 'each' && qty !== 1 ? `${plainNumber(qty, lang)} × ${rate}` : '';
   return { each, amount: formatMoney(lineCents(item)) };
 }
 
-export const percentLabel = (pct: number) => `${pct.toLocaleString('en-US', { maximumFractionDigits: 3 })}%`;
-export const discountLabel = (t: Totals) => (t.discountPct === null ? 'Discount' : `Discount (${percentLabel(t.discountPct)})`);
+export const percentLabel = (pct: number, lang: Lang = getLang()) => `${pct.toLocaleString(localeOf(lang), { maximumFractionDigits: 3 })}%`;
+export const discountLabel = (t: Totals, lang: Lang = getLang()) => {
+  const word = pick(lang, 'Discount', 'Descuento');
+  return t.discountPct === null ? word : `${word} (${percentLabel(t.discountPct, lang)})`;
+};
 
 /** The "reply YES" line, naming the owner when there's a name to call. */
-export function bookLine(from: QuoteFrom): string {
+export function bookLine(from: QuoteFrom, lang: Lang = getLang()): string {
   const who = from.owner || from.business;
+  if (lang === 'es') return who ? `Para agendar, responde SÍ o llama o manda mensaje a ${who}.` : 'Para agendar, responde SÍ.';
   return who ? `To book, reply YES or call/text ${who}.` : 'To book, reply YES.';
 }
 
 export const emailSubject = (quote: Quote, from: QuoteFrom) =>
-  `${docTitle(quote)} ${quote.number}${from.business ? ` from ${from.business}` : ''}`;
+  `${docTitle(quote)} ${quote.number}${from.business ? pick(quoteLang(quote), ` from ${from.business}`, ` de ${from.business}`) : ''}`;
 
 /** Two same-content quotes; saving one over the other is no change at all. */
 const contentOf = (q: Quote) => JSON.stringify([
@@ -286,36 +303,41 @@ export function rememberItems(saved: SavedItem[], items: QuoteItem[]): SavedItem
 export function savedItemLabel(item: SavedItem): string {
   const cents = toCents(usable(item.price, 'price'));
   if (!cents) return item.description;
-  return `${item.description} · ${formatMoney(cents)}${item.unit === 'hour' ? '/hr' : item.unit === 'each' ? ' ea' : ''}`;
+  return `${item.description} · ${formatMoney(cents)}${item.unit === 'hour' ? tr('/hr', '/h') : item.unit === 'each' ? tr(' ea', ' c/u') : ''}`;
 }
 
 /** Plain text that reads well in a text message or an email body. */
 export function quoteText(quote: Quote, from: QuoteFrom): string {
+  const lang = quoteLang(quote);
+  const say = (en: string, es: string) => pick(lang, en, es);
   const t = totalsOf(quote);
-  const title = docTitle(quote);
+  const title = docTitle(quote, lang);
   const firstName = quote.customer.name.trim().split(/\s+/)[0];
   const lines: string[] = [
-    `Hi ${firstName}, here’s your ${title.toLowerCase()}${from.business ? ` from ${from.business}` : ''}.`,
+    say(
+      `Hi ${firstName}, here’s your ${title.toLowerCase()}${from.business ? ` from ${from.business}` : ''}.`,
+      `Hola, ${firstName}, aquí está tu ${title.toLowerCase()}${from.business ? ` de ${from.business}` : ''}.`,
+    ),
     '',
-    `${title} ${quote.number} · ${formatDate(quote.updatedAt)}`,
+    `${title} ${quote.number} · ${formatDate(quote.updatedAt, lang)}`,
     '',
   ];
   for (const item of filledItems(quote)) {
-    const { each, amount } = priceLine(item);
+    const { each, amount } = priceLine(item, lang);
     lines.push(`${item.description.trim()}${each ? ` (${each})` : ''}: ${amount}`);
   }
   lines.push('');
   if (t.tax > 0 || t.discount > 0) lines.push(`Subtotal: ${formatMoney(t.subtotal)}`);
-  if (t.discount > 0) lines.push(`${discountLabel(t)}: −${formatMoney(t.discount)}`);
-  if (t.tax > 0) lines.push(`Tax (${percentLabel(t.taxPct)}): ${formatMoney(t.tax)}`);
+  if (t.discount > 0) lines.push(`${discountLabel(t, lang)}: −${formatMoney(t.discount)}`);
+  if (t.tax > 0) lines.push(`${say('Tax', 'Impuesto')} (${percentLabel(t.taxPct, lang)}): ${formatMoney(t.tax)}`);
   lines.push(`Total: ${formatMoney(t.total)}`);
-  if (t.deposit > 0) lines.push(`Deposit due: ${formatMoney(t.deposit)}`);
-  lines.push('', `Good until ${formatDate(validUntil(quote))}.`);
-  if (quote.docType === 'estimate') lines.push(ESTIMATE_LINE);
+  if (t.deposit > 0) lines.push(`${say('Deposit due', 'Depósito a pagar')}: ${formatMoney(t.deposit)}`);
+  lines.push('', say(`Good until ${formatDate(validUntil(quote), lang)}.`, `Vigente hasta el ${formatDate(validUntil(quote), lang)}.`));
+  if (quote.docType === 'estimate') lines.push(estimateLine(lang));
   if (quote.notes.trim()) lines.push('', quote.notes.trim());
   const signoff = [from.owner, from.business].filter(Boolean).join(', ');
-  if (signoff) lines.push('', `Thanks, ${signoff}`);
-  if (replyYesOn(quote)) lines.push('', bookLine(from));
+  if (signoff) lines.push('', say(`Thanks, ${signoff}`, `Gracias, ${signoff}`));
+  if (replyYesOn(quote)) lines.push('', bookLine(from, lang));
   return lines.join('\n');
 }
 
@@ -326,6 +348,17 @@ export interface QuoteHints {
   /** Header over the lines on the quote. */
   column: string;
 }
+
+const HINTS_ES = {
+  groomer: { first: 'Baño completo, perro grande', second: 'Corte de uñas', notes: 'El pelo enredado puede tardar más. Incluye champú.', column: 'Servicio' },
+  barber: { first: 'Corte y arreglo de barba', second: 'Afeitado con toalla caliente', notes: 'Por favor llega 5 minutos antes.', column: 'Servicio' },
+  bakery: { first: '2 docenas de conchas', second: 'Pastel personalizado, para 20', notes: 'Se recoge el sáb. a las 9am.', column: 'Artículo' },
+  cleaner: { first: 'Limpieza profunda, 2 recámaras', second: 'Dentro del refri', notes: 'Incluye productos.', column: 'Servicio' },
+  landscaper: { first: 'Corte de pasto y orillas, semanal', second: 'Mulch, 4 yardas', notes: 'Nos llevamos el pasto cortado.', column: 'Trabajo' },
+  handyman: { first: 'Colgar 3 repisas', second: 'Resanar tablaroca', notes: 'Materiales a costo.', column: 'Trabajo' },
+  plumber: { first: 'Cambiar la llave de la cocina', second: 'Visita de servicio', notes: 'Incluye piezas. Mano de obra garantizada 90 días.', column: 'Trabajo' },
+  general: { first: 'Servicio principal', second: 'Extra', notes: '¿Preguntas? Solo responde a este mensaje.', column: 'Descripción' },
+} satisfies Record<string, QuoteHints>;
 
 const HINTS = {
   groomer: { first: 'Full groom, large dog', second: 'Nail trim', notes: 'Matted coats can take longer. Shampoo included.', column: 'Service' },
@@ -339,14 +372,15 @@ const HINTS = {
 } satisfies Record<string, QuoteHints>;
 
 /** Example wording that fits their kind of work, so a baker doesn't see cleaning lines. */
-export function hintsFor(kind: Kind): QuoteHints {
+export function hintsFor(kind: Kind, lang: Lang = getLang()): QuoteHints {
+  const hints = lang === 'es' ? HINTS_ES : HINTS;
   const label = kind.label.toLowerCase();
-  if (kind.group === 'Pets') return HINTS.groomer;
-  if (/barber|hair salon/.test(label)) return HINTS.barber;
-  if (/bakery|cake/.test(label)) return HINTS.bakery;
-  if (kind.group === 'Cleaning') return HINTS.cleaner;
-  if (kind.group === 'Outdoor') return HINTS.landscaper;
-  if (label.includes('plumb')) return HINTS.plumber;
-  if (kind.group === 'Home services') return HINTS.handyman;
-  return HINTS.general;
+  if (kind.group === 'Pets') return hints.groomer;
+  if (/barber|hair salon/.test(label)) return hints.barber;
+  if (/bakery|cake/.test(label)) return hints.bakery;
+  if (kind.group === 'Cleaning') return hints.cleaner;
+  if (kind.group === 'Outdoor') return hints.landscaper;
+  if (label.includes('plumb')) return hints.plumber;
+  if (kind.group === 'Home services') return hints.handyman;
+  return hints.general;
 }

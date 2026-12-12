@@ -2,6 +2,7 @@
 // Everything here is pure: the price math, the first-10 prompts, the checklist and the ask message.
 // Prices come only from the owner's own numbers; nothing here claims a market rate.
 import type { Kind } from '@/lib/portal/kinds';
+import { getLang, localeOf, tr } from '@/lib/portal/lang';
 
 export type AskStatus = 'not' | 'asked' | 'yes' | 'later';
 export type CheckId =
@@ -43,71 +44,82 @@ export const MAX_PRICE = 100_000;
 const MAX_INPUT = 100_000;
 const DEFAULT_GOAL = 500;
 
-export const STATUSES: { id: AskStatus; label: string }[] = [
-  { id: 'not', label: 'Not asked' },
-  { id: 'asked', label: 'Asked' },
-  { id: 'yes', label: 'Said yes' },
-  { id: 'later', label: 'Not now' },
+const STATUS_IDS: AskStatus[] = ['not', 'asked', 'yes', 'later'];
+
+export const statuses = (): { id: AskStatus; label: string }[] => [
+  { id: 'not', label: tr('Not asked', 'Sin preguntar') },
+  { id: 'asked', label: tr('Asked', 'Preguntado') },
+  { id: 'yes', label: tr('Said yes', 'Dijo que sí') },
+  { id: 'later', label: tr('Not now', 'Ahora no') },
 ];
 
 export type CheckLink = { label: string; href: string } | { label: string; to: 'price' };
 
-export const CHECKS: { id: CheckId; title: string; line: string; links?: CheckLink[]; food?: true }[] = [
-  { id: 'name', title: 'Pick a name', line: 'Short and easy to say. Check nobody nearby already uses it.' },
+const CHECK_IDS: CheckId[] = ['name', 'prices', 'paid', 'bank', 'rules', 'cottage', 'dba', 'ein', 'insurance', 'taxes', 'google', 'post', 'reviews'];
+
+// The official pages behind the links are in English only; the labels say so in Spanish.
+export const checks = (): { id: CheckId; title: string; line: string; links?: CheckLink[]; food?: true }[] => [
+  { id: 'name', title: tr('Pick a name', 'Elige un nombre'), line: tr('Short and easy to say. Check nobody nearby already uses it.', 'Corto y fácil de decir. Revisa que nadie cerca ya lo use.') },
   {
-    id: 'prices', title: 'Write a simple price list', line: 'Two or three options is plenty.',
-    links: [{ label: 'Work out your price', to: 'price' }, { label: 'Send quotes with the free Quote maker', href: '/portal/desk/quote' }],
+    id: 'prices', title: tr('Write a simple price list', 'Haz una lista de precios sencilla'), line: tr('Two or three options is plenty.', 'Con dos o tres opciones basta.'),
+    links: [
+      { label: tr('Work out your price', 'Calcula tu precio'), to: 'price' },
+      { label: tr('Send quotes with the free Quote maker', 'Manda cotizaciones con el Cotizador gratis'), href: '/portal/desk/quote' },
+    ],
   },
-  { id: 'paid', title: 'Pick a way to get paid', line: 'Cash, a payment app or card. Have it ready before the first job.' },
+  { id: 'paid', title: tr('Pick a way to get paid', 'Elige cómo te van a pagar'), line: tr('Cash, a payment app or card. Have it ready before the first job.', 'Efectivo, una app de pagos o tarjeta. Tenlo listo antes del primer trabajo.') },
   {
-    id: 'bank', title: 'Open a separate bank account', line: 'Keep business money apart from your own. Tax time gets much easier.',
-    links: [{ label: 'SBA: business bank accounts', href: 'https://www.sba.gov/business-guide/launch-your-business/open-business-bank-account' }],
+    id: 'bank', title: tr('Open a separate bank account', 'Abre una cuenta de banco aparte'), line: tr('Keep business money apart from your own. Tax time gets much easier.', 'Separa el dinero del negocio del tuyo. Los impuestos se vuelven mucho más fáciles.'),
+    links: [{ label: tr('SBA: business bank accounts', 'SBA: cuentas de banco para negocios (en inglés)'), href: 'https://www.sba.gov/business-guide/launch-your-business/open-business-bank-account' }],
   },
-  { id: 'rules', title: 'Check your city’s rules', line: 'Some work needs a license, permit or insurance. Your city or county website will say.' },
+  { id: 'rules', title: tr('Check your city’s rules', 'Revisa las reglas de tu ciudad'), line: tr('Some work needs a license, permit or insurance. Your city or county website will say.', 'Algunos trabajos necesitan licencia, permiso o seguro. La página de tu ciudad o condado lo dice.') },
   {
-    id: 'cottage', food: true, title: 'Check your state’s cottage food rules',
-    line: 'Selling food made at home has its own rules in each state. Your state’s agriculture or health department will say.',
-    links: [{ label: 'SBA: licenses and permits', href: 'https://www.sba.gov/business-guide/launch-your-business/apply-licenses-permits' }],
-  },
-  {
-    id: 'dba', title: 'Register your business name', line: 'Using a name other than your own? File a DBA with your city, county or state.',
-    links: [{ label: 'SBA: register your business', href: 'https://www.sba.gov/business-guide/launch-your-business/register-your-business' }],
-  },
-  {
-    id: 'ein', title: 'Get an EIN if you need one', line: 'It’s a free tax number from the IRS. You need it if you’ll hire, or if your bank asks.',
-    links: [{ label: 'IRS: do you need an EIN?', href: 'https://www.irs.gov/businesses/small-businesses-self-employed/do-you-need-an-ein' }],
-  },
-  {
-    id: 'insurance', title: 'Ask about simple insurance', line: 'A basic liability policy can be cheap. Ask an agent what fits your kind of work.',
-    links: [{ label: 'SBA: business insurance', href: 'https://www.sba.gov/business-guide/launch-your-business/get-business-insurance' }],
+    id: 'cottage', food: true, title: tr('Check your state’s cottage food rules', 'Revisa las reglas de comida casera de tu estado'),
+    line: tr(
+      'Selling food made at home has its own rules in each state. Your state’s agriculture or health department will say.',
+      'Vender comida hecha en casa tiene sus propias reglas en cada estado. El departamento de agricultura o de salud de tu estado lo dice.',
+    ),
+    links: [{ label: tr('SBA: licenses and permits', 'SBA: licencias y permisos (en inglés)'), href: 'https://www.sba.gov/business-guide/launch-your-business/apply-licenses-permits' }],
   },
   {
-    id: 'taxes', title: 'Set money aside for taxes', line: 'Move a share of every payment into savings so tax time isn’t a surprise.',
-    links: [{ label: 'IRS: self-employed tax center', href: 'https://www.irs.gov/businesses/small-businesses-self-employed/self-employed-individuals-tax-center' }],
+    id: 'dba', title: tr('Register your business name', 'Registra el nombre de tu negocio'), line: tr('Using a name other than your own? File a DBA with your city, county or state.', '¿Usas un nombre distinto al tuyo? Registra un DBA con tu ciudad, condado o estado.'),
+    links: [{ label: tr('SBA: register your business', 'SBA: registra tu negocio (en inglés)'), href: 'https://www.sba.gov/business-guide/launch-your-business/register-your-business' }],
   },
-  { id: 'google', title: 'Set up a Google Business Profile', line: 'It’s free and puts you on Google Maps for people nearby.' },
-  { id: 'post', title: 'Post where your people are', line: 'A neighborhood group, your own page, a group chat. Say what you do and how to book.' },
   {
-    id: 'reviews', title: 'Ask your first 3 customers for a review', line: 'Right after a good job, while it’s fresh.',
-    links: [{ label: 'Make a free review card', href: '/portal/desk/review-card' }],
+    id: 'ein', title: tr('Get an EIN if you need one', 'Saca un EIN si lo necesitas'), line: tr('It’s a free tax number from the IRS. You need it if you’ll hire, or if your bank asks.', 'Es un número de impuestos gratis del IRS. Lo necesitas si vas a contratar, o si tu banco lo pide.'),
+    links: [{ label: tr('IRS: do you need an EIN?', 'IRS: ¿necesitas un EIN? (en inglés)'), href: 'https://www.irs.gov/businesses/small-businesses-self-employed/do-you-need-an-ein' }],
+  },
+  {
+    id: 'insurance', title: tr('Ask about simple insurance', 'Pregunta por un seguro sencillo'), line: tr('A basic liability policy can be cheap. Ask an agent what fits your kind of work.', 'Una póliza básica de responsabilidad puede ser barata. Pregúntale a un agente cuál va con tu trabajo.'),
+    links: [{ label: tr('SBA: business insurance', 'SBA: seguros para negocios (en inglés)'), href: 'https://www.sba.gov/business-guide/launch-your-business/get-business-insurance' }],
+  },
+  {
+    id: 'taxes', title: tr('Set money aside for taxes', 'Aparta dinero para impuestos'), line: tr('Move a share of every payment into savings so tax time isn’t a surprise.', 'Pasa una parte de cada pago a tus ahorros para que los impuestos no te tomen por sorpresa.'),
+    links: [{ label: tr('IRS: self-employed tax center', 'IRS: impuestos si trabajas por tu cuenta (en inglés)'), href: 'https://www.irs.gov/businesses/small-businesses-self-employed/self-employed-individuals-tax-center' }],
+  },
+  { id: 'google', title: tr('Set up a Google Business Profile', 'Crea tu Perfil de Negocio en Google'), line: tr('It’s free and puts you on Google Maps for people nearby.', 'Es gratis y te pone en Google Maps para la gente de tu zona.') },
+  { id: 'post', title: tr('Post where your people are', 'Publica donde está tu gente'), line: tr('A neighborhood group, your own page, a group chat. Say what you do and how to book.', 'Un grupo del barrio, tu propia página, un chat de grupo. Di qué haces y cómo agendar.') },
+  {
+    id: 'reviews', title: tr('Ask your first 3 customers for a review', 'Pídeles una reseña a tus primeros 3 clientes'), line: tr('Right after a good job, while it’s fresh.', 'Justo después de un buen trabajo, mientras está fresco.'),
+    links: [{ label: tr('Make a free review card', 'Haz una tarjeta de reseñas gratis'), href: '/portal/desk/review-card' }],
   },
 ];
 
-const FOOD_WORDS = /bak|cake|cookie|bread|pie|food|meal|jam|candy|sweet|treat|snack|cater|chef|tamale|salsa/i;
+const FOOD_WORDS = /bak|cake|cookie|bread|pie|food|meal|jam|candy|sweet|treat|snack|cater|chef|tamale|salsa|pan|pastel|galleta|comida|tamal|dulce|postre|reposter|cocin|antojito/i;
 
 /** The checklist for them: the food rules only show for food kinds or food ideas. */
 export function checksFor(kind: Kind, what: string) {
   const food = kind.group === 'Food and drink' || FOOD_WORDS.test(what);
-  return CHECKS.filter((c) => !c.food || food);
+  return checks().filter((c) => !c.food || food);
 }
 
 /** Who to think of for each of the ten slots, two per group. */
-export const SLOT_GROUPS: { title: string; prompts: [string, string] }[] = [
-  { title: 'Friends and family', prompts: ['A friend who’ll tell you the truth', 'Family with a busy week'] },
-  { title: 'Neighbors', prompts: ['Someone on your street', 'Someone in your building or block'] },
-  { title: 'Old coworkers', prompts: ['Someone from a past job', 'Someone who always needed a hand'] },
-  { title: 'Local groups', prompts: ['A club, team or group chat', 'A parent from school or practice'] },
-  { title: 'People who already asked', prompts: ['Someone who asked about it', 'Someone who said “you should do this”'] },
+export const slotGroups = (): { title: string; prompts: [string, string] }[] => [
+  { title: tr('Friends and family', 'Amigos y familia'), prompts: [tr('A friend who’ll tell you the truth', 'Un amigo que te diga la verdad'), tr('Family with a busy week', 'Familia con una semana ocupada')] },
+  { title: tr('Neighbors', 'Vecinos'), prompts: [tr('Someone on your street', 'Alguien de tu calle'), tr('Someone in your building or block', 'Alguien de tu edificio o cuadra')] },
+  { title: tr('Old coworkers', 'Excompañeros de trabajo'), prompts: [tr('Someone from a past job', 'Alguien de un trabajo anterior'), tr('Someone who always needed a hand', 'Alguien que siempre necesitaba una mano')] },
+  { title: tr('Local groups', 'Grupos de tu zona'), prompts: [tr('A club, team or group chat', 'Un club, equipo o chat de grupo'), tr('A parent from school or practice', 'Un papá o mamá de la escuela o el entrenamiento')] },
+  { title: tr('People who already asked', 'Gente que ya preguntó'), prompts: [tr('Someone who asked about it', 'Alguien que ya preguntó'), tr('Someone who said “you should do this”', 'Alguien que te dijo “deberías hacerlo”')] },
 ];
 
 export function emptyPlan(): IdeaPlan {
@@ -127,7 +139,25 @@ export function unitOf(plan: IdeaPlan, kind: Kind): Unit {
   return unit === 'kind' && kind.visit === 'job' ? 'job' : unit;
 }
 
-export const unitWord = (unit: Unit, kind: Kind): string => (unit === 'kind' ? kind.visit : unit);
+// Spanish words for each unit, keyed by the English one; `fem` picks "una" or "un".
+const UNIT_ES: Record<string, { word: string; many: string; fem: boolean }> = {
+  appointment: { word: 'cita', many: 'citas', fem: true },
+  job: { word: 'trabajo', many: 'trabajos', fem: false },
+  order: { word: 'pedido', many: 'pedidos', fem: false },
+  project: { word: 'proyecto', many: 'proyectos', fem: false },
+  class: { word: 'clase', many: 'clases', fem: true },
+  booking: { word: 'reserva', many: 'reservas', fem: true },
+  session: { word: 'sesión', many: 'sesiones', fem: true },
+  hour: { word: 'hora', many: 'horas', fem: true },
+  item: { word: 'pieza', many: 'piezas', fem: true },
+};
+const esUnit = (word: string) => Object.values(UNIT_ES).find((u) => u.word === word);
+
+/** The unit as a word in the current language: "appointment" or "cita". */
+export function unitWord(unit: Unit, kind: Kind): string {
+  const english = unit === 'kind' ? kind.visit : unit;
+  return getLang() === 'es' ? UNIT_ES[english]?.word ?? english : english;
+}
 
 const COUNT_LIMITS: Record<Unit, { max: number; step: number }> = {
   kind: { max: 40, step: 1 }, job: { max: 40, step: 1 }, hour: { max: 80, step: 1 }, item: { max: 1000, step: 5 },
@@ -165,10 +195,10 @@ export function readPlan(saved: unknown): IdeaPlan {
       if (!p || typeof p !== 'object') return slot;
       const { name, status } = p as { name?: unknown; status?: unknown };
       if (typeof name !== 'string') return slot;
-      const known = STATUSES.find((s) => s.id === status);
-      return { name, status: known && name.trim() ? known.id : 'not' };
+      const known = STATUS_IDS.find((id) => id === status);
+      return { name, status: known && name.trim() ? known : 'not' };
     }),
-    done: list(raw.done).filter((id): id is CheckId => CHECKS.some((c) => c.id === id)),
+    done: list(raw.done).filter((id): id is CheckId => CHECK_IDS.includes(id as CheckId)),
     sharePrice: typeof raw.sharePrice === 'boolean' ? raw.sharePrice : true,
     message: typeof raw.message === 'string' ? raw.message : undefined,
   };
@@ -194,12 +224,12 @@ export function readNumber(raw: string): Parsed {
   return { ok: true, value };
 }
 
-export const PARSE_PROBLEM: Record<Exclude<Parsed, { ok: true }>['reason'], string> = {
+export const parseProblem = (reason: Exclude<Parsed, { ok: true }>['reason']): string => ({
   empty: '',
-  nan: 'Just the number, like 2 or 2.5.',
-  negative: 'Use 0 or more.',
-  huge: 'That looks too big. Check for an extra zero.',
-};
+  nan: tr('Just the number, like 2 or 2.5.', 'Solo el número, como 2 o 2.5.'),
+  negative: tr('Use 0 or more.', 'Usa 0 o más.'),
+  huge: tr('That looks too big. Check for an extra zero.', 'Se ve muy grande. Revisa si sobra un cero.'),
+})[reason];
 
 /**
  * Rounds up, never down, so rounding doesn't eat the cushion: $5 steps under $200, $10 under $1,000, then $50.
@@ -283,13 +313,25 @@ export function priceFor(plan: IdeaPlan, kind: Kind): PriceResult | null {
   const week = { count, income: price * count, afterCosts: (price - costs) * count, hours: workHours * count };
 
   const notes: string[] = [];
-  if (pay === 0) notes.push('With $0 for your time, this price only covers your costs.');
-  else if (pay < 10) notes.push('That’s very little for an hour of your time. Worth a second look.');
-  else if (pay > 500) notes.push('That’s a high hourly number. Make sure it’s per hour, not per job.');
-  if (parts.source.kind !== 'item' && unit !== 'hour' && workHours > 24) notes.push('That’s more than a day of work. Fine for a big job, just double-check it’s hours.');
-  if (costs > time && time > 0) notes.push(`Your costs are more than your pay on each ${unitWord(unit, kind)}. See if any can come down.`);
-  if (week.hours > 168) notes.push('That’s more hours than a week has. Try fewer.');
-  else if (week.hours > 60) notes.push(`That week is ${formatHours(week.hours)} of work before travel. Leave room to rest.`);
+  if (pay === 0) notes.push(tr('With $0 for your time, this price only covers your costs.', 'Con $0 por tu tiempo, este precio solo cubre tus costos.'));
+  else if (pay < 10) notes.push(tr('That’s very little for an hour of your time. Worth a second look.', 'Es muy poco por una hora de tu tiempo. Vale la pena revisarlo.'));
+  else if (pay > 500) notes.push(tr('That’s a high hourly number. Make sure it’s per hour, not per job.', 'Es mucho por hora. Asegúrate de que sea por hora, no por trabajo.'));
+  if (parts.source.kind !== 'item' && unit !== 'hour' && workHours > 24) {
+    notes.push(tr('That’s more than a day of work. Fine for a big job, just double-check it’s hours.', 'Es más de un día de trabajo. Está bien para un trabajo grande, solo revisa que sean horas.'));
+  }
+  if (costs > time && time > 0) {
+    notes.push(tr(
+      `Your costs are more than your pay on each ${unitWord(unit, kind)}. See if any can come down.`,
+      `Tus costos son más que tu pago en cada ${unitWord(unit, kind)}. Mira si alguno puede bajar.`,
+    ));
+  }
+  if (week.hours > 168) notes.push(tr('That’s more hours than a week has. Try fewer.', 'Son más horas de las que tiene una semana. Prueba con menos.'));
+  else if (week.hours > 60) {
+    notes.push(tr(
+      `That week is ${formatHours(week.hours)} of work before travel. Leave room to rest.`,
+      `Esa semana son ${formatHours(week.hours)} de trabajo sin contar traslados. Deja tiempo para descansar.`,
+    ));
+  }
   return { ...parts, price, week, notes };
 }
 
@@ -305,7 +347,7 @@ export const money = (n: number) =>
 
 export const formatHours = (h: number) => {
   const r = Math.round(h * 100) / 100;
-  return `${r.toLocaleString('en-US')} ${r === 1 ? 'hour' : 'hours'}`;
+  return `${r.toLocaleString(localeOf())} ${r === 1 ? tr('hour', 'hora') : tr('hours', 'horas')}`;
 };
 
 /** "1.5 hours = 1 h 30 min". */
@@ -315,8 +357,13 @@ export function hoursInMinutes(h: number): string {
   return `${formatHours(h)} = ${parts.join(' ') || '0 min'}`;
 }
 
-/** "class" → "classes", "job" → "jobs". */
-export const plural = (word: string, n: number) => (n === 1 ? word : /(s|sh|ch|x|z)$/.test(word) ? `${word}es` : `${word}s`);
+/** "class" → "classes", "job" → "jobs"; in Spanish "sesión" → "sesiones". */
+export function plural(word: string, n: number) {
+  if (n === 1) return word;
+  const es = esUnit(word);
+  if (es) return es.many;
+  return /(s|sh|ch|x|z)$/.test(word) ? `${word}es` : `${word}s`;
+}
 
 export interface PeopleCount { named: number; asked: number; yes: number }
 
@@ -331,38 +378,52 @@ export function countPeople(plan: IdeaPlan): PeopleCount {
 
 const article = (word: string) => (/^([aeiou]|hour)/i.test(word) ? 'an' : 'a');
 
-/** "a job", "an appointment", "an hour". */
-export const aVisit = (visit: string) => `${article(visit)} ${visit}`;
+/** "a job", "an appointment", "an hour"; in Spanish "un trabajo", "una cita". */
+export function aVisit(visit: string) {
+  const es = esUnit(visit);
+  if (es) return `${es.fem ? 'una' : 'un'} ${visit}`;
+  return `${article(visit)} ${visit}`;
+}
 
-/** What follows a price: "a job", "an hour", "each" for items. */
-export const perUnit = (word: string) => (word === 'item' ? 'each' : aVisit(word));
+/** What follows a price: "a job", "an hour", "each" for items; in Spanish "por cita", "por pieza". */
+export function perUnit(word: string) {
+  if (esUnit(word)) return `por ${word}`;
+  return word === 'item' ? 'each' : aVisit(word);
+}
 
 /** "a dog walking business" from their kind of work, or '' when they haven't said what it is. */
 export function guessWhat(kindLabel: string | null): string {
   if (!kindLabel) return '';
   // Keeps acronyms like HVAC as they are.
   const words = kindLabel.split(' ').map((w) => (w === w.toUpperCase() ? w : w.toLowerCase())).join(' ');
-  return `${article(words)} ${words} business`;
+  return tr(`${article(words)} ${words} business`, `un negocio de ${words}`);
 }
 
 /** Trims what they typed into something that reads after "I'm starting". */
 export function cleanWhat(raw: string): string {
-  return raw.trim().replace(/^i['’]?m starting\s+/i, '').replace(/[.!\s]+$/, '');
+  return raw.trim().replace(/^(i['’]?m starting|estoy empezando)\s+/i, '').replace(/[.!\s]+$/, '');
 }
 
-export const priceSentence = (price: number, word: string) => `My starting price is ${money(price)} ${perUnit(word)}.`;
+export const priceSentence = (price: number, word: string) =>
+  tr(`My starting price is ${money(price)} ${perUnit(word)}.`, `Mi precio inicial es ${money(price)} ${perUnit(word)}.`);
 
 export function askMessage({ what, owner, price, unit }: { what: string; owner: string; price?: number; unit: string }): string {
   const lines = [
-    `Hi! I’m starting ${what || 'something new'} and I’m looking for my first few customers.`,
+    tr(
+      `Hi! I’m starting ${what || 'something new'} and I’m looking for my first few customers.`,
+      `¡Hola! Estoy empezando ${what || 'algo nuevo'} y busco a mis primeros clientes.`,
+    ),
     price ? priceSentence(price, unit) : '',
-    'If you or someone you know could use it, I’d love the chance. Honest feedback is welcome too.',
+    tr(
+      'If you or someone you know could use it, I’d love the chance. Honest feedback is welcome too.',
+      'Si tú o alguien que conoces lo necesita, me encantaría la oportunidad. También me sirven tus comentarios sinceros.',
+    ),
   ].filter(Boolean);
   return `${lines.join(' ')}${owner ? `\n\n${owner}` : ''}`;
 }
 
-const GREETING = /^(hi|hey|hello)( there| all| everyone)?[!,.]\s*/i;
-const PRICE_LINE = /[^\S\n]*My starting price is \$[\d,.]+[^.!?\n]*[.!?]/i;
+const GREETING = /^(hi|hey|hello|¡?hola)( there| all| everyone| a todos)?[!,.]\s*/i;
+const PRICE_LINE = /[^\S\n]*(?:My starting price is|Mi precio inicial es) \$[\d,.]+[^.!?\n]*[.!?]/i;
 
 export const hasPriceLine = (text: string) => PRICE_LINE.test(text);
 
@@ -383,7 +444,8 @@ export function forPerson(text: string, name: string): string {
   const who = name.trim();
   if (!who) return text;
   const greeting = text.match(GREETING);
-  if (!greeting) return `Hi ${who}! ${text}`;
+  if (!greeting) return tr(`Hi ${who}! ${text}`, `¡Hola, ${who}! ${text}`);
+  if (/hola/i.test(greeting[1])) return `¡Hola, ${who}! ${text.slice(greeting[0].length)}`;
   const word = greeting[1].charAt(0).toUpperCase() + greeting[1].slice(1).toLowerCase();
   return `${word} ${who}! ${text.slice(greeting[0].length)}`;
 }

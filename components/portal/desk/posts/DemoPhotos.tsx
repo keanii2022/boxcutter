@@ -8,30 +8,30 @@ import s from './posts.module.css';
 
 export type DemoPhotoKey = keyof typeof SCENES;
 
-export const DEMO_PHOTOS: Record<Trade, { key: DemoPhotoKey; label: string }[]> = {
+export const DEMO_PHOTOS: Record<Trade, { key: DemoPhotoKey; label: string; es: string }[]> = {
   groomer: [
-    { key: 'demo:dog', label: 'Olive after her groom' },
-    { key: 'demo:van', label: 'The van' },
-    { key: 'demo:split', label: 'Before and after' },
-    { key: 'demo:spa', label: 'Bath time' },
+    { key: 'demo:dog', label: 'Olive after her groom', es: 'Olive después de su arreglo' },
+    { key: 'demo:van', label: 'The van', es: 'La van' },
+    { key: 'demo:split', label: 'Before and after', es: 'Antes y después' },
+    { key: 'demo:spa', label: 'Bath time', es: 'Hora del baño' },
   ],
   cleaner: [
-    { key: 'demo:kitchen', label: 'Kitchen after a deep clean' },
-    { key: 'demo:cleaner-van', label: 'The van' },
-    { key: 'demo:counter-split', label: 'Before and after' },
-    { key: 'demo:caddy', label: 'Supplies packed' },
+    { key: 'demo:kitchen', label: 'Kitchen after a deep clean', es: 'Cocina después de una limpieza a fondo' },
+    { key: 'demo:cleaner-van', label: 'The van', es: 'La van' },
+    { key: 'demo:counter-split', label: 'Before and after', es: 'Antes y después' },
+    { key: 'demo:caddy', label: 'Supplies packed', es: 'Productos empacados' },
   ],
   landscaper: [
-    { key: 'demo:lawn', label: 'Fresh mow' },
-    { key: 'demo:landscaper-van', label: 'The truck' },
-    { key: 'demo:hedge-split', label: 'Before and after' },
-    { key: 'demo:flowers', label: 'New flower bed' },
+    { key: 'demo:lawn', label: 'Fresh mow', es: 'Pasto recién cortado' },
+    { key: 'demo:landscaper-van', label: 'The truck', es: 'La camioneta' },
+    { key: 'demo:hedge-split', label: 'Before and after', es: 'Antes y después' },
+    { key: 'demo:flowers', label: 'New flower bed', es: 'Jardinera nueva' },
   ],
   handyman: [
-    { key: 'demo:shelves', label: 'TV and shelves up' },
-    { key: 'demo:handyman-van', label: 'The van' },
-    { key: 'demo:wall-split', label: 'Before and after' },
-    { key: 'demo:toolbox', label: 'Ready to roll' },
+    { key: 'demo:shelves', label: 'TV and shelves up', es: 'Tele y repisas puestas' },
+    { key: 'demo:handyman-van', label: 'The van', es: 'La van' },
+    { key: 'demo:wall-split', label: 'Before and after', es: 'Antes y después' },
+    { key: 'demo:toolbox', label: 'Ready to roll', es: 'Listo para salir' },
   ],
 };
 

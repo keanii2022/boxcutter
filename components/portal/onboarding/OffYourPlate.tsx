@@ -5,12 +5,13 @@ import type { StepProps } from './steps';
 import { Button, PickTile, haptic } from '../ui';
 import { Icon } from '../Icon';
 import { tasksFor } from '@/lib/portal/catalog';
+import { tr, useLang } from '@/lib/portal/lang';
 import type { Goal, GoalPick, IconName, TaskId } from '@/lib/portal/types';
 import styles from './OffYourPlate.module.css';
 
-const GOALS: { id: Goal; icon: IconName; title: string; line: string }[] = [
-  { id: 'money', icon: 'trendUp', title: 'More money', line: 'More customers, more jobs' },
-  { id: 'time', icon: 'hourglass', title: 'More time', line: 'Less busywork, more evenings back' },
+const goals = (): { id: Goal; icon: IconName; title: string; line: string }[] => [
+  { id: 'money', icon: 'trendUp', title: tr('More money', 'Más dinero'), line: tr('More customers, more jobs', 'Más clientes, más trabajos') },
+  { id: 'time', icon: 'hourglass', title: tr('More time', 'Más tiempo'), line: tr('Less busywork, more evenings back', 'Menos trabajo pesado, más tardes libres') },
 ];
 
 const slot = (i: number) => ({ '--i': i }) as CSSProperties;
@@ -19,6 +20,7 @@ const slot = (i: number) => ({ '--i': i }) as CSSProperties;
 const PICK_DELAY_MS = 280;
 
 export function OffYourPlate({ ob, set, next }: StepProps) {
+  const { tx } = useLang();
   const [phase, setPhase] = useState<'goal' | 'pick'>(ob.goal ? 'pick' : 'goal');
   const [choosing, setChoosing] = useState<GoalPick | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -39,11 +41,11 @@ export function OffYourPlate({ ob, set, next }: StepProps) {
   if (phase === 'goal') {
     return (
       <div key="goal" className={styles.phase}>
-        <span className={`p-eyebrow ${styles.rise}`} style={slot(0)}>One quick question</span>
-        <h1 className={`p-title ${styles.title} ${styles.rise}`} style={slot(1)}>What do you want more of?</h1>
-        <p className={`${styles.sub} ${styles.rise}`} style={slot(2)}>Pick one. I&apos;ll start with the work that gets you there.</p>
+        <span className={`p-eyebrow ${styles.rise}`} style={slot(0)}>{tx('One quick question', 'Una pregunta rápida')}</span>
+        <h1 className={`p-title ${styles.title} ${styles.rise}`} style={slot(1)}>{tx('What do you want more of?', '¿De qué quieres más?')}</h1>
+        <p className={`${styles.sub} ${styles.rise}`} style={slot(2)}>{tx('Pick one. I’ll start with the work that gets you there.', 'Elige una. Empiezo con el trabajo que te lleva ahí.')}</p>
         <div className={styles.goals}>
-          {GOALS.map((g, n) => (
+          {goals().map((g, n) => (
             <button
               key={g.id}
               type="button"
@@ -69,7 +71,7 @@ export function OffYourPlate({ ob, set, next }: StepProps) {
           data-choosing={choosing === 'both' || undefined}
           onClick={() => chooseGoal('both')}
         >
-          Honestly, both
+          {tx('Honestly, both', 'La verdad, las dos')}
         </button>
       </div>
     );
@@ -79,21 +81,22 @@ export function OffYourPlate({ ob, set, next }: StepProps) {
 }
 
 function Picker({ ob, set, next, onChangeGoal }: Pick<StepProps, 'ob' | 'set' | 'next'> & { onChangeGoal: () => void }) {
+  const { tx } = useLang();
   const goal = ob.goal ?? 'money';
   const lead: Goal = goal === 'both' ? 'money' : goal;
   const tasks = tasksFor(lead);
   const firstOther = tasks.findIndex((t) => t.goal !== lead);
   const groups = goal === 'both'
     ? [
-      { title: 'For more money', items: tasks.slice(0, firstOther) },
-      { title: 'For more time', items: tasks.slice(firstOther) },
+      { title: tx('For more money', 'Para más dinero'), items: tasks.slice(0, firstOther) },
+      { title: tx('For more time', 'Para más tiempo'), items: tasks.slice(firstOther) },
     ]
     : [
-      { title: goal === 'money' ? 'Best for more money' : 'Best for more time', items: tasks.slice(0, firstOther) },
-      { title: 'Also handy', items: tasks.slice(firstOther) },
+      { title: goal === 'money' ? tx('Best for more money', 'Lo mejor para más dinero') : tx('Best for more time', 'Lo mejor para más tiempo'), items: tasks.slice(0, firstOther) },
+      { title: tx('Also handy', 'También útil'), items: tasks.slice(firstOther) },
     ];
   const count = ob.tasks.length;
-  const goalLabel = goal === 'both' ? 'More money and time' : GOALS.find((g) => g.id === goal)!.title;
+  const goalLabel = goal === 'both' ? tx('More money and time', 'Más dinero y tiempo') : goals().find((g) => g.id === goal)!.title;
 
   const toggle = (id: TaskId) =>
     set({ tasks: ob.tasks.includes(id) ? ob.tasks.filter((t) => t !== id) : [...ob.tasks, id] });
@@ -105,10 +108,10 @@ function Picker({ ob, set, next, onChangeGoal }: Pick<StepProps, 'ob' | 'set' | 
       <button type="button" className={`${styles.change} ${styles.rise}`} style={slot(0)} onClick={onChangeGoal}>
         <Icon name={goal === 'money' ? 'trendUp' : goal === 'time' ? 'hourglass' : 'sparkle'} size={15} />
         {goalLabel}
-        <span className={styles.changeHint}>Change</span>
+        <span className={styles.changeHint}>{tx('Change', 'Cambiar')}</span>
       </button>
-      <h1 className={`p-title ${styles.title} ${styles.rise}`} style={slot(1)}>Pick what you want off your plate</h1>
-      <p className={`${styles.sub} ${styles.rise}`} style={slot(2)}>Tap as many as you like. You can change these later.</p>
+      <h1 className={`p-title ${styles.title} ${styles.rise}`} style={slot(1)}>{tx('Pick what you want off your plate', 'Elige lo que quieres quitarte de encima')}</h1>
+      <p className={`${styles.sub} ${styles.rise}`} style={slot(2)}>{tx('Tap as many as you like. You can change these later.', 'Toca todas las que quieras. Las puedes cambiar después.')}</p>
 
       {groups.map((group) => (
         <section key={group.title} className={styles.group} aria-label={group.title}>
@@ -125,8 +128,8 @@ function Picker({ ob, set, next, onChangeGoal }: Pick<StepProps, 'ob' | 'set' | 
 
       <div className="p-step-footer">
         <Button block onClick={next} disabled={count === 0}>
-          {count === 0 ? 'Pick at least one' : (
-            <>Continue with <span key={count} className={styles.count}>{count}</span></>
+          {count === 0 ? tx('Pick at least one', 'Elige al menos una') : (
+            <>{tx('Continue with', 'Seguir con')} <span key={count} className={styles.count}>{count}</span></>
           )}
         </Button>
       </div>

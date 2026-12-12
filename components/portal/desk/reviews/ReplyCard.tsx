@@ -8,6 +8,7 @@ import type { Review } from '@/lib/portal/types';
 import { Stars } from './Stars';
 import { SOURCE_LABEL } from './reviewsLogic';
 import { useAutosize } from '../regulars/useAutosize';
+import { useLang } from '@/lib/portal/lang';
 import s from './reviews.module.css';
 
 /** Time for the "Posted" stamp to land and the card to fold away before it leaves the list. */
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export function ReplyCard({ review, index, textSaved, canPost, onPost, onSaveText }: Props) {
+  const { tx } = useLang();
   const [body, setBody] = useState(review.reply?.body ?? '');
   const [posting, setPosting] = useState(false);
   const low = review.stars <= 3;
@@ -57,7 +59,9 @@ export function ReplyCard({ review, index, textSaved, canPost, onPost, onSaveTex
 
         <div className={s.replyDraft}>
           <label className={s.replyLabel} htmlFor={`reply-${review.id}`}>
-            {low ? 'My reply, calm and owning it. Ready for your OK' : 'Your reply, ready for your OK'}
+            {low
+              ? tx('My reply, calm and owning it. Ready for your OK', 'Mi respuesta, con calma y dando la cara. Lista para tu OK')
+              : tx('Your reply, ready for your OK', 'Tu respuesta, lista para tu OK')}
           </label>
           <textarea
             id={`reply-${review.id}`}
@@ -68,24 +72,24 @@ export function ReplyCard({ review, index, textSaved, canPost, onPost, onSaveTex
             onChange={(e) => setBody(e.target.value)}
             disabled={posting}
           />
-          <span className={s.postedStamp} aria-hidden="true"><Icon name="check" size={15} stroke={2.4} />Posted</span>
+          <span className={s.postedStamp} aria-hidden="true"><Icon name="check" size={15} stroke={2.4} />{tx('Posted', 'Publicada')}</span>
         </div>
 
         {canPost ? (
           <button type="button" className={s.postBtn} onClick={post} disabled={posting || !body.trim()}>
-            <Icon name="send" size={18} />Post reply
+            <Icon name="send" size={18} />{tx('Post reply', 'Publicar respuesta')}
           </button>
         ) : (
           <Link href="/portal/connect" className={s.postBtn} onClick={() => haptic()}>
-            <Icon name="plug" size={18} />Connect {SOURCE_LABEL[review.source]} to post
+            <Icon name="plug" size={18} />{tx(`Connect ${SOURCE_LABEL[review.source]} to post`, `Conecta ${SOURCE_LABEL[review.source]} para publicar`)}
           </Link>
         )}
 
         {low && (
           <div className={s.directLine}>
-            <p>I’d also text them directly. A private sorry lands better than a public one alone.</p>
+            <p>{tx('I’d also text them directly. A private sorry lands better than a public one alone.', 'Yo también le escribiría directo. Una disculpa privada llega mejor que solo una pública.')}</p>
             <button type="button" className={s.directBtn} onClick={() => { haptic(); onSaveText(); }} disabled={textSaved}>
-              <Icon name={textSaved ? 'check' : 'message'} size={16} />{textSaved ? 'Text waiting in Needs you' : 'Draft that text'}
+              <Icon name={textSaved ? 'check' : 'message'} size={16} />{textSaved ? tx('Text waiting in Needs you', 'Mensaje esperando en Te necesita') : tx('Draft that text', 'Escribir ese mensaje')}
             </button>
           </div>
         )}

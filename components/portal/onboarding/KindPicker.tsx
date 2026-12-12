@@ -3,7 +3,8 @@
 import { useId, useState } from 'react';
 import { Icon } from '../Icon';
 import { haptic } from '../ui';
-import { customKind, IDEA_KIND, KINDS, POPULAR, searchKinds, type Kind } from '@/lib/portal/kinds';
+import { customKind, groupName, IDEA_KIND, kindName, KINDS, POPULAR, searchKinds, type Kind } from '@/lib/portal/kinds';
+import { useLang } from '@/lib/portal/lang';
 import styles from './Welcome.module.css';
 
 const popular = POPULAR.map((label) => KINDS.find((k) => k.label === label)!);
@@ -11,10 +12,11 @@ const popular = POPULAR.map((label) => KINDS.find((k) => k.label === label)!);
 /** Type to search a long list of kinds of work; their own words or "just an idea" work too. */
 export function KindPicker({ value, onChange }: { value?: Kind; onChange: (kind: Kind | undefined) => void }) {
   const [query, setQuery] = useState('');
+  const { tx } = useLang();
   const labelId = useId();
   const typed = query.trim();
   const matches = searchKinds(typed);
-  const exact = matches.some((k) => k.label.toLowerCase() === typed.toLowerCase());
+  const exact = matches.some((k) => [k.label, kindName(k)].some((name) => name.toLowerCase() === typed.toLowerCase()));
 
   const pick = (kind: Kind) => {
     haptic(10);
@@ -25,10 +27,10 @@ export function KindPicker({ value, onChange }: { value?: Kind; onChange: (kind:
   if (value) {
     return (
       <div className={styles.field}>
-        <span className={styles.fieldLabel}>What kind of work?</span>
+        <span className={styles.fieldLabel}>{tx('What kind of work?', '¿Qué tipo de trabajo?')}</span>
         <div className={styles.kindPicked}>
-          <span className={styles.kindPickedLabel}><Icon name="check" size={16} />{value.label}</span>
-          <button type="button" className={styles.kindChange} onClick={() => onChange(undefined)}>Change</button>
+          <span className={styles.kindPickedLabel}><Icon name="check" size={16} />{kindName(value)}</span>
+          <button type="button" className={styles.kindChange} onClick={() => onChange(undefined)}>{tx('Change', 'Cambiar')}</button>
         </div>
       </div>
     );
@@ -36,14 +38,14 @@ export function KindPicker({ value, onChange }: { value?: Kind; onChange: (kind:
 
   return (
     <div className={styles.field} role="group" aria-labelledby={labelId}>
-      <span id={labelId} className={styles.fieldLabel}>What kind of work?</span>
+      <span id={labelId} className={styles.fieldLabel}>{tx('What kind of work?', '¿Qué tipo de trabajo?')}</span>
       <div className={styles.kindSearch}>
         <Icon name="search" size={17} />
         <input
           className="p-field"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Start typing: bakery, dog walker, tattoo…"
+          placeholder={tx('Start typing: bakery, dog walker, tattoo…', 'Empieza a escribir: panadería, paseo de perros, tatuajes…')}
           autoCapitalize="none"
           autoComplete="off"
           enterKeyHint="done"
@@ -59,16 +61,16 @@ export function KindPicker({ value, onChange }: { value?: Kind; onChange: (kind:
           {matches.map((k) => (
             <li key={k.label}>
               <button type="button" className={styles.kindResult} onClick={() => pick(k)}>
-                <span>{k.label}</span>
-                <span className={styles.kindGroup}>{k.group}</span>
+                <span>{kindName(k)}</span>
+                <span className={styles.kindGroup}>{groupName(k.group)}</span>
               </button>
             </li>
           ))}
           {!exact && (
             <li>
               <button type="button" className={styles.kindResult} onClick={() => pick(customKind(typed))}>
-                <span>Use &ldquo;{typed}&rdquo;</span>
-                <span className={styles.kindGroup}>Your words</span>
+                <span>{tx('Use', 'Usar')} &ldquo;{typed}&rdquo;</span>
+                <span className={styles.kindGroup}>{tx('Your words', 'Tus palabras')}</span>
               </button>
             </li>
           )}
@@ -76,10 +78,10 @@ export function KindPicker({ value, onChange }: { value?: Kind; onChange: (kind:
       ) : (
         <div className={styles.trades}>
           {popular.map((k) => (
-            <button key={k.label} type="button" className={`p-chip ${styles.trade}`} onClick={() => pick(k)}>{k.label}</button>
+            <button key={k.label} type="button" className={`p-chip ${styles.trade}`} onClick={() => pick(k)}>{kindName(k)}</button>
           ))}
           <button type="button" className={`p-chip ${styles.trade} ${styles.idea}`} onClick={() => pick(IDEA_KIND)}>
-            <Icon name="sparkle" size={14} />{IDEA_KIND.label}
+            <Icon name="sparkle" size={14} />{kindName(IDEA_KIND)}
           </button>
         </div>
       )}

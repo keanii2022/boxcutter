@@ -3,6 +3,7 @@
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { usePortal } from '@/lib/portal/store';
+import { tr, useLang } from '@/lib/portal/lang';
 import { Icon } from '../Icon';
 import { Button, Row, Section, useToast } from '../ui';
 import { NeedsYou } from './NeedsYou';
@@ -14,13 +15,14 @@ import { InstallPrompt } from '../signin/InstallPrompt';
 import { NotifyPrompt } from '../signin/NotifyPrompt';
 import styles from './Home.module.css';
 
-const greeting = (hour: number) => (hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening');
+const greeting = (hour: number) => (hour < 5 || hour >= 17 ? tr('Good evening', 'Buenas noches') : hour < 12 ? tr('Good morning', 'Buenos días') : tr('Good afternoon', 'Buenas tardes'));
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const rise = (i: number) => ({ '--i': i }) as CSSProperties;
 
 export function Home() {
   const { state, setPaused } = usePortal();
   const toast = useToast();
+  const { tx } = useLang();
   const now = new Date();
   const today = now.toDateString();
 
@@ -31,8 +33,13 @@ export function Home() {
   const handled = todays.filter((a) => a.kind !== 'paused' && a.kind !== 'system').length;
   const fromKeani = state.checklist.filter((t) => !t.done);
 
-  const needs = waiting === 0 ? 'Nothing needs you right now.' : `${plural(waiting, 'thing needs', 'things need')} you.`;
-  const did = handled > 0 ? ` Jack did ${handled} ${handled === 1 ? 'thing' : 'things'} today.${state.level === 1 ? ' Nothing went out without you.' : ''}` : '';
+  const needs = waiting === 0
+    ? tx('Nothing needs you right now.', 'Nada te necesita ahora mismo.')
+    : tx(`${plural(waiting, 'thing needs', 'things need')} you.`, `${plural(waiting, 'cosa te necesita', 'cosas te necesitan')}.`);
+  const did = handled > 0
+    ? tx(` Jack did ${handled} ${handled === 1 ? 'thing' : 'things'} today.`, ` Jack hizo ${plural(handled, 'cosa', 'cosas')} hoy.`) +
+      (state.level === 1 ? tx(' Nothing went out without you.', ' No salió nada sin ti.') : '')
+    : '';
   const name = state.user?.firstName;
 
   return (
@@ -44,21 +51,22 @@ export function Home() {
 
       {state.planRequest && (
         <p className={`${styles.sample} ${styles.rise}`} style={rise(0)} role="note">
-          <b>This is a sample desk.</b> Bright Paws is made up. Your plan is with Keani, who’ll reach out at {state.planRequest.contact} within a day.{' '}
-          <Link href="/portal/desk/replies" className={styles.sampleLink}>The free reply helper is yours to use now.</Link>
+          <b>{tx('This is a sample desk.', 'Este es un escritorio de muestra.')}</b>{' '}
+          {tx(`Bright Paws is made up. Your plan is with Keani, who’ll reach out at ${state.planRequest.contact} within a day.`, `Bright Paws es inventado. Keani tiene tu plan y te contacta en ${state.planRequest.contact} en menos de un día.`)}{' '}
+          <Link href="/portal/desk/replies" className={styles.sampleLink}>{tx('The free reply helper is yours to use now.', 'El ayudante de respuestas gratis ya es tuyo para usarlo.')}</Link>
         </p>
       )}
 
       {state.paused && (
         <div className={styles.paused} role="status">
           <span className={styles.pausedIcon}><Icon name="pause" size={20} stroke={2.2} /></span>
-          <p className={styles.pausedText}>Jack is paused. Nothing goes out until you resume.</p>
-          <Button small icon="play" onClick={() => { setPaused(false); toast('Jack is back to work.'); }}>Resume</Button>
+          <p className={styles.pausedText}>{tx('Jack is paused. Nothing goes out until you resume.', 'Jack está en pausa. No sale nada hasta que lo reanudes.')}</p>
+          <Button small icon="play" onClick={() => { setPaused(false); toast(tx('Jack is back to work.', 'Jack volvió al trabajo.')); }}>{tx('Resume', 'Reanudar')}</Button>
         </div>
       )}
 
       <div className={styles.rise} style={rise(1)}>
-        <Section title="Needs you">
+        <Section title={tx('Needs you', 'Te necesita')}>
           <MissedCalls />
           <NeedsYou />
         </Section>
@@ -72,7 +80,7 @@ export function Home() {
         <div className={`p-list ${styles.keani} ${styles.rise}`} style={rise(2)}>
           <Row
             icon="user"
-            title={plural(fromKeani.length, 'thing from Keani', 'things from Keani')}
+            title={tx(plural(fromKeani.length, 'thing from Keani', 'things from Keani'), plural(fromKeani.length, 'cosa de Keani', 'cosas de Keani'))}
             sub={fromKeani[0].title}
             href="/portal/account"
           />
@@ -80,7 +88,7 @@ export function Home() {
       )}
 
       <div className={styles.rise} style={rise(3)}>
-        <Section title="What Jack did today">
+        <Section title={tx('What Jack did today', 'Lo que hizo Jack hoy')}>
           <Timeline items={todays} />
         </Section>
       </div>

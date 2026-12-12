@@ -8,9 +8,11 @@ import { createPortal } from 'react-dom';
 import { Icon } from '@/components/portal/Icon';
 import { Button, haptic, useToast } from '@/components/portal/ui';
 import { kindOf } from '@/lib/portal/kinds';
+import { useLang } from '@/lib/portal/lang';
+import { personWord, visitWord } from '@/lib/portal/replies';
 import { usePortal } from '@/lib/portal/store';
 import {
-  askMessage, counterLine, LANG_NAMES, parseReviewLink, qrModules, SITE_NAMES,
+  askMessage, CARD_LANGS, counterLine, langName, parseReviewLink, qrModules, SITE_NAMES,
   type AskWords, type CardLang, type ReviewCard,
 } from '@/lib/portal/tools/reviewCard';
 import { shortBusiness } from '@/lib/portal/trades';
@@ -43,6 +45,7 @@ export function ReviewCardTool() {
   const deskHref = useDeskHref();
   const { state, update } = usePortal();
   const toast = useToast();
+  const { tx, lang: screenLang } = useLang();
   const saved = state.freeTools?.reviewCard;
   const [step, setStep] = useState<Step>(saved ? 'card' : 'link');
   const [draft, setDraft] = useState(saved?.link ?? '');
@@ -86,7 +89,9 @@ export function ReviewCardTool() {
     else setStep('card');
   };
 
-  const lang: CardLang = saved?.lang ?? 'en';
+  const lang: CardLang = saved?.lang ?? screenLang;
+  const visit = tx(words.visit, visitWord(words.visit));
+  const person = tx(words.person, personWord(kind.person));
   const setLang = (next: CardLang) => {
     haptic();
     update((st) => (st.freeTools?.reviewCard
@@ -114,7 +119,7 @@ export function ReviewCardTool() {
     downloading.current = true;
     const blob = await cardPng(words, link, qr, lang).finally(() => { downloading.current = false; });
     if (!blob) {
-      toast('Couldn’t make the picture. Try Print instead.');
+      toast(tx('Couldn’t make the picture. Try Print instead.', 'No se pudo hacer la imagen. Mejor prueba Imprimir.'));
       return;
     }
     const url = URL.createObjectURL(blob);
@@ -124,18 +129,18 @@ export function ReviewCardTool() {
     a.download = slug ? `review-card-${slug}.png` : 'review-card.png';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast('Card saved');
+    toast(tx('Card saved', 'Tarjeta guardada'));
   };
 
   const back =
     step === 'message' ? (
-      <button type="button" className="p-back" onClick={backToCard}><Icon name="arrowLeft" size={18} />Your card</button>
+      <button type="button" className="p-back" onClick={backToCard}><Icon name="arrowLeft" size={18} />{tx('Your card', 'Tu tarjeta')}</button>
     ) : step === 'link' && saved ? (
       <button type="button" className="p-back" onClick={() => { setDraft(saved.link); setError(''); backToCard(); }}>
-        <Icon name="arrowLeft" size={18} />Your card
+        <Icon name="arrowLeft" size={18} />{tx('Your card', 'Tu tarjeta')}
       </button>
     ) : (
-      <Link href={deskHref()} className="p-back" onClick={() => haptic()}><Icon name="arrowLeft" size={18} />Desk</Link>
+      <Link href={deskHref()} className="p-back" onClick={() => haptic()}><Icon name="arrowLeft" size={18} />{tx('Desk', 'Escritorio')}</Link>
     );
 
   return (
@@ -155,15 +160,15 @@ export function ReviewCardTool() {
       {step === 'card' && saved && qr && (
         <>
           <header className="p-page-header">
-            <span className="p-eyebrow">Review card · Free</span>
-            <h1 className="p-title">Your review card</h1>
-            <p className="p-body-2">Set one by the register or leave one after each {words.visit}.</p>
+            <span className="p-eyebrow">{tx('Review card · Free', 'Tarjeta de reseñas · Gratis')}</span>
+            <h1 className="p-title">{tx('Your review card', 'Tu tarjeta de reseñas')}</h1>
+            <p className="p-body-2">{tx(`Set one by the register or leave one after each ${visit}.`, `Pon una junto a la caja o deja una después de cada ${visit}.`)}</p>
           </header>
 
-          <div className={s.langRow} role="radiogroup" aria-label="Card language">
-            {(Object.keys(LANG_NAMES) as CardLang[]).map((l) => (
+          <div className={s.langRow} role="radiogroup" aria-label={tx('Card language', 'Idioma de la tarjeta')}>
+            {CARD_LANGS.map((l) => (
               <button key={l} type="button" role="radio" aria-checked={lang === l} className={s.langChip} onClick={() => setLang(l)}>
-                {LANG_NAMES[l]}
+                {langName(l)}
               </button>
             ))}
           </div>
@@ -171,41 +176,63 @@ export function ReviewCardTool() {
           <div className={s.preview}><CardFace words={words} link={link} qr={qr} lang={lang} /></div>
 
           <p className={s.testLine}>
-            Scan it with your phone before you print, or <a href={link} target="_blank" rel="noopener noreferrer">open the link</a> to check it lands on your reviews.
+            {tx('Scan it with your phone before you print, or', 'Escanéala con tu teléfono antes de imprimir, o')}{' '}
+            <a href={link} target="_blank" rel="noopener noreferrer">{tx('open the link', 'abre el enlace')}</a>{' '}
+            {tx('to check it lands on your reviews.', 'para revisar que llegue a tus reseñas.')}
           </p>
 
           {saved.site === 'other' && (
-            <p className={s.note}>This sends people to {new URL(link).hostname}. Make sure that page is where your reviews live.</p>
+            <p className={s.note}>
+              {tx(
+                `This sends people to ${new URL(link).hostname}. Make sure that page is where your reviews live.`,
+                `Esto manda a la gente a ${new URL(link).hostname}. Asegúrate de que ahí estén tus reseñas.`,
+              )}
+            </p>
           )}
           {saved.site === 'yelp' && (
-            <p className={s.note}>Heads up: Yelp asks businesses not to ask for reviews, and it can hide ones that look requested. Your Google link is the safer one to put on a card.</p>
+            <p className={s.note}>
+              {tx(
+                'Heads up: Yelp asks businesses not to ask for reviews, and it can hide ones that look requested. Your Google link is the safer one to put on a card.',
+                'Ojo: Yelp pide a los negocios no pedir reseñas, y puede esconder las que parecen pedidas. Tu enlace de Google es el más seguro para la tarjeta.',
+              )}
+            </p>
           )}
           {(saved.site === 'facebook' || saved.site === 'nextdoor') && (
-            <p className={s.note}>This sends people to {SITE_NAMES[saved.site]}. Google reviews help most when people search for you, so use your Google link if you have one.</p>
+            <p className={s.note}>
+              {tx(
+                `This sends people to ${SITE_NAMES[saved.site]}. Google reviews help most when people search for you, so use your Google link if you have one.`,
+                `Esto manda a la gente a ${SITE_NAMES[saved.site]}. Las reseñas de Google ayudan más cuando te buscan, así que usa tu enlace de Google si tienes uno.`,
+              )}
+            </p>
           )}
           {saved.site === 'google' && !saved.direct && (
-            <p className={s.note}>This link opens Google, not your review box. Your profile’s own review link opens the box right away, which gets more reviews.</p>
+            <p className={s.note}>
+              {tx(
+                'This link opens Google, not your review box. Your profile’s own review link opens the box right away, which gets more reviews.',
+                'Este enlace abre Google, no tu cuadro de reseñas. El enlace de reseñas de tu perfil abre el cuadro directo, y así llegan más reseñas.',
+              )}
+            </p>
           )}
 
           <div className={s.actions}>
-            <Button block icon="receipt" onClick={() => window.print()}>Print 4 cards</Button>
-            <Button block variant="secondary" icon="arrowRight" className={s.downloadIcon} onClick={download}>Download PNG</Button>
-            <Button block variant="secondary" icon="message" onClick={() => go('message')}>Send the ask by message</Button>
+            <Button block icon="receipt" onClick={() => window.print()}>{tx('Print 4 cards', 'Imprimir 4 tarjetas')}</Button>
+            <Button block variant="secondary" icon="arrowRight" className={s.downloadIcon} onClick={download}>{tx('Download PNG', 'Descargar PNG')}</Button>
+            <Button block variant="secondary" icon="message" onClick={() => go('message')}>{tx('Send the ask by message', 'Pedirla por mensaje')}</Button>
           </div>
 
-          <p className={s.jackLine}>Jack sends this the same day after every {words.visit}, so no {words.person} slips by.</p>
+          <p className={s.jackLine}>{jackLine(tx, visit, person)}</p>
 
           <div className={s.rules}>
-            <p className={s.helpTitle}>Rules that keep your reviews safe</p>
+            <p className={s.helpTitle}>{tx('Rules that keep your reviews safe', 'Reglas para cuidar tus reseñas')}</p>
             <ul>
-              <li>Ask every {words.person}, not just the happy ones.</li>
-              <li>No discounts, gifts or freebies for a review.</li>
-              <li>No reviews from family or anyone who works for you.</li>
+              <li>{tx(`Ask every ${person}, not just the happy ones.`, `Pídesela a cada ${person}, no solo a los contentos.`)}</li>
+              <li>{tx('No discounts, gifts or freebies for a review.', 'Nada de descuentos, regalos ni cosas gratis a cambio de una reseña.')}</li>
+              <li>{tx('No reviews from family or anyone who works for you.', 'Nada de reseñas de familiares ni de quien trabaje contigo.')}</li>
             </ul>
           </div>
 
           <div className={s.outs}>
-            <Button variant="ghost" small icon="edit" onClick={() => { setDraft(saved.link); setError(''); go('link'); }}>Change link</Button>
+            <Button variant="ghost" small icon="edit" onClick={() => { setDraft(saved.link); setError(''); go('link'); }}>{tx('Change link', 'Cambiar enlace')}</Button>
           </div>
 
           {createPortal(
@@ -221,25 +248,33 @@ export function ReviewCardTool() {
       {step === 'message' && saved && (
         <MessageStep
           words={words}
+          visit={visit}
+          person={person}
           link={link}
           site={saved.site}
           lang={lang}
-          onCopied={(ok) => toast(ok ? 'Copied' : 'Couldn’t copy. Press and hold the message to copy it.')}
+          onCopied={(ok) => toast(ok ? tx('Copied', 'Copiado') : tx('Couldn’t copy. Press and hold the message to copy it.', 'No se pudo copiar. Mantén presionado el mensaje para copiarlo.'))}
         />
       )}
     </main>
   );
 }
 
+const jackLine = (tx: (en: string, es: string) => string, visit: string, person: string) => tx(
+  `Jack sends this the same day after every ${visit}, so no ${person} slips by.`,
+  `Jack lo manda el mismo día después de cada ${visit}, para que ningún ${person} se quede sin su mensaje.`,
+);
+
 function LinkStep({ draft, error, changing, onChange, onSave }: {
   draft: string; error: string; changing: boolean; onChange: (v: string) => void; onSave: () => void;
 }) {
+  const { tx } = useLang();
   return (
     <>
       <header className="p-page-header">
-        <span className="p-eyebrow">Review card · Free</span>
-        <h1 className="p-title">{changing ? 'Change your review link' : 'Where should reviews go?'}</h1>
-        <p className="p-body-2">Paste your Google review link and you’ll get a card with a QR code, ready to print.</p>
+        <span className="p-eyebrow">{tx('Review card · Free', 'Tarjeta de reseñas · Gratis')}</span>
+        <h1 className="p-title">{changing ? tx('Change your review link', 'Cambia tu enlace de reseñas') : tx('Where should reviews go?', '¿A dónde deben ir las reseñas?')}</h1>
+        <p className="p-body-2">{tx('Paste your Google review link and you’ll get a card with a QR code, ready to print.', 'Pega tu enlace de reseñas de Google y te sale una tarjeta con código QR, lista para imprimir.')}</p>
       </header>
       <form className={s.form} onSubmit={(e) => { e.preventDefault(); onSave(); }} noValidate>
         <input
@@ -251,55 +286,59 @@ function LinkStep({ draft, error, changing, onChange, onSave }: {
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}
-          aria-label="Your review link"
+          aria-label={tx('Your review link', 'Tu enlace de reseñas')}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? 'review-link-error' : undefined}
           onChange={(e) => onChange(e.target.value)}
         />
         {error && <p id="review-link-error" className={s.error} role="alert">{error}</p>}
-        <Button type="submit" block icon="check">Make my card</Button>
+        <Button type="submit" block icon="check">{tx('Make my card', 'Hacer mi tarjeta')}</Button>
       </form>
       <div className={s.help}>
-        <p className={s.helpTitle}>Where to find it</p>
+        <p className={s.helpTitle}>{tx('Where to find it', 'Dónde encontrarlo')}</p>
         <ol className={s.helpSteps}>
-          <li>Open your Google Business Profile (a computer works best).</li>
-          <li>Tap <strong>Read reviews</strong>, then <strong>Get more reviews</strong>.</li>
-          <li>Copy the link and paste it here.</li>
+          <li>{tx('Open your Google Business Profile (a computer works best).', 'Abre tu Perfil de Negocio de Google (mejor en una computadora).')}</li>
+          <li>
+            {tx('Tap', 'Toca')} <strong>{tx('Read reviews', 'Leer opiniones')}</strong>, {tx('then', 'luego')}{' '}
+            <strong>{tx('Get more reviews', 'Obtener más opiniones')}</strong>.
+          </li>
+          <li>{tx('Copy the link and paste it here.', 'Copia el enlace y pégalo aquí.')}</li>
         </ol>
-        <p className={s.helpMore}>Any link Google gives you works, and so does a Place ID or a Facebook or Nextdoor review link.</p>
+        <p className={s.helpMore}>{tx('Any link Google gives you works, and so does a Place ID or a Facebook or Nextdoor review link.', 'Sirve cualquier enlace que te dé Google, igual que un Place ID o un enlace de reseñas de Facebook o Nextdoor.')}</p>
       </div>
     </>
   );
 }
 
-function MessageStep({ words, link, site, lang, onCopied }: {
-  words: AskWords; link: string; site: ReviewCard['site']; lang: CardLang; onCopied: (ok: boolean) => void;
+function MessageStep({ words, visit, person, link, site, lang, onCopied }: {
+  words: AskWords; visit: string; person: string; link: string; site: ReviewCard['site']; lang: CardLang; onCopied: (ok: boolean) => void;
 }) {
+  const { tx } = useLang();
   const ask = askMessage(words, link, lang);
   const sms = `sms:?&body=${encodeURIComponent(ask.body)}`;
   const mail = `mailto:?subject=${encodeURIComponent(ask.subject)}&body=${encodeURIComponent(ask.body)}`;
   return (
     <>
       <header className="p-page-header">
-        <span className="p-eyebrow">Review card · Free</span>
-        <h1 className="p-title-m">Ask by message</h1>
-        <p className="p-body-2">Send it the same day, while the {words.visit} is fresh.</p>
+        <span className="p-eyebrow">{tx('Review card · Free', 'Tarjeta de reseñas · Gratis')}</span>
+        <h1 className="p-title-m">{tx('Ask by message', 'Pídela por mensaje')}</h1>
+        <p className="p-body-2">{tx(`Send it the same day, while the ${visit} is fresh.`, `Mándalo el mismo día, mientras lo recuerdan bien.`)}</p>
       </header>
       <div className={s.messageCard}>
         <p className={s.message}>{ask.body}</p>
       </div>
       <div className={s.actions}>
-        <Button block icon="copy" onClick={async () => onCopied(await copyText(ask.body))}>Copy</Button>
+        <Button block icon="copy" onClick={async () => onCopied(await copyText(ask.body))}>{tx('Copy', 'Copiar')}</Button>
         <div className={s.sendRow}>
-          <a className="p-btn p-btn--secondary" href={sms} onClick={() => haptic()}><Icon name="message" size={19} />Text it</a>
-          <a className="p-btn p-btn--secondary" href={mail} onClick={() => haptic()}><Icon name="mail" size={19} />Email it</a>
+          <a className="p-btn p-btn--secondary" href={sms} onClick={() => haptic()}><Icon name="message" size={19} />{tx('Text it', 'Por mensaje')}</a>
+          <a className="p-btn p-btn--secondary" href={mail} onClick={() => haptic()}><Icon name="mail" size={19} />{tx('Email it', 'Por correo')}</a>
         </div>
       </div>
       <div className={s.counter}>
-        <p className={s.helpTitle}>Handing over a card? Say</p>
+        <p className={s.helpTitle}>{tx('Handing over a card? Say', '¿Vas a dar una tarjeta? Di')}</p>
         <p className={s.counterLine}>“{counterLine(words, site, lang)}”</p>
       </div>
-      <p className={s.jackLine}>Jack sends this the same day after every {words.visit}, so no {words.person} slips by.</p>
+      <p className={s.jackLine}>{jackLine(tx, visit, person)}</p>
     </>
   );
 }

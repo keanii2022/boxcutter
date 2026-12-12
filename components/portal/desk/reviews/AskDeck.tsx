@@ -5,6 +5,7 @@ import { Icon } from '@/components/portal/Icon';
 import { haptic } from '@/components/portal/ui';
 import { initials } from '../regulars/regularsLogic';
 import type { AskItem } from './reviewsLogic';
+import { useLang } from '@/lib/portal/lang';
 import s from './reviews.module.css';
 
 /** How far a card travels before letting go sends it. */
@@ -17,6 +18,7 @@ const VISIBLE = 3;
 interface Drag { x: number; y: number; dx: number; dy: number; lastX: number; lastT: number; vx: number; armed: boolean }
 
 export function AskDeck({ items, onSend, onSkip }: { items: AskItem[]; onSend: (item: AskItem) => void; onSkip: (item: AskItem) => void }) {
+  const { tx } = useLang();
   const topRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const flying = useRef(false);
@@ -98,8 +100,8 @@ export function AskDeck({ items, onSend, onSkip }: { items: AskItem[]; onSend: (
             aria-hidden={depth > 0}
             {...(depth === 0 && { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: springBack })}
           >
-            <span className={`${s.stamp} ${s.stampSend}`} aria-hidden="true">Ask</span>
-            <span className={`${s.stamp} ${s.stampSkip}`} aria-hidden="true">Skip</span>
+            <span className={`${s.stamp} ${s.stampSend}`} aria-hidden="true">{tx('Ask', 'Pedir')}</span>
+            <span className={`${s.stamp} ${s.stampSkip}`} aria-hidden="true">{tx('Skip', 'Saltar')}</span>
             <div className={s.askWho}>
               <span className={s.avatar}>{initials(item.name)}</span>
               <span className={s.askMain}>
@@ -113,14 +115,14 @@ export function AskDeck({ items, onSend, onSkip }: { items: AskItem[]; onSend: (
       </div>
 
       <div className={s.deckActions}>
-        <button type="button" className={s.skipBtn} aria-label={top ? `Skip ${top.name}` : 'Skip'} onClick={() => fly(-1)}>
+        <button type="button" className={s.skipBtn} aria-label={top ? tx(`Skip ${top.name}`, `Saltar a ${top.name}`) : tx('Skip', 'Saltar')} onClick={() => fly(-1)}>
           <Icon name="x" size={22} />
         </button>
         <button type="button" className={s.sendBtn} onClick={() => fly(1)}>
-          <Icon name="send" size={19} />Send ask
+          <Icon name="send" size={19} />{tx('Send ask', 'Pedir reseña')}
         </button>
       </div>
-      <p className={s.deckHint}>Swipe right to send the ask, left to skip</p>
+      <p className={s.deckHint}>{tx('Swipe right to send the ask, left to skip', 'Desliza a la derecha para pedirla, a la izquierda para saltar')}</p>
     </div>
   );
 }

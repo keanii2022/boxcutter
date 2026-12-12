@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/portal/Icon';
 import { Button, haptic, useToast } from '@/components/portal/ui';
-import { SWEEP_POOL } from '@/lib/portal/desk/sweep';
+import { sweepPool } from '@/lib/portal/desk/sweep';
+import { both, useLang } from '@/lib/portal/lang';
 import { money } from '@/lib/portal/pricing';
 import { newId, nowIso, usePortal } from '@/lib/portal/store';
 import { tradeOf, TRADE_WORDS } from '@/lib/portal/trades';
@@ -35,6 +36,7 @@ function MicGlyph() {
 export function Quotes() {
   const { state, update, logActivity } = usePortal();
   const toast = useToast();
+  const { tx, lang } = useLang();
   const quotes = state.desk.quotes;
   const trade = tradeOf(state.user);
   const samples = TRADE_WORDS[trade].quoteExamples;
@@ -51,8 +53,10 @@ export function Quotes() {
   const people = useMemo<KnownPerson[]>(() => {
     const kept = state.desk.customers.filter((c) => c.kept);
     const names = new Set(kept.map((c) => c.name));
-    return [...kept, ...SWEEP_POOL.filter((c) => !names.has(c.name))];
-  }, [state.desk.customers]);
+    return [...kept, ...sweepPool().filter((c) => !names.has(c.name))];
+    // lang: the pool's notes are built in the current language.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.desk.customers, lang]);
 
   const nextNumber = Math.max(FIRST_NUMBER - 1, ...quotes.map((q) => q.number)) + 1;
 
@@ -101,9 +105,12 @@ export function Quotes() {
     };
     timers.current.push(setTimeout(() => {
       update((st) => ({ ...st, desk: { ...st.desk, quotes: [sent, ...st.desk.quotes] } }));
-      logActivity('sent', `Sent quote #${sent.number} to ${sent.customerName}, ${money(quoteTotal(sent.items))}`);
+      logActivity('sent', both(
+        `Sent quote #${sent.number} to ${sent.customerName}, ${money(quoteTotal(sent.items))}`,
+        `Enviaste la cotización #${sent.number} a ${sent.customerName}, ${money(quoteTotal(sent.items))}`,
+      ));
       haptic(28);
-      toast(`Quote #${sent.number} is on its way to ${firstName(sent.customerName)}`);
+      toast(tx(`Quote #${sent.number} is on its way to ${firstName(sent.customerName)}`, `La cotización #${sent.number} va en camino a ${firstName(sent.customerName)}`));
       setFreshId(sent.id);
       setDraft(null);
       setSending(false);
@@ -115,8 +122,8 @@ export function Quotes() {
   const setItems = (items: LineItem[], removed?: { item: LineItem; index: number }) => {
     setDraft((d) => (d ? { ...d, items } : d));
     if (removed) {
-      toast(`Removed ${removed.item.label.toLowerCase()}`, {
-        label: 'Undo',
+      toast(tx(`Removed ${removed.item.label.toLowerCase()}`, `Quitaste ${removed.item.label.toLowerCase()}`), {
+        label: tx('Undo', 'Deshacer'),
         run: () => setDraft((d) => {
           if (!d || d.items.some((i) => i.id === removed.item.id)) return d;
           const back = [...d.items];
@@ -130,20 +137,29 @@ export function Quotes() {
   const actions: QuoteActions = {
     onAccepted: (q) => {
       patchQuote(q.id, (x) => ({ ...x, stage: 'accepted', acceptedAt: nowIso() }));
-      logActivity('system', `${q.customerName} said yes to quote #${q.number}`);
-      toast(`Nice. ${firstName(q.customerName)} said yes`);
+      logActivity('system', both(`${q.customerName} said yes to quote #${q.number}`, `${q.customerName} aceptó la cotización #${q.number}`));
+      toast(tx(`Nice. ${firstName(q.customerName)} said yes`, `Bien. ${firstName(q.customerName)} dijo que sí`));
     },
     onInvoice: (q) => {
       const dueOn = new Date(Date.now() + INVOICE_DUE_DAYS * 86_400_000).toISOString().slice(0, 10);
       patchQuote(q.id, (x) => ({ ...x, stage: 'invoiced', invoicedAt: nowIso(), dueOn }));
-      logActivity('sent', `Sent invoice #${q.number} to ${q.customerName}, due ${dueLabel(dueOn)}`);
-      toast(`Invoice #${q.number} sent, due ${dueLabel(dueOn)}`);
+      const due = new Date(`${dueOn}T12:00:00`);
+      const dueIn = (locale: string) => due.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+      logActivity('sent', both(
+        `Sent invoice #${q.number} to ${q.customerName}, due ${dueIn('en-US')}`,
+        `Enviaste la factura #${q.number} a ${q.customerName}, vence el ${dueIn('es-US')}`,
+      ));
+      toast(tx(`Invoice #${q.number} sent, due ${dueLabel(dueOn)}`, `Factura #${q.number} enviada, vence el ${dueLabel(dueOn)}`));
     },
     onPaid: (q) => {
       patchQuote(q.id, (x) => ({ ...x, stage: 'paid', paidAt: nowIso() }));
-      logActivity('system', `Marked invoice #${q.number} paid, ${money(quoteTotal(q.items))} from ${q.customerName}`);
-      toast(`${money(quoteTotal(q.items))} from ${firstName(q.customerName)}, paid`, {
-        label: 'Undo',
+      const total = money(quoteTotal(q.items));
+      logActivity('system', both(
+        `Marked invoice #${q.number} paid, ${total} from ${q.customerName}`,
+        `Marcaste la factura #${q.number} como pagada, ${total} de ${q.customerName}`,
+      ));
+      toast(tx(`${total} from ${firstName(q.customerName)}, paid`, `${total} de ${firstName(q.customerName)}, pagado`), {
+        label: tx('Undo', 'Deshacer'),
         run: () => patchQuote(q.id, (x) => ({ ...x, stage: 'invoiced', paidAt: undefined })),
       });
     },
@@ -156,40 +172,42 @@ export function Quotes() {
           : [...x.chasers, { id: newId(), at, body, status: 'sent' }],
       }));
       logActivity('sent', kind === 'follow-up'
-        ? `Sent ${q.customerName} a follow-up on quote #${q.number}`
-        : `Sent ${q.customerName} a reminder for invoice #${q.number}`);
-      toast(kind === 'follow-up' ? `Follow-up sent to ${firstName(q.customerName)}` : `Reminder sent to ${firstName(q.customerName)}`);
+        ? both(`Sent ${q.customerName} a follow-up on quote #${q.number}`, `Le enviaste a ${q.customerName} un seguimiento de la cotización #${q.number}`)
+        : both(`Sent ${q.customerName} a reminder for invoice #${q.number}`, `Le enviaste a ${q.customerName} un recordatorio de la factura #${q.number}`));
+      toast(kind === 'follow-up'
+        ? tx(`Follow-up sent to ${firstName(q.customerName)}`, `Seguimiento enviado a ${firstName(q.customerName)}`)
+        : tx(`Reminder sent to ${firstName(q.customerName)}`, `Recordatorio enviado a ${firstName(q.customerName)}`));
     },
   };
 
   const words = talk.transcript ? talk.transcript.split(/\s+/) : [];
-  const status = listening ? 'Listening. Let go when you’re done.'
-    : talk.status === 'unsupported' ? 'Voice isn’t available in this browser. Type it below.'
-    : talk.status === 'denied' ? 'The mic is off for this page. Type it below.'
-    : 'Hold to talk';
+  const status = listening ? tx('Listening. Let go when you’re done.', 'Te escucho. Suelta cuando termines.')
+    : talk.status === 'unsupported' ? tx('Voice isn’t available in this browser. Type it below.', 'La voz no funciona en este navegador. Escríbelo abajo.')
+    : talk.status === 'denied' ? tx('The mic is off for this page. Type it below.', 'El micrófono está apagado en esta página. Escríbelo abajo.')
+    : tx('Hold to talk', 'Mantén para hablar');
   const sorted = [...quotes].sort((a, b) => b.number - a.number);
   const canSend = !!draft && draft.items.length > 0 && !!draft.customerName.trim();
 
   return (
     <main className={`p-screen ${s.screen}`}>
       <Link href="/portal/desk" className="p-back" onClick={() => haptic()}>
-        <Icon name="arrowLeft" size={18} />Desk
+        <Icon name="arrowLeft" size={18} />{tx('Desk', 'Escritorio')}
       </Link>
       <header className="p-page-header">
-        <span className="p-eyebrow">Quotes</span>
-        <h1 className="p-title">What’s the job?</h1>
-        <p className="p-body-2">Say the job out loud. I’ll write it up and keep track until it’s paid.</p>
+        <span className="p-eyebrow">{tx('Quotes', 'Cotizaciones')}</span>
+        <h1 className="p-title">{tx('What’s the job?', '¿Cuál es el trabajo?')}</h1>
+        <p className="p-body-2">{tx('Say the job out loud. I’ll write it up and keep track until it’s paid.', 'Dime el trabajo en voz alta. Yo lo escribo y le doy seguimiento hasta que esté pagado.')}</p>
       </header>
 
       {!qbConnected && (
         <Link href="/portal/connect" className={s.qbLine}>
           <Icon name="book" size={17} />
-          <span>Connect QuickBooks so quotes and invoices sync</span>
+          <span>{tx('Connect QuickBooks so quotes and invoices sync', 'Conecta QuickBooks para sincronizar cotizaciones y facturas')}</span>
           <Icon name="chevronRight" size={15} />
         </Link>
       )}
 
-      <section className={s.hero} aria-label="New quote">
+      <section className={s.hero} aria-label={tx('New quote', 'Nueva cotización')}>
         {draft ? (
           <div className={s.draftArea}>
             <Receipt
@@ -200,9 +218,9 @@ export function Quotes() {
               onName={(customerName) => setDraft((d) => (d ? { ...d, customerName, customerId: undefined } : d))}
             />
             <div className={s.sendArea} data-hidden={sending}>
-              {draft.items.length > 0 && !draft.customerName.trim() && <p className={s.sendHint}>Add who it’s for, then slide.</p>}
-              <SlideToSend label={qbConnected ? 'Slide to send from QuickBooks' : 'Slide to send'} disabled={!canSend || sending} onSend={send} />
-              <Button variant="ghost" onClick={() => { setDraft(null); talk.setTranscript(''); }} disabled={sending}>Start over</Button>
+              {draft.items.length > 0 && !draft.customerName.trim() && <p className={s.sendHint}>{tx('Add who it’s for, then slide.', 'Pon para quién es y desliza.')}</p>}
+              <SlideToSend label={qbConnected ? tx('Slide to send from QuickBooks', 'Desliza para enviar desde QuickBooks') : tx('Slide to send', 'Desliza para enviar')} disabled={!canSend || sending} onSend={send} />
+              <Button variant="ghost" onClick={() => { setDraft(null); talk.setTranscript(''); }} disabled={sending}>{tx('Start over', 'Empezar de nuevo')}</Button>
             </div>
           </div>
         ) : (
@@ -219,7 +237,7 @@ export function Quotes() {
               <button
                 type="button"
                 className={s.mic}
-                aria-label="Hold to talk"
+                aria-label={tx('Hold to talk', 'Mantén para hablar')}
                 aria-pressed={listening}
                 disabled={micOff || playing}
                 onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); haptic(12); talk.start(); }}
@@ -243,16 +261,16 @@ export function Quotes() {
                 className="p-field"
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
-                placeholder="Type it instead"
-                aria-label="Type the job instead"
+                placeholder={tx('Type it instead', 'O escríbelo')}
+                aria-label={tx('Type the job instead', 'Escribe el trabajo')}
                 enterKeyHint="go"
               />
-              <button type="submit" className={s.typeGo} aria-label="Write the quote" disabled={!typed.trim()}>
+              <button type="submit" className={s.typeGo} aria-label={tx('Write the quote', 'Escribir la cotización')} disabled={!typed.trim()}>
                 <Icon name="arrowRight" size={20} />
               </button>
             </form>
 
-            <div className={s.samples} aria-label="Try one">
+            <div className={s.samples} aria-label={tx('Try one', 'Prueba uno')}>
               {samples.map((t) => (
                 <button key={t} type="button" className="p-chip" onClick={() => playSample(t)} disabled={playing || listening}>{t}</button>
               ))}
@@ -261,8 +279,8 @@ export function Quotes() {
         )}
       </section>
 
-      <section className="p-section" aria-label="Your quotes">
-        <div className="p-section-head"><h2 className="p-section-title">Your quotes</h2></div>
+      <section className="p-section" aria-label={tx('Your quotes', 'Tus cotizaciones')}>
+        <div className="p-section-head"><h2 className="p-section-title">{tx('Your quotes', 'Tus cotizaciones')}</h2></div>
         {sorted.length ? (
           <ul className={s.stack}>
             {sorted.map((q) => <QuoteCard key={q.id} q={q} fresh={q.id === freshId} actions={actions} />)}
@@ -270,7 +288,7 @@ export function Quotes() {
         ) : (
           <div className="p-empty">
             <span className="p-empty-icon"><Icon name="receipt" /></span>
-            <p>Your sent quotes show up here.</p>
+            <p>{tx('Your sent quotes show up here.', 'Aquí aparecen las cotizaciones que envíes.')}</p>
           </div>
         )}
       </section>

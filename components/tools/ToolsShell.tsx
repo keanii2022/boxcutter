@@ -6,11 +6,13 @@ import type { ReactNode } from 'react';
 import { DeskBase } from '@/components/portal/desk/DeskBase';
 import { Icon } from '@/components/portal/Icon';
 import { haptic, ToastProvider } from '@/components/portal/ui';
+import { useLang } from '@/lib/portal/lang';
 import { PortalProvider } from '@/lib/portal/store';
 import { blankToolsState, TOOLS_KEY } from '@/lib/portal/tools/publicTools';
 
 export function ToolsShell({ children }: { children: ReactNode }) {
   const onHub = usePathname() === '/tools';
+  const { tx } = useLang();
   return (
     <PortalProvider storageKey={TOOLS_KEY} seed={blankToolsState}>
       <ToastProvider>
@@ -22,7 +24,7 @@ export function ToolsShell({ children }: { children: ReactNode }) {
                 BoxCutter
               </Link>
               <div className="p-header-actions">
-                <span className="p-status-pill" data-tools="">Free tools</span>
+                <span className="p-status-pill" data-tools="">{tx('Free tools', 'Herramientas gratis')}</span>
               </div>
             </div>
           </header>

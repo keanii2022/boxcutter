@@ -5,7 +5,8 @@ import { useCallback, useState } from 'react';
 import { Icon } from '../Icon';
 import { Button, PageHeader, Row, Sheet, haptic, useToast } from '../ui';
 import { nowIso, usePortal } from '@/lib/portal/store';
-import { ACCOUNTS, accountInfo, type AccountInfo } from '@/lib/portal/catalog';
+import { accountInfo, accountLabel, accounts, scopeText, type AccountInfo } from '@/lib/portal/catalog';
+import { both, tr, useLang } from '@/lib/portal/lang';
 import type { AccountId, Connection } from '@/lib/portal/types';
 import { ConsentSheet } from './ConsentSheet';
 import { isConnectTask, tickChecklist } from './checklistMatch';
@@ -17,20 +18,33 @@ const JACK_EMAIL = 'jack@boxcutter.example';
 const JACK_NUMBER = '(415) 555-0142';
 
 // Accounts without a company sign-in get a few plain steps instead.
-const MANUAL_STEPS: Partial<Record<AccountId, string[]>> = {
+const manualSteps = (id: AccountId): string[] | undefined => ({
   'iphone-texts': [
-    `Keani sets you up with a business number: ${JACK_NUMBER}.`,
-    'Forward your business texts to Jack’s number.',
-    'Send it a quick hi so he knows it works.',
+    tr(`Keani sets you up with a business number: ${JACK_NUMBER}.`, `Keani te da un número de negocio: ${JACK_NUMBER}.`),
+    tr('Forward your business texts to Jack’s number.', 'Reenvía los textos de tu negocio al número de Jack.'),
+    tr('Send it a quick hi so he knows it works.', 'Mándale un hola rápido para que sepa que funciona.'),
   ],
-  spreadsheet: ['Open your sheet.', `Share it with Jack at ${JACK_EMAIL}.`, 'View only is enough. He just reads it.'],
-  website: ['Open your contact form settings.', `Add ${JACK_EMAIL} as a second address.`, 'Send yourself a test message.'],
-  yelp: ['Open your Yelp business account’s email settings.', 'Turn on review alerts.', `Forward them to ${JACK_EMAIL}.`],
-};
+  spreadsheet: [
+    tr('Open your sheet.', 'Abre tu hoja.'),
+    tr(`Share it with Jack at ${JACK_EMAIL}.`, `Compártela con Jack en ${JACK_EMAIL}.`),
+    tr('View only is enough. He just reads it.', 'Con permiso de solo ver basta. Él solo la lee.'),
+  ],
+  website: [
+    tr('Open your contact form settings.', 'Abre la configuración de tu formulario de contacto.'),
+    tr(`Add ${JACK_EMAIL} as a second address.`, `Agrega ${JACK_EMAIL} como segundo correo.`),
+    tr('Send yourself a test message.', 'Mándate un mensaje de prueba.'),
+  ],
+  yelp: [
+    tr('Open your Yelp business account’s email settings.', 'Abre la configuración de correo de tu cuenta de negocio en Yelp.'),
+    tr('Turn on review alerts.', 'Activa los avisos de reseñas.'),
+    tr(`Forward them to ${JACK_EMAIL}.`, `Reenvíalos a ${JACK_EMAIL}.`),
+  ],
+} as Partial<Record<AccountId, string[]>>)[id];
 
 export function Connect() {
   const { state, update, logHistory } = usePortal();
   const toast = useToast();
+  const { tx } = useLang();
   const [connecting, setConnecting] = useState<AccountInfo | null>(null);
   const [disconnecting, setDisconnecting] = useState<AccountInfo | null>(null);
   const [lastDisconnect, setLastDisconnect] = useState<AccountInfo | null>(null);
@@ -44,7 +58,7 @@ export function Connect() {
   const total = state.connections.length;
   const connected = state.connections.filter((c) => c.status === 'connected').length;
   const next = state.connections.find((c) => c.status !== 'connected');
-  const notListed = ACCOUNTS.filter((a) => !state.connections.some((c) => c.account === a.id));
+  const notListed = accounts().filter((a) => !state.connections.some((c) => c.account === a.id));
 
   const setConnection = (id: AccountId, change: Partial<Connection>) =>
     update((s) => ({ ...s, connections: s.connections.map((c) => (c.account === id ? { ...c, ...change } : c)) }));
@@ -56,20 +70,20 @@ export function Connect() {
         isConnectTask(info),
       ),
     );
-    logHistory('you', `Connected ${info.label}`);
+    logHistory('you', both(`Connected ${accountLabel(info.id, 'en')}`, `Conectó ${accountLabel(info.id, 'es')}`));
   };
 
   const markManualDone = (info: AccountInfo) => {
     haptic(18);
     markConnected(info);
-    toast(`${info.label} is set up`);
+    toast(tx(`${info.label} is set up`, `${info.label} quedó listo`));
   };
 
   const disconnect = () => {
     if (!disconnecting) return;
     setConnection(disconnecting.id, { status: 'revoked', scopes: [], at: nowIso() });
-    logHistory('you', `Disconnected ${disconnecting.label}`);
-    toast(`${disconnecting.label} disconnected`);
+    logHistory('you', both(`Disconnected ${accountLabel(disconnecting.id, 'en')}`, `Desconectó ${accountLabel(disconnecting.id, 'es')}`));
+    toast(tx(`${disconnecting.label} disconnected`, `${disconnecting.label} desconectado`));
     setDisconnecting(null);
   };
 
@@ -77,26 +91,26 @@ export function Connect() {
     update((s) => ({ ...s, connections: [...s.connections, { account: info.id, status: 'todo', scopes: [] }] }));
     setPicking(false);
     if (info.connect === 'oauth') setTimeout(() => setConnecting(info), 320);
-    else toast(`Added ${info.label}`);
+    else toast(tx(`Added ${info.label}`, `Se agregó ${info.label}`));
   };
 
   return (
     <main className="p-screen">
       <Link href="/portal/account" className="p-back" onClick={() => haptic()}>
-        <Icon name="arrowLeft" size={18} /> Account
+        <Icon name="arrowLeft" size={18} /> {tx('Account', 'Cuenta')}
       </Link>
-      <PageHeader title="Connect your accounts" sub="So Jack can read and draft where you already work. You stay in charge of each one." />
+      <PageHeader title={tx('Connect your accounts', 'Conecta tus cuentas')} sub={tx('So Jack can read and draft where you already work. You stay in charge of each one.', 'Para que Jack lea y escriba borradores donde ya trabajas. Tú mandas en cada una.')} />
 
       {total === 0 ? (
         <div className={`p-list ${styles.add}`}>
-          <Row icon="plus" title="Connect your first account" sub="Jack can’t start until he can read something." onClick={() => setPicking(true)} chevron />
+          <Row icon="plus" title={tx('Connect your first account', 'Conecta tu primera cuenta')} sub={tx('Jack can’t start until he can read something.', 'Jack no puede empezar hasta que pueda leer algo.')} onClick={() => setPicking(true)} chevron />
         </div>
       ) : (
-      <section className={`p-card ${styles.progress}`} aria-label={`${connected} of ${total} connected`}>
+      <section className={`p-card ${styles.progress}`} aria-label={tx(`${connected} of ${total} connected`, `${connected} de ${total} conectadas`)}>
         <ProgressRing done={connected} total={total} />
         <div className={styles.progressText}>
-          <span className={styles.progressCount}>{connected} of {total} connected</span>
-          <span className="p-small">{next ? `Next up: ${accountInfo(next.account).label}` : 'All set. Jack has what he needs.'}</span>
+          <span className={styles.progressCount}>{tx(`${connected} of ${total} connected`, `${connected} de ${total} conectadas`)}</span>
+          <span className="p-small">{next ? tx(`Next up: ${accountInfo(next.account).label}`, `Sigue: ${accountInfo(next.account).label}`) : tx('All set. Jack has what he needs.', 'Todo listo. Jack tiene lo que necesita.')}</span>
         </div>
       </section>
       )}
@@ -116,26 +130,26 @@ export function Connect() {
 
       {total > 0 && notListed.length > 0 && (
         <div className={`p-list ${styles.add}`}>
-          <Row icon="plus" title="Add another account" onClick={() => setPicking(true)} chevron />
+          <Row icon="plus" title={tx('Add another account', 'Agregar otra cuenta')} onClick={() => setPicking(true)} chevron />
         </div>
       )}
 
       <p className={styles.footnote}>
         <Icon name="shield" size={15} />
-        You can also revoke Jack&rsquo;s access from each account&rsquo;s own settings, anytime.
+        {tx('You can also revoke Jack’s access from each account’s own settings, anytime.', 'También puedes quitarle el acceso a Jack desde la configuración de cada cuenta, cuando quieras.')}
       </p>
 
       <ConsentSheet account={connecting} onClose={closeConsent} onAllow={markConnected} />
 
-      <Sheet open={!!disconnecting} onClose={closeDisconnect} label="Disconnect account">
+      <Sheet open={!!disconnecting} onClose={closeDisconnect} label={tx('Disconnect account', 'Desconectar cuenta')}>
         {lastDisconnect && <DisconnectBody info={lastDisconnect} onConfirm={disconnect} onCancel={closeDisconnect} />}
       </Sheet>
 
-      <Sheet open={picking} onClose={closePicker} title="Add an account">
-        <p className="p-body-2">Pick one and I&rsquo;ll walk you through it.</p>
+      <Sheet open={picking} onClose={closePicker} title={tx('Add an account', 'Agregar una cuenta')}>
+        <p className="p-body-2">{tx('Pick one and I’ll walk you through it.', 'Elige una y te guío paso a paso.')}</p>
         <div className={`p-list ${styles.pickList}`}>
           {notListed.map((a) => (
-            <Row key={a.id} icon={a.icon} title={a.label} sub={a.connect === 'oauth' ? 'Sign in on their page' : 'A few quick steps'} onClick={() => add(a)} chevron />
+            <Row key={a.id} icon={a.icon} title={a.label} sub={a.connect === 'oauth' ? tx('Sign in on their page', 'Entras en su página') : tx('A few quick steps', 'Unos pasos rápidos')} onClick={() => add(a)} chevron />
           ))}
         </div>
       </Sheet>
@@ -150,9 +164,10 @@ function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect 
   onManualDone: (info: AccountInfo) => void;
   onDisconnect: (info: AccountInfo) => void;
 }) {
+  const { tx } = useLang();
   const info = accountInfo(connection.account);
   const isOn = connection.status === 'connected';
-  const steps = MANUAL_STEPS[info.id];
+  const steps = manualSteps(info.id);
 
   return (
     <li className={`p-card ${styles.card}`} data-status={connection.status} style={{ animationDelay: `${index * 60}ms` }}>
@@ -160,11 +175,11 @@ function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect 
         <span className={styles.cardIcon}><Icon name={info.icon} size={22} /></span>
         <span className={styles.cardName}>{info.label}</span>
         {isOn ? (
-          <span className="p-badge p-badge--green"><Icon name="check" size={12} stroke={2.6} />Connected</span>
+          <span className="p-badge p-badge--green"><Icon name="check" size={12} stroke={2.6} />{tx('Connected', 'Conectada')}</span>
         ) : connection.status === 'revoked' ? (
-          <span className="p-badge p-badge--quiet">Off</span>
+          <span className="p-badge p-badge--quiet">{tx('Off', 'Apagada')}</span>
         ) : (
-          <span className="p-badge">To do</span>
+          <span className="p-badge">{tx('To do', 'Pendiente')}</span>
         )}
       </div>
 
@@ -172,20 +187,22 @@ function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect 
         <>
           <ul className={styles.scopes}>
             {connection.scopes.map((scope) => (
-              <li key={scope}><Icon name="check" size={15} stroke={2.2} />{scope}</li>
+              <li key={scope}><Icon name="check" size={15} stroke={2.2} />{scopeText(scope)}</li>
             ))}
           </ul>
           <div className={styles.cardFoot}>
-            <span className="p-small">{connection.at ? `Since ${shortDate(connection.at)}` : 'Connected'}</span>
-            <button type="button" className={styles.disconnect} onClick={() => { haptic(); onDisconnect(info); }}>Disconnect</button>
+            <span className="p-small">{connection.at ? tx(`Since ${shortDate(connection.at)}`, `Desde el ${shortDate(connection.at)}`) : tx('Connected', 'Conectada')}</span>
+            <button type="button" className={styles.disconnect} onClick={() => { haptic(); onDisconnect(info); }}>{tx('Disconnect', 'Desconectar')}</button>
           </div>
         </>
       ) : info.connect === 'oauth' ? (
         <div className={styles.cardFoot}>
           <span className="p-small">
-            {connection.status === 'revoked' ? `Disconnected${connection.at ? ` ${shortDate(connection.at)}` : ''}` : 'Takes about a minute'}
+            {connection.status === 'revoked'
+              ? tx(`Disconnected${connection.at ? ` ${shortDate(connection.at)}` : ''}`, `Desconectada${connection.at ? ` el ${shortDate(connection.at)}` : ''}`)
+              : tx('Takes about a minute', 'Toma como un minuto')}
           </span>
-          <Button small onClick={() => onConnect(info)}>{connection.status === 'revoked' ? 'Reconnect' : 'Connect'}</Button>
+          <Button small onClick={() => onConnect(info)}>{connection.status === 'revoked' ? tx('Reconnect', 'Reconectar') : tx('Connect', 'Conectar')}</Button>
         </div>
       ) : (
         <>
@@ -193,8 +210,8 @@ function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect 
             {(steps ?? info.scopes).map((step) => <li key={step}>{step}</li>)}
           </ol>
           <div className={styles.cardFoot}>
-            <span className="p-small">No sign-in needed</span>
-            <Button small variant="secondary" icon="check" onClick={() => onManualDone(info)}>Mark as done</Button>
+            <span className="p-small">{tx('No sign-in needed', 'No hace falta entrar')}</span>
+            <Button small variant="secondary" icon="check" onClick={() => onManualDone(info)}>{tx('Mark as done', 'Marcar como listo')}</Button>
           </div>
         </>
       )}
@@ -202,20 +219,23 @@ function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect 
   );
 }
 
-function DisconnectBody({ info, onConfirm, onCancel }: { info: AccountInfo; onConfirm: () => void; onCancel: () => void }) {
+function DisconnectBody({ info: held, onConfirm, onCancel }: { info: AccountInfo; onConfirm: () => void; onCancel: () => void }) {
+  const { tx } = useLang();
+  const info = accountInfo(held.id);
+  const scopes = info.scopes.map((s) => s.charAt(0).toLowerCase() + s.slice(1));
   const loses = info.connect === 'oauth'
-    ? `I won’t be able to ${info.scopes.map((s) => s.charAt(0).toLowerCase() + s.slice(1)).join(' or ')} anymore.`
-    : `I’ll stop getting anything from ${info.label}.`;
+    ? tx(`I won’t be able to ${scopes.join(' or ')} anymore.`, `Ya no podré ${scopes.join(' ni ')}.`)
+    : tx(`I’ll stop getting anything from ${info.label}.`, `Dejaré de recibir cosas de ${info.label}.`);
   return (
     <div className={styles.stage}>
       <span className={styles.warnMark}><Icon name="alert" size={26} /></span>
-      <h2 className="p-sheet-title">Disconnect {info.label}?</h2>
+      <h2 className="p-sheet-title">{tx(`Disconnect ${info.label}?`, `¿Desconectar ${info.label}?`)}</h2>
       <p className="p-body-2">
-        {loses} Anything that needs {info.label} waits until you reconnect.
+        {loses} {tx(`Anything that needs ${info.label} waits until you reconnect.`, `Lo que necesite ${info.label} espera hasta que reconectes.`)}
       </p>
       <div className={styles.actions}>
-        <Button variant="danger" block onClick={onConfirm}>Disconnect</Button>
-        <Button variant="secondary" block onClick={onCancel}>Keep it connected</Button>
+        <Button variant="danger" block onClick={onConfirm}>{tx('Disconnect', 'Desconectar')}</Button>
+        <Button variant="secondary" block onClick={onCancel}>{tx('Keep it connected', 'Dejarla conectada')}</Button>
       </div>
     </div>
   );

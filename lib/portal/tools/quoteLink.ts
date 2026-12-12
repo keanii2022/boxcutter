@@ -69,9 +69,10 @@ function readShared(raw: unknown): SharedQuote | null {
       deposit: { mode: mode(deposit.mode), value: str(deposit.value, LIMITS.amount) },
       notes: str(q.notes, LIMITS.notes), validDays: str(q.validDays, 4),
       docType: q.docType === 'estimate' ? 'estimate' : 'quote', replyYes: q.replyYes !== false,
+      lang: q.lang === 'es' || q.lang === 'en' ? q.lang : undefined,
     },
     from: { business: str(from.business, LIMITS.business), owner: str(from.owner, LIMITS.name), email: str(from.email, LIMITS.email) },
-    column: str(top.column, 30) || 'Item',
+    column: str(top.column, 30) || (q.lang === 'es' ? 'Artículo' : 'Item'),
     phone: phoneDigits(str(top.phone, 30)),
   };
 }

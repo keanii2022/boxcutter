@@ -9,7 +9,11 @@ import { haptic, timeLabel, useToast } from '@/components/portal/ui';
 import { textBackFor } from '@/lib/portal/desk/calls';
 import { newId, nowIso, usePortal } from '@/lib/portal/store';
 import type { MissedCall, PortalState } from '@/lib/portal/types';
+import { both, useLang } from '@/lib/portal/lang';
 import s from './calls.module.css';
+
+/** The demo's unknown caller is named in whichever language the demo was built in. */
+const isUnknown = (call: MissedCall) => call.from === 'Unknown caller' || call.from === 'Número desconocido';
 
 /** Matches the fold-away transition in calls.module.css. */
 const FOLD_MS = 380;
@@ -17,6 +21,7 @@ const FOLD_MS = 380;
 export function MissedCalls() {
   const { state, update } = usePortal();
   const toast = useToast();
+  const { tx } = useLang();
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [leaving, setLeaving] = useState<string[]>([]);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -39,11 +44,15 @@ export function MissedCalls() {
       update((st) => ({
         ...st,
         desk: { ...st.desk, missedCalls: st.desk.missedCalls.map((c) => (c.id === call.id ? { ...c, textedBack: true } : c)) },
-        activity: [{ id: activityId, at: nowIso(), kind: 'replied', text: `Texted back ${call.from === 'Unknown caller' ? call.number : call.from} after a missed call` }, ...st.activity],
+        activity: [{
+          id: activityId, at: nowIso(), kind: 'replied',
+          text: both(`Texted back ${isUnknown(call) ? call.number : call.from} after a missed call`, `Le respondiste por mensaje a ${isUnknown(call) ? call.number : call.from} después de una llamada perdida`),
+        }, ...st.activity],
       }));
       setLeaving((ids) => ids.filter((id) => id !== call.id));
-      toast(`Texted ${call.from === 'Unknown caller' ? call.number : call.from.split(' ')[0]}`, {
-        label: 'Undo',
+      const who = isUnknown(call) ? call.number : call.from.split(' ')[0];
+      toast(tx(`Texted ${who}`, `Mensaje enviado a ${who}`), {
+        label: tx('Undo', 'Deshacer'),
         run: () => update((st: PortalState) => ({
           ...st,
           desk: { ...st.desk, missedCalls: st.desk.missedCalls.map((c) => (c.id === call.id ? { ...c, textedBack: false } : c)) },
@@ -54,13 +63,13 @@ export function MissedCalls() {
   };
 
   return (
-    <section className={s.fold} data-closing={allLeaving} aria-label="Missed calls">
+    <section className={s.fold} data-closing={allLeaving} aria-label={tx('Missed calls', 'Llamadas perdidas')}>
       <div className={s.foldInner}>
         <div className={s.card}>
           <header className={s.head}>
             <span className={s.headIcon}><MissedGlyph /></span>
-            <h2 className={s.title}>{waiting.length === 1 ? 'A missed call' : `${waiting.length} missed calls`}</h2>
-            <span className={s.headSub}>I wrote a text back. Edit it or just send.</span>
+            <h2 className={s.title}>{waiting.length === 1 ? tx('A missed call', 'Una llamada perdida') : tx(`${waiting.length} missed calls`, `${waiting.length} llamadas perdidas`)}</h2>
+            <span className={s.headSub}>{tx('I wrote a text back. Edit it or just send.', 'Te escribí una respuesta. Edítala o envíala así.')}</span>
           </header>
 
           <ul className={s.list}>
@@ -78,15 +87,15 @@ export function MissedCalls() {
                       rows={3}
                       ref={fitHeight}
                       value={textFor(call)}
-                      aria-label={`Text back to ${call.from}`}
+                      aria-label={tx(`Text back to ${call.from}`, `Respuesta para ${call.from}`)}
                       onChange={(e) => { fitHeight(e.target); setTexts((t) => ({ ...t, [call.id]: e.target.value })); }}
                     />
                     <div className={s.actions}>
                       <a className={s.callBack} href={`tel:${call.number.replace(/[^\d+]/g, '')}`} onClick={() => haptic()}>
-                        <Icon name="phone" size={16} />Call back
+                        <Icon name="phone" size={16} />{tx('Call back', 'Llamar')}
                       </a>
                       <button type="button" className="p-btn p-btn--primary p-btn--s" disabled={!textFor(call).trim()} onClick={() => send(call)}>
-                        <Icon name="send" size={16} />Send text
+                        <Icon name="send" size={16} />{tx('Send text', 'Enviar mensaje')}
                       </button>
                     </div>
                   </div>
@@ -96,7 +105,10 @@ export function MissedCalls() {
           </ul>
 
           {!textsConnected && (
-            <p className={s.connectLine}>Texts go out from your number once it’s connected. <Link href="/portal/connect">Connect</Link></p>
+            <p className={s.connectLine}>
+              {tx('Texts go out from your number once it’s connected. ', 'Los mensajes salen de tu número cuando lo conectes. ')}
+              <Link href="/portal/connect">{tx('Connect', 'Conectar')}</Link>
+            </p>
           )}
         </div>
       </div>

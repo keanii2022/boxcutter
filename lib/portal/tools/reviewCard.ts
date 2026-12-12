@@ -1,6 +1,7 @@
 // Review card: turns whatever review link the owner pastes into one clean URL, plus the words and QR for the card.
 import QRCode from 'qrcode';
 import type { Visit } from '../kinds';
+import { tr } from '../lang';
 
 export type ReviewSite = 'google' | 'yelp' | 'facebook' | 'nextdoor' | 'other';
 
@@ -21,7 +22,7 @@ export type LinkResult =
 // Past this a QR gets too dense to scan off a small card or a phone screen.
 const MAX_LINK = 300;
 
-const NOT_A_LINK = 'That doesn’t look like a link. Paste the review link you copied.';
+const notALink = () => tr('That doesn’t look like a link. Paste the review link you copied.', 'Eso no parece un enlace. Pega el enlace de reseñas que copiaste.');
 
 // Ad and share trackers make the QR denser and mean nothing to the review page.
 const TRACKING = /^(utm_|fbclid$|gclid$|gbraid$|wbraid$|srsltid$|igshid$|mc_cid$|mc_eid$|ref_src$)/;
@@ -59,13 +60,13 @@ function googleLink(url: URL): LinkResult | null {
 
 export function parseReviewLink(input: string): LinkResult {
   const text = input.trim();
-  if (!text) return { ok: false, error: 'Paste your review link first.' };
+  if (!text) return { ok: false, error: tr('Paste your review link first.', 'Primero pega tu enlace de reseñas.') };
 
   // People paste whole messages ("Review us here: https://..."), so pull out the link itself.
   const found = text.match(/https?:\/\/\S+/i)?.[0] ?? (/\s/.test(text) ? '' : text);
   // A link at the end of a sentence drags its period, comma or closing bracket along.
   const token = found.replace(/[.,;:!?)\]}'"”’>]+$/, '');
-  if (!token) return { ok: false, error: NOT_A_LINK };
+  if (!token) return { ok: false, error: notALink() };
 
   if (looksLikePlaceId(token)) return { ok: true, link: writeReviewUrl(token), site: 'google', direct: true };
 
@@ -73,15 +74,15 @@ export function parseReviewLink(input: string): LinkResult {
   try {
     url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(token) ? token : `https://${token}`);
   } catch {
-    return { ok: false, error: NOT_A_LINK };
+    return { ok: false, error: notALink() };
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    return { ok: false, error: 'That doesn’t look like a web link. It should start with https://' };
+    return { ok: false, error: tr('That doesn’t look like a web link. It should start with https://', 'Eso no parece un enlace web. Debe empezar con https://') };
   }
   url.protocol = 'https:';
   url.hash = '';
   url.hostname = url.hostname.replace(/^www\./, '');
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(url.hostname)) return { ok: false, error: NOT_A_LINK };
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(url.hostname)) return { ok: false, error: notALink() };
   [...url.searchParams.keys()].filter((key) => TRACKING.test(key)).forEach((key) => url.searchParams.delete(key));
 
   const result: LinkResult = googleLink(url) ?? {
@@ -91,7 +92,10 @@ export function parseReviewLink(input: string): LinkResult {
     direct: true,
   };
   if (result.ok && result.link.length > MAX_LINK) {
-    return { ok: false, error: 'That link is too long to scan well. Use the short review link Google gives you.' };
+    return {
+      ok: false,
+      error: tr('That link is too long to scan well. Use the short review link Google gives you.', 'Ese enlace es muy largo para escanearse bien. Usa el enlace corto de reseñas que te da Google.'),
+    };
   }
   return result;
 }
@@ -137,7 +141,8 @@ export interface AskWords {
 
 export type CardLang = 'en' | 'es' | 'both';
 
-export const LANG_NAMES: Record<CardLang, string> = { en: 'English', es: 'Español', both: 'Both' };
+export const CARD_LANGS: CardLang[] = ['en', 'es', 'both'];
+export const langName = (lang: CardLang) => ({ en: 'English', es: 'Español', both: tr('Both', 'Ambos') })[lang];
 
 const VISIT_ES: Record<Visit, string> = {
   appointment: 'cita', job: 'trabajo', order: 'pedido', project: 'proyecto', class: 'clase', booking: 'reserva', session: 'sesión',

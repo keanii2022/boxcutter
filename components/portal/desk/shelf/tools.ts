@@ -7,8 +7,10 @@ export interface ShelfTool {
   id: ToolId;
   /** Short name printed on the tile. */
   name: string;
+  nameEs: string;
   /** Fuller name for screen readers. */
   label: string;
+  labelEs: string;
   href: string;
   yawDeg: number;
   /** Tile gradient: light corner, deep corner, and the ink used on the back of the tile. */
@@ -18,13 +20,13 @@ export interface ShelfTool {
 // The brain gets its own card above the grid. The tools run in the order an owner uses them: the daily ones
 // (calls, quotes), then the weekly ones, and the money tally last.
 export const SHELF_TOOLS: ShelfTool[] = [
-  { id: 'brain', name: 'Jack’s brain', label: 'Jack’s brain', href: '/portal/sweep', yawDeg: -16, tint: ['#ffc285', '#ff8a2a', '#3a1a00'] },
-  { id: 'leads', name: 'Leads', label: 'Leads', href: '/portal/desk/leads', yawDeg: 8, tint: ['#c4e2ff', '#5aa2ff', '#04203f'] },
-  { id: 'quotes', name: 'Quotes', label: 'Quotes and invoices', href: '/portal/desk/quotes', yawDeg: -16, tint: ['#fff8ec', '#efd5b0', '#3a2810'] },
-  { id: 'boomerang', name: 'Regulars', label: 'Regulars', href: '/portal/desk/regulars', yawDeg: 165, tint: ['#c8f7dc', '#3fcf8a', '#03311b'] },
-  { id: 'reviews', name: 'Reviews', label: 'Reviews', href: '/portal/desk/reviews', yawDeg: 12, tint: ['#fff1a8', '#ffc93c', '#3d2c00'] },
-  { id: 'posts', name: 'Posts', label: 'Posts', href: '/portal/desk/posts', yawDeg: 12, tint: ['#ffd3e0', '#ff78a0', '#40071c'] },
-  { id: 'money', name: 'Money', label: 'Money Jack brought in', href: '/portal/desk/money', yawDeg: -10, tint: ['#ddd1ff', '#8d73ff', '#1c0f4a'] },
+  { id: 'brain', name: 'Jack’s brain', nameEs: 'El cerebro de Jack', label: 'Jack’s brain', labelEs: 'El cerebro de Jack', href: '/portal/sweep', yawDeg: -16, tint: ['#ffc285', '#ff8a2a', '#3a1a00'] },
+  { id: 'leads', name: 'Leads', nameEs: 'Clientes nuevos', label: 'Leads', labelEs: 'Clientes nuevos', href: '/portal/desk/leads', yawDeg: 8, tint: ['#c4e2ff', '#5aa2ff', '#04203f'] },
+  { id: 'quotes', name: 'Quotes', nameEs: 'Cotizaciones', label: 'Quotes and invoices', labelEs: 'Cotizaciones y facturas', href: '/portal/desk/quotes', yawDeg: -16, tint: ['#fff8ec', '#efd5b0', '#3a2810'] },
+  { id: 'boomerang', name: 'Regulars', nameEs: 'Clientes fijos', label: 'Regulars', labelEs: 'Clientes fijos', href: '/portal/desk/regulars', yawDeg: 165, tint: ['#c8f7dc', '#3fcf8a', '#03311b'] },
+  { id: 'reviews', name: 'Reviews', nameEs: 'Reseñas', label: 'Reviews', labelEs: 'Reseñas', href: '/portal/desk/reviews', yawDeg: 12, tint: ['#fff1a8', '#ffc93c', '#3d2c00'] },
+  { id: 'posts', name: 'Posts', nameEs: 'Publicaciones', label: 'Posts', labelEs: 'Publicaciones', href: '/portal/desk/posts', yawDeg: 12, tint: ['#ffd3e0', '#ff78a0', '#40071c'] },
+  { id: 'money', name: 'Money', nameEs: 'Dinero', label: 'Money Jack brought in', labelEs: 'El dinero que Jack te ayudó a ganar', href: '/portal/desk/money', yawDeg: -10, tint: ['#ddd1ff', '#8d73ff', '#1c0f4a'] },
 ];
 
 const DAY = 86_400_000;

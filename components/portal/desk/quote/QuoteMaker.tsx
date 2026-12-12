@@ -9,10 +9,12 @@ import { createPortal } from 'react-dom';
 import { Icon } from '@/components/portal/Icon';
 import { Button, Chip, haptic, Row, Switch, useToast } from '@/components/portal/ui';
 import { kindOf, type Kind } from '@/lib/portal/kinds';
+import { getLang, tr, useLang } from '@/lib/portal/lang';
+import { personWord } from '@/lib/portal/replies';
 import { newId, nowIso, usePortal } from '@/lib/portal/store';
 import {
-  amountProblem, blankItem, blankQuote, depositNeedsStateNote, docTitle, emailSubject, extrasProblem, filledItems,
-  formatDate, formatMoney, hintsFor, LIMITS, lineProblem, LONG_TEXT, nextNumber, pastGoodUntil, quoteProblem, quoteText,
+  amountProblem, blankItem, blankQuote, depositNeedsStateNote, docTitle, emailSubject, estimateLine, extrasProblem, filledItems,
+  formatDate, formatMoney, hintsFor, LIMITS, lineProblem, LONG_TEXT, nextNumber, pastGoodUntil, quoteLang, quoteProblem, quoteText,
   rememberItems, replyYesOn, sameContent, savedItemLabel, totalsOf, unitOf,
   type AmountKind, type AmountMode, type DocType, type LineUnit, type Quote, type QuoteDraft, type QuoteFrom,
   type QuoteHints, type QuoteItem, type QuoteStatus, type SavedItem,
@@ -71,6 +73,7 @@ export function QuoteMaker() {
   const deskHref = useDeskHref();
   const { state, update } = usePortal();
   const toast = useToast();
+  const { tx } = useLang();
   const quotes = state.freeTools?.quotes ?? [];
   const record = state.freeTools?.quoteDraft;
   const draft = record?.quote ?? EMPTY;
@@ -95,6 +98,8 @@ export function QuoteMaker() {
   const me = state.planRequest?.user ?? state.user;
   const kind = kindOf(me);
   const hints = hintsFor(kind);
+  // The column header is on the customer's copy, so it follows the quote's language rather than the screen's.
+  const column = hintsFor(kind, quoteLang(draft)).column;
   const from: QuoteFrom = { business: me?.business?.trim() ?? '', owner: me?.firstName?.trim() ?? '', email: me?.email?.trim() ?? '' };
   const askFrom = !from.business && !from.owner;
 
@@ -180,8 +185,8 @@ export function QuoteMaker() {
     writeDraft(blankQuote(newId(), newId()), '');
     go('customer');
     if (before && hasContent(before.quote) && !quotes.some((q) => q.id === before.quote.id)) {
-      toast('Old draft cleared', {
-        label: 'Undo',
+      toast(tx('Old draft cleared', 'Se borró el borrador anterior'), {
+        label: tx('Undo', 'Deshacer'),
         run: () => update((st) => ({ ...st, freeTools: { ...st.freeTools, quoteDraft: before } })),
       });
     }
@@ -240,7 +245,9 @@ export function QuoteMaker() {
       };
     });
     go('preview');
-    toast(!before ? `Saved as ${saved.number}` : unchanged ? `No changes to ${saved.number}` : `${saved.number} updated`);
+    toast(!before
+      ? tx(`Saved as ${saved.number}`, `Guardada como ${saved.number}`)
+      : unchanged ? tx(`No changes to ${saved.number}`, `Sin cambios en ${saved.number}`) : tx(`${saved.number} updated`, `${saved.number} actualizada`));
   };
 
   const duplicate = () => {
@@ -250,9 +257,10 @@ export function QuoteMaker() {
       number: '',
       status: undefined,
       items: draft.items.map((item) => ({ ...item, id: newId() })),
+      lang: getLang(),
     }, draft.number);
     go('customer');
-    toast('Copy made. Change what’s different.');
+    toast(tx('Copy made. Change what’s different.', 'Copia lista. Cambia lo que sea distinto.'));
   };
 
   const remove = () => {
@@ -263,8 +271,8 @@ export function QuoteMaker() {
       return { ...after, freeTools: { ...after.freeTools, quoteDraft: undefined } };
     });
     leaveTo('list');
-    toast(`Deleted ${gone.number}`, {
-      label: 'Undo',
+    toast(tx(`Deleted ${gone.number}`, `Se borró ${gone.number}`), {
+      label: tx('Undo', 'Deshacer'),
       run: () => update((st) => withQuotes(st, (list) => {
         if (list.some((q) => q.id === gone.id)) return list;
         const next = [...list];
@@ -294,15 +302,15 @@ export function QuoteMaker() {
   };
 
   const backTo: Record<Exclude<Step, 'list'>, { step: Step; label: string }> = {
-    customer: isSaved ? { step: 'preview', label: draft.number } : { step: 'list', label: 'Quotes' },
-    items: { step: 'customer', label: cap(kind.person) },
-    extras: { step: 'items', label: `${cap(kind.visit)} details` },
-    preview: { step: 'list', label: 'Quotes' },
+    customer: isSaved ? { step: 'preview', label: draft.number } : { step: 'list', label: tx('Quotes', 'Cotizaciones') },
+    items: { step: 'customer', label: cap(personWord(kind.person)) },
+    extras: { step: 'items', label: tx(`${cap(kind.visit)} details`, 'Detalles') },
+    preview: { step: 'list', label: tx('Quotes', 'Cotizaciones') },
   };
 
   const customerDone = () => {
-    const problem = !draft.customer.name.trim() ? 'Add who it’s for first.'
-      : askFrom && !fromName.trim() ? 'Add who the quote is from.' : null;
+    const problem = !draft.customer.name.trim() ? tx('Add who it’s for first.', 'Primero agrega para quién es.')
+      : askFrom && !fromName.trim() ? tx('Add who the quote is from.', 'Agrega de quién es la cotización.') : null;
     next(problem, () => {
       if (askFrom) saveFrom(fromName.trim());
       go('items');
@@ -313,7 +321,7 @@ export function QuoteMaker() {
     <main className={`p-screen ${s.screen}`}>
       {step === 'list' ? (
         <Link href={deskHref()} className="p-back" onClick={() => haptic()}>
-          <Icon name="arrowLeft" size={18} />Desk
+          <Icon name="arrowLeft" size={18} />{tx('Desk', 'Escritorio')}
         </Link>
       ) : (
         <button type="button" className="p-back" onClick={() => back(backTo[step].step)}>
@@ -323,10 +331,10 @@ export function QuoteMaker() {
 
       {leaving && (
         <div className={s.confirm} role="alert">
-          <p>Throw away your changes to {draft.number}?</p>
+          <p>{tx(`Throw away your changes to ${draft.number}?`, `¿Tirar tus cambios a ${draft.number}?`)}</p>
           <div className={s.confirmRow}>
-            <Button variant="secondary" small onClick={() => setLeaving(null)}>Keep editing</Button>
-            <Button variant="ghost" small icon="trash" onClick={discard}>Discard changes</Button>
+            <Button variant="secondary" small onClick={() => setLeaving(null)}>{tx('Keep editing', 'Seguir editando')}</Button>
+            <Button variant="ghost" small icon="trash" onClick={discard}>{tx('Discard changes', 'Descartar cambios')}</Button>
           </div>
         </div>
       )}
@@ -339,7 +347,9 @@ export function QuoteMaker() {
         <CustomerStep
           quote={draft}
           kind={kind}
-          eyebrow={draft.number ? `Editing ${draft.number}` : record?.copyOf ? `Copy of ${record.copyOf}` : 'New quote'}
+          eyebrow={draft.number
+            ? tx(`Editing ${draft.number}`, `Editando ${draft.number}`)
+            : record?.copyOf ? tx(`Copy of ${record.copyOf}`, `Copia de ${record.copyOf}`) : tx('New quote', 'Nueva cotización')}
           askFrom={askFrom}
           fromName={fromName}
           onFromName={setFromName}
@@ -366,18 +376,18 @@ export function QuoteMaker() {
           <PreviewStep
             quote={draft}
             from={from}
-            column={hints.column}
-            onCopied={(ok) => toast(ok ? 'Copied' : 'Couldn’t copy. Try Text it or Email it instead.')}
+            column={column}
+            onCopied={(ok) => toast(ok ? tx('Copied', 'Copiado') : tx('Couldn’t copy. Try Text it or Email it instead.', 'No se pudo copiar. Mejor prueba Por mensaje o Por correo.'))}
             ownerPhone={state.freeTools?.quotePhone ?? ''}
             onOwnerPhone={(quotePhone) => update((st) => ({ ...st, freeTools: { ...st.freeTools, quotePhone } }))}
-            onLinkCopied={(ok) => toast(ok ? 'Link copied' : 'Couldn’t copy the link. Try Text link instead.')}
+            onLinkCopied={(ok) => toast(ok ? tx('Link copied', 'Enlace copiado') : tx('Couldn’t copy the link. Try Text link instead.', 'No se pudo copiar el enlace. Mejor prueba Mandar enlace.'))}
             onStatus={setStatus}
             onEdit={() => go('customer')}
             onDuplicate={duplicate}
             onDelete={remove}
           />
           {createPortal(
-            <div className="quote-print"><QuoteDoc quote={draft} from={from} column={hints.column} /></div>,
+            <div className="quote-print"><QuoteDoc quote={draft} from={from} column={column} /></div>,
             document.body,
           )}
           <style>{PRINT_CSS}</style>
@@ -387,28 +397,30 @@ export function QuoteMaker() {
   );
 }
 
-const STATUS_LABEL: Record<QuoteStatus, string> = { sent: 'Sent', accepted: 'Accepted', lost: 'Lost' };
-const STATUSES = (Object.keys(STATUS_LABEL) as QuoteStatus[]).map((id) => ({ id, label: STATUS_LABEL[id] }));
+const statusLabel = (status: QuoteStatus) =>
+  ({ sent: tr('Sent', 'Enviada'), accepted: tr('Accepted', 'Aceptada'), lost: tr('Lost', 'Perdida') })[status];
+const statuses = () => (['sent', 'accepted', 'lost'] as QuoteStatus[]).map((id) => ({ id, label: statusLabel(id) }));
 const showsPast = (q: Quote) => q.status !== 'accepted' && q.status !== 'lost' && pastGoodUntil(q);
 
 function QuoteList({ quotes, draft, onNew, onResume, onOpen }: {
   quotes: Quote[]; draft: QuoteDraft | null; onNew: () => void; onResume: () => void; onOpen: (q: Quote) => void;
 }) {
+  const { tx } = useLang();
   const newestFirst = [...quotes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
     <>
       <header className="p-page-header">
-        <span className="p-eyebrow">Quote maker · Free</span>
-        <h1 className="p-title">Quotes</h1>
-        <p className="p-body-2">A clean quote in about a minute, ready to text, email or print.</p>
+        <span className="p-eyebrow">{tx('Quote maker · Free', 'Cotizador · Gratis')}</span>
+        <h1 className="p-title">{tx('Quotes', 'Cotizaciones')}</h1>
+        <p className="p-body-2">{tx('A clean quote in about a minute, ready to text, email or print.', 'Una cotización limpia en un minuto, lista para mandar por mensaje, correo o imprimir.')}</p>
       </header>
-      <Button block icon="plus" onClick={onNew}>New quote</Button>
+      <Button block icon="plus" onClick={onNew}>{tx('New quote', 'Nueva cotización')}</Button>
       {draft && (
         <div className={`p-list ${s.resume}`}>
           <Row
             icon="edit"
-            title="Pick up where you left off"
-            sub={draft.quote.customer.name.trim() || 'No name yet'}
+            title={tx('Pick up where you left off', 'Sigue donde te quedaste')}
+            sub={draft.quote.customer.name.trim() || tx('No name yet', 'Sin nombre todavía')}
             chevron
             onClick={onResume}
           />
@@ -417,11 +429,11 @@ function QuoteList({ quotes, draft, onNew, onResume, onOpen }: {
       {newestFirst.length === 0 ? (
         <div className={`p-empty ${s.empty}`}>
           <span className={s.emptyIcon}><Icon name="receipt" size={24} /></span>
-          <p>No quotes yet. Your saved ones show up here.</p>
+          <p>{tx('No quotes yet. Your saved ones show up here.', 'Todavía no hay cotizaciones. Las que guardes salen aquí.')}</p>
         </div>
       ) : (
         <section className="p-section">
-          <div className="p-section-head"><h2 className="p-section-title">Saved</h2></div>
+          <div className="p-section-head"><h2 className="p-section-title">{tx('Saved', 'Guardadas')}</h2></div>
           <div className="p-list">
             {newestFirst.map((q) => (
               <Row
@@ -429,8 +441,8 @@ function QuoteList({ quotes, draft, onNew, onResume, onOpen }: {
                 title={<span className={s.rowTitle}>{q.customer.name}</span>}
                 sub={(
                   <>
-                    {q.number} · {formatDate(q.updatedAt)}{q.status && ` · ${STATUS_LABEL[q.status]}`}
-                    {showsPast(q) && <span className={`p-badge p-badge--quiet ${s.rowBadge}`}>Past good-until</span>}
+                    {q.number} · {formatDate(q.updatedAt)}{q.status && ` · ${statusLabel(q.status)}`}
+                    {showsPast(q) && <span className={`p-badge p-badge--quiet ${s.rowBadge}`}>{tx('Past good-until', 'Ya venció')}</span>}
                   </>
                 )}
                 end={<span className={s.rowTotal}>{formatMoney(totalsOf(q).total)}</span>}
@@ -455,9 +467,10 @@ function TextField({ label, value, onChange, placeholder, max, type = 'text', in
   label: string; value: string; onChange: (v: string) => void; placeholder: string; max: number;
   type?: string; inputMode?: 'tel' | 'email' | 'text'; autoCapitalize?: string; optional?: boolean; counter?: boolean;
 }) {
+  const { tx } = useLang();
   return (
     <label className={s.field}>
-      <span className={s.fieldLabel}>{label}{optional && <span className={s.optional}> · optional</span>}</span>
+      <span className={s.fieldLabel}>{label}{optional && <span className={s.optional}> · {tx('optional', 'opcional')}</span>}</span>
       <input
         className="p-field"
         type={type}
@@ -478,10 +491,11 @@ function AmountField({ label, value, onChange, kind, placeholder, unit, optional
   label: string; value: string; onChange: (v: string) => void; kind: AmountKind; placeholder: string;
   unit?: '$' | '%'; optional?: boolean;
 }) {
+  const { tx } = useLang();
   const problem = amountProblem(value, kind);
   return (
     <label className={s.field}>
-      <span className={s.fieldLabel}>{label}{optional && <span className={s.optional}> · optional</span>}</span>
+      <span className={s.fieldLabel}>{label}{optional && <span className={s.optional}> · {tx('optional', 'opcional')}</span>}</span>
       <span className={unit === '$' ? s.dollar : unit === '%' ? s.percent : s.plain}>
         <input
           className="p-field"
@@ -503,53 +517,55 @@ function CustomerStep({ quote, kind, eyebrow, askFrom, fromName, onFromName, onC
   quote: Quote; kind: Kind; eyebrow: string; askFrom: boolean; fromName: string; onFromName: (v: string) => void;
   onChange: (q: Quote) => void; onDone: () => void;
 }) {
+  const { tx } = useLang();
   const set = (field: keyof Quote['customer'], value: string) => onChange({ ...quote, customer: { ...quote.customer, [field]: value } });
   return (
     <>
       <header className="p-page-header">
         <span className="p-eyebrow">{eyebrow}</span>
-        <h1 className="p-title">Who’s it for?</h1>
-        <p className="p-body-2">Just a name is fine. Phone or email fills in the send buttons.</p>
+        <h1 className="p-title">{tx('Who’s it for?', '¿Para quién es?')}</h1>
+        <p className="p-body-2">{tx('Just a name is fine. Phone or email fills in the send buttons.', 'Con un nombre basta. El teléfono o correo llenan los botones para mandarla.')}</p>
       </header>
       <form className={s.fields} onSubmit={(e) => { e.preventDefault(); onDone(); }}>
         {askFrom && (
           <div className={s.askFrom}>
             <TextField
-              label="What should the quote say it’s from?"
+              label={tx('What should the quote say it’s from?', '¿De quién debe decir que es la cotización?')}
               value={fromName}
               onChange={onFromName}
               placeholder="Rivera Home Repair"
               max={LIMITS.business}
               autoCapitalize="words"
             />
-            <span className={s.hint}>Your business or your name. Asked once, saved to your account.</span>
+            <span className={s.hint}>{tx('Your business or your name. Asked once, saved to your account.', 'Tu negocio o tu nombre. Se pregunta una vez y se guarda en tu cuenta.')}</span>
           </div>
         )}
         <TextField
-          label={`${cap(kind.person)} name`}
+          label={tx(`${cap(kind.person)} name`, `Nombre del ${personWord(kind.person)}`)}
           value={quote.customer.name}
           onChange={(v) => set('name', v)}
           placeholder="Sam Rivera"
           max={LIMITS.name}
           autoCapitalize="words"
         />
-        <TextField label="Phone" value={quote.customer.phone} onChange={(v) => set('phone', v)} placeholder="(555) 010-0000" max={LIMITS.phone} type="tel" inputMode="tel" optional />
-        <TextField label="Email" value={quote.customer.email} onChange={(v) => set('email', v)} placeholder="sam@example.com" max={LIMITS.email} type="email" inputMode="email" optional />
-        <Button type="submit" block icon="arrowRight">Next</Button>
+        <TextField label={tx('Phone', 'Teléfono')} value={quote.customer.phone} onChange={(v) => set('phone', v)} placeholder="(555) 010-0000" max={LIMITS.phone} type="tel" inputMode="tel" optional />
+        <TextField label={tx('Email', 'Correo')} value={quote.customer.email} onChange={(v) => set('email', v)} placeholder="sam@example.com" max={LIMITS.email} type="email" inputMode="email" optional />
+        <Button type="submit" block icon="arrowRight">{tx('Next', 'Siguiente')}</Button>
       </form>
     </>
   );
 }
 
-const UNITS: { id: LineUnit; label: string }[] = [
-  { id: 'flat', label: 'Flat' },
-  { id: 'each', label: 'Each' },
-  { id: 'hour', label: 'Hourly' },
+const units = (): { id: LineUnit; label: string }[] => [
+  { id: 'flat', label: tr('Flat', 'Fijo') },
+  { id: 'each', label: tr('Each', 'Por pieza') },
+  { id: 'hour', label: tr('Hourly', 'Por hora') },
 ];
 
 function ItemsStep({ quote, kind, hints, savedItems, onChange, onDone }: {
   quote: Quote; kind: Kind; hints: QuoteHints; savedItems: SavedItem[]; onChange: (q: Quote) => void; onDone: () => void;
 }) {
+  const { tx } = useLang();
   const setItem = (id: string, change: Partial<QuoteItem>) =>
     onChange({ ...quote, items: quote.items.map((item) => (item.id === id ? { ...item, ...change } : item)) });
   const removeItem = (id: string) => {
@@ -570,14 +586,14 @@ function ItemsStep({ quote, kind, hints, savedItems, onChange, onDone }: {
   return (
     <>
       <header className="p-page-header">
-        <span className="p-eyebrow">For {quote.customer.name.trim()}</span>
-        <h1 className="p-title">{cap(kind.visit)} details</h1>
-        <p className="p-body-2">One line for each thing you charge for.</p>
+        <span className="p-eyebrow">{tx(`For ${quote.customer.name.trim()}`, `Para ${quote.customer.name.trim()}`)}</span>
+        <h1 className="p-title">{tx(`${cap(kind.visit)} details`, 'Lo que vas a cobrar')}</h1>
+        <p className="p-body-2">{tx('One line for each thing you charge for.', 'Una línea por cada cosa que cobras.')}</p>
       </header>
       <form className={s.fields} onSubmit={(e) => { e.preventDefault(); onDone(); }}>
         {chips.length > 0 && (
           <div className={s.field}>
-            <span className={s.fieldLabel}>Your items</span>
+            <span className={s.fieldLabel}>{tx('Your items', 'Tus artículos')}</span>
             <span className={s.chips}>
               {chips.map((item) => <Chip key={item.description} onClick={() => addSaved(item)}>{savedItemLabel(item)}</Chip>)}
             </span>
@@ -587,17 +603,17 @@ function ItemsStep({ quote, kind, hints, savedItems, onChange, onDone }: {
           const unit = unitOf(item);
           const tooBig = lineProblem(item);
           return (
-            <div key={item.id} className={s.item} role="group" aria-label={`Line ${i + 1}`}>
+            <div key={item.id} className={s.item} role="group" aria-label={tx(`Line ${i + 1}`, `Línea ${i + 1}`)}>
               <div className={s.itemHead}>
-                <span>Line {i + 1}</span>
+                <span>{tx(`Line ${i + 1}`, `Línea ${i + 1}`)}</span>
                 {quote.items.length > 1 && (
-                  <button type="button" className={s.itemRemove} onClick={() => removeItem(item.id)} aria-label={`Remove line ${i + 1}`}>
+                  <button type="button" className={s.itemRemove} onClick={() => removeItem(item.id)} aria-label={tx(`Remove line ${i + 1}`, `Quitar línea ${i + 1}`)}>
                     <Icon name="trash" size={16} />
                   </button>
                 )}
               </div>
               <TextField
-                label="What it’s for"
+                label={tx('What it’s for', 'Qué es')}
                 value={item.description}
                 onChange={(v) => setItem(item.id, { description: v })}
                 placeholder={i === 0 ? hints.first : hints.second}
@@ -605,28 +621,28 @@ function ItemsStep({ quote, kind, hints, savedItems, onChange, onDone }: {
                 autoCapitalize="sentences"
                 counter
               />
-              <Segmented label="Priced" options={UNITS} value={unit} onChange={(v) => setItem(item.id, { unit: v })} />
+              <Segmented label={tx('Priced', 'Precio')} options={units()} value={unit} onChange={(v) => setItem(item.id, { unit: v })} />
               {unit === 'flat' ? (
-                <AmountField label="Price" value={item.price} onChange={(v) => setItem(item.id, { price: v })} kind="price" placeholder="0.00" unit="$" />
+                <AmountField label={tx('Price', 'Precio')} value={item.price} onChange={(v) => setItem(item.id, { price: v })} kind="price" placeholder="0.00" unit="$" />
               ) : (
                 <div className={s.itemNumbers}>
-                  <AmountField label={unit === 'hour' ? 'Hours' : 'Qty'} value={item.qty} onChange={(v) => setItem(item.id, { qty: v })} kind="qty" placeholder="1" />
-                  <AmountField label={unit === 'hour' ? 'Per hour' : 'Price each'} value={item.price} onChange={(v) => setItem(item.id, { price: v })} kind="price" placeholder="0.00" unit="$" />
+                  <AmountField label={unit === 'hour' ? tx('Hours', 'Horas') : tx('Qty', 'Cant.')} value={item.qty} onChange={(v) => setItem(item.id, { qty: v })} kind="qty" placeholder="1" />
+                  <AmountField label={unit === 'hour' ? tx('Per hour', 'Por hora') : tx('Price each', 'Precio c/u')} value={item.price} onChange={(v) => setItem(item.id, { price: v })} kind="price" placeholder="0.00" unit="$" />
                 </div>
               )}
               {tooBig && <span className={s.problem} role="alert">{tooBig}</span>}
               <div className={s.toggleRow}>
-                <span>Save as an item</span>
-                <Switch on={Boolean(item.keep)} onChange={(on) => setItem(item.id, { keep: on })} label={`Save line ${i + 1} as an item`} />
+                <span>{tx('Save as an item', 'Guardar como artículo')}</span>
+                <Switch on={Boolean(item.keep)} onChange={(on) => setItem(item.id, { keep: on })} label={tx(`Save line ${i + 1} as an item`, `Guardar la línea ${i + 1} como artículo`)} />
               </div>
             </div>
           );
         })}
         <button type="button" className={s.addLine} onClick={() => { haptic(); addItem(); }}>
-          <Icon name="plus" size={17} />Add a line
+          <Icon name="plus" size={17} />{tx('Add a line', 'Agregar una línea')}
         </button>
         <p className={s.running}><span>Subtotal</span><strong>{formatMoney(subtotal)}</strong></p>
-        <Button type="submit" block icon="arrowRight">Next</Button>
+        <Button type="submit" block icon="arrowRight">{tx('Next', 'Siguiente')}</Button>
       </form>
     </>
   );
@@ -646,17 +662,18 @@ function Segmented<T extends string>({ label, options, value, onChange }: {
   );
 }
 
-const AMOUNT_MODES: { id: AmountMode; label: string }[] = [
-  { id: 'percent', label: 'Percent' },
-  { id: 'flat', label: 'Flat $' },
+const amountModes = (): { id: AmountMode; label: string }[] => [
+  { id: 'percent', label: tr('Percent', 'Porcentaje') },
+  { id: 'flat', label: tr('Flat $', 'Fijo $') },
 ];
-const DOC_TYPES: { id: DocType; label: string }[] = [
-  { id: 'quote', label: 'Quote' },
-  { id: 'estimate', label: 'Estimate' },
+const docTypes = (): { id: DocType; label: string }[] => [
+  { id: 'quote', label: tr('Quote', 'Cotización') },
+  { id: 'estimate', label: tr('Estimate', 'Presupuesto') },
 ];
 const VALID_CHOICES = ['14', '30', '60'];
 
 function ExtrasStep({ quote, hints, onChange, onDone }: { quote: Quote; hints: QuoteHints; onChange: (q: Quote) => void; onDone: () => void }) {
+  const { tx } = useLang();
   const t = totalsOf(quote);
   const percent = quote.deposit.mode === 'percent';
   const discount = quote.discount ?? { mode: 'percent' as const, value: '' };
@@ -664,26 +681,30 @@ function ExtrasStep({ quote, hints, onChange, onDone }: { quote: Quote; hints: Q
   return (
     <>
       <header className="p-page-header">
-        <h1 className="p-title">The fine print</h1>
-        <p className="p-body-2">All optional. Skip what you don’t use.</p>
+        <h1 className="p-title">{tx('The fine print', 'Los detalles finales')}</h1>
+        <p className="p-body-2">{tx('All optional. Skip what you don’t use.', 'Todo es opcional. Sáltate lo que no uses.')}</p>
       </header>
       <form className={s.fields} onSubmit={(e) => { e.preventDefault(); onDone(); }}>
         <div className={s.field}>
-          <span className={s.fieldLabel}>Send it as</span>
-          <Segmented label="Send it as" options={DOC_TYPES} value={quote.docType ?? 'quote'} onChange={(docType) => onChange({ ...quote, docType })} />
-          {quote.docType === 'estimate' && <span className={s.hint}>Adds “Final price may change if the job changes.”</span>}
+          <span className={s.fieldLabel}>{tx('Send it as', 'Mandarla como')}</span>
+          <Segmented label={tx('Send it as', 'Mandarla como')} options={docTypes()} value={quote.docType ?? 'quote'} onChange={(docType) => onChange({ ...quote, docType })} />
+          {quote.docType === 'estimate' && (
+            <span className={s.hint}>
+              {tx(`Adds “${estimateLine('en')}”`, `Agrega “${estimateLine(quoteLang(quote))}”`)}
+            </span>
+          )}
         </div>
 
         <div className={s.field}>
-          <span className={s.fieldLabel}>Discount</span>
+          <span className={s.fieldLabel}>{tx('Discount', 'Descuento')}</span>
           <Segmented
-            label="Discount as"
-            options={AMOUNT_MODES}
+            label={tx('Discount as', 'Descuento en')}
+            options={amountModes()}
             value={discount.mode}
             onChange={(mode) => onChange({ ...quote, discount: { mode, value: '' } })}
           />
           <AmountField
-            label={offPercent ? 'Percent off' : 'Amount off'}
+            label={offPercent ? tx('Percent off', 'Porcentaje de descuento') : tx('Amount off', 'Cantidad de descuento')}
             value={discount.value}
             onChange={(v) => onChange({ ...quote, discount: { ...discount, value: v } })}
             kind={discount.mode}
@@ -691,22 +712,22 @@ function ExtrasStep({ quote, hints, onChange, onDone }: { quote: Quote; hints: Q
             unit={offPercent ? '%' : '$'}
           />
           {t.discountOver && !amountProblem(discount.value, discount.mode) && (
-            <span className={s.problem} role="alert">More than the {formatMoney(t.subtotal)} subtotal</span>
+            <span className={s.problem} role="alert">{tx(`More than the ${formatMoney(t.subtotal)} subtotal`, `Más que el subtotal de ${formatMoney(t.subtotal)}`)}</span>
           )}
         </div>
 
-        <AmountField label="Tax" value={quote.taxPct} onChange={(v) => onChange({ ...quote, taxPct: v })} kind="percent" placeholder="0" unit="%" />
+        <AmountField label={tx('Tax', 'Impuesto')} value={quote.taxPct} onChange={(v) => onChange({ ...quote, taxPct: v })} kind="percent" placeholder="0" unit="%" />
 
         <div className={s.field}>
-          <span className={s.fieldLabel}>Deposit</span>
+          <span className={s.fieldLabel}>{tx('Deposit', 'Depósito')}</span>
           <Segmented
-            label="Deposit as"
-            options={AMOUNT_MODES}
+            label={tx('Deposit as', 'Depósito en')}
+            options={amountModes()}
             value={quote.deposit.mode}
             onChange={(mode) => onChange({ ...quote, deposit: { mode, value: '' } })}
           />
           <AmountField
-            label={percent ? 'Percent of the total' : 'Amount'}
+            label={percent ? tx('Percent of the total', 'Porcentaje del total') : tx('Amount', 'Cantidad')}
             value={quote.deposit.value}
             onChange={(v) => onChange({ ...quote, deposit: { ...quote.deposit, value: v } })}
             kind={quote.deposit.mode}
@@ -714,28 +735,31 @@ function ExtrasStep({ quote, hints, onChange, onDone }: { quote: Quote; hints: Q
             unit={percent ? '%' : '$'}
           />
           {t.depositOver && !amountProblem(quote.deposit.value, quote.deposit.mode) ? (
-            <span className={s.problem} role="alert">More than the {formatMoney(t.total)} total</span>
+            <span className={s.problem} role="alert">{tx(`More than the ${formatMoney(t.total)} total`, `Más que el total de ${formatMoney(t.total)}`)}</span>
           ) : t.deposit > 0 && (
-            <span className={s.hint}>{formatMoney(t.deposit)} of {formatMoney(t.total)} up front</span>
+            <span className={s.hint}>{tx(`${formatMoney(t.deposit)} of ${formatMoney(t.total)} up front`, `${formatMoney(t.deposit)} de ${formatMoney(t.total)} por adelantado`)}</span>
           )}
           {depositNeedsStateNote(t) && !t.depositOver && (
             <span className={s.hint}>
-              Some states cap deposits on home repair work (California: 10% or $1,000, whichever is less). Check your state’s rule.
+              {tx(
+                'Some states cap deposits on home repair work (California: 10% or $1,000, whichever is less). Check your state’s rule.',
+                'Algunos estados ponen un límite a los depósitos en reparaciones del hogar (California: 10% o $1,000, lo que sea menor). Revisa la regla de tu estado.',
+              )}
             </span>
           )}
         </div>
 
         <div className={s.field}>
-          <AmountField label="Good for (days)" value={quote.validDays} onChange={(v) => onChange({ ...quote, validDays: v })} kind="days" placeholder="30" />
+          <AmountField label={tx('Good for (days)', 'Vigencia (días)')} value={quote.validDays} onChange={(v) => onChange({ ...quote, validDays: v })} kind="days" placeholder="30" />
           <span className={s.chips}>
             {VALID_CHOICES.map((d) => (
-              <Chip key={d} picked={quote.validDays.trim() === d} onClick={() => onChange({ ...quote, validDays: d })}>{d} days</Chip>
+              <Chip key={d} picked={quote.validDays.trim() === d} onClick={() => onChange({ ...quote, validDays: d })}>{tx(`${d} days`, `${d} días`)}</Chip>
             ))}
           </span>
         </div>
 
         <label className={s.field}>
-          <span className={s.fieldLabel}>Notes or terms</span>
+          <span className={s.fieldLabel}>{tx('Notes or terms', 'Notas o condiciones')}</span>
           <textarea
             className={`p-field ${s.notes}`}
             value={quote.notes}
@@ -748,11 +772,17 @@ function ExtrasStep({ quote, hints, onChange, onDone }: { quote: Quote; hints: Q
         </label>
 
         <div className={s.toggleRow}>
-          <span>Add “reply YES to book”</span>
-          <Switch on={replyYesOn(quote)} onChange={(replyYes) => onChange({ ...quote, replyYes })} label="Add reply YES to book" />
+          <span>{tx('Add “reply YES to book”', 'Agregar “responde SÍ para agendar”')}</span>
+          <Switch
+            on={replyYesOn(quote)}
+            onChange={(replyYes) => onChange({ ...quote, replyYes })}
+            label={tx('Add reply YES to book', 'Agregar responde SÍ para agendar')}
+          />
         </div>
 
-        <Button type="submit" block icon="receipt">See the {docTitle(quote).toLowerCase()}</Button>
+        <Button type="submit" block icon="receipt">
+          {tx(`See the ${docTitle(quote, 'en').toLowerCase()}`, quote.docType === 'estimate' ? 'Ver el presupuesto' : 'Ver la cotización')}
+        </Button>
       </form>
     </>
   );
@@ -764,6 +794,7 @@ function PreviewStep({ quote, from, column, ownerPhone, onOwnerPhone, onLinkCopi
   onCopied: (ok: boolean) => void; onStatus: (status: QuoteStatus | undefined) => void;
   onEdit: () => void; onDuplicate: () => void; onDelete: () => void;
 }) {
+  const { tx, lang } = useLang();
   const text = quoteText(quote, from);
   const long = text.length > LONG_TEXT;
   const phone = quote.customer.phone.replace(/[^\d+]/g, '');
@@ -777,54 +808,64 @@ function PreviewStep({ quote, from, column, ownerPhone, onOwnerPhone, onLinkCopi
     return () => { live = false; };
   }, [quote, from, column, ownerPhone]);
 
-  const greeting = quote.customer.name.trim() ? `Hi ${quote.customer.name.trim().split(/\s+/)[0]}! ` : 'Hi! ';
-  const linkText = `${greeting}Here’s your ${docTitle(quote).toLowerCase()} ${quote.number}${from.business ? ` from ${from.business}` : ''}: ${link}`;
+  // What the customer gets, so it's in the quote's language.
+  const firstName = quote.customer.name.trim().split(/\s+/)[0];
+  const title = docTitle(quote).toLowerCase();
+  const linkText = quoteLang(quote) === 'es'
+    ? `¡Hola${firstName ? `, ${firstName}` : ''}! Aquí está tu ${title} ${quote.number}${from.business ? ` de ${from.business}` : ''}: ${link}`
+    : `${firstName ? `Hi ${firstName}! ` : 'Hi! '}Here’s your ${title} ${quote.number}${from.business ? ` from ${from.business}` : ''}: ${link}`;
   const linkSms = `sms:${phone}?&body=${encodeURIComponent(linkText)}`;
 
   return (
     <>
       <header className="p-page-header">
         <span className="p-eyebrow">{quote.number} · {quote.customer.name}</span>
-        <h1 className="p-title-m">Here’s your {docTitle(quote).toLowerCase()}</h1>
+        <h1 className="p-title-m">{tx(`Here’s your ${docTitle(quote, lang).toLowerCase()}`, `Aquí está tu ${docTitle(quote, lang).toLowerCase()}`)}</h1>
       </header>
 
       <QuoteDoc quote={quote} from={from} column={column} />
 
       <div className={s.actions}>
-        <Button block icon="copy" onClick={async () => onCopied(await copyText(text))}>Copy</Button>
+        <Button block icon="copy" onClick={async () => onCopied(await copyText(text))}>{tx('Copy', 'Copiar')}</Button>
         <div className={s.sendRow}>
-          <a className="p-btn p-btn--secondary" href={sms} onClick={() => haptic()}><Icon name="message" size={19} />{long ? 'Text (long)' : 'Text it'}</a>
-          <a className="p-btn p-btn--secondary" href={mail} onClick={() => haptic()}><Icon name="mail" size={19} />Email it</a>
+          <a className="p-btn p-btn--secondary" href={sms} onClick={() => haptic()}>
+            <Icon name="message" size={19} />{long ? tx('Text (long)', 'Mensaje (largo)') : tx('Text it', 'Por mensaje')}
+          </a>
+          <a className="p-btn p-btn--secondary" href={mail} onClick={() => haptic()}><Icon name="mail" size={19} />{tx('Email it', 'Por correo')}</a>
         </div>
-        {long && <p className={s.hint}>That’s a long text. Email it or send the PDF so nothing gets cut off.</p>}
-        <Button variant="secondary" block icon="receipt" onClick={() => window.print()}>Print or save as PDF</Button>
+        {long && <p className={s.hint}>{tx('That’s a long text. Email it or send the PDF so nothing gets cut off.', 'Es un mensaje largo. Mándalo por correo o manda el PDF para que no se corte nada.')}</p>}
+        <Button variant="secondary" block icon="receipt" onClick={() => window.print()}>{tx('Print or save as PDF', 'Imprimir o guardar como PDF')}</Button>
       </div>
 
-      <section className={s.linkCard} aria-label="Send a link">
-        <span className={s.linkEyebrow}>New · Send a link</span>
-        <p className={s.linkLede}>They open it on their phone and tap <strong>Yes, book it</strong>. Nothing to download, no account.</p>
-        <TextField label="Your number, for their Yes button" value={ownerPhone} onChange={onOwnerPhone} placeholder="(555) 010-0000" max={LIMITS.phone} type="tel" inputMode="tel" optional />
+      <section className={s.linkCard} aria-label={tx('Send a link', 'Mandar un enlace')}>
+        <span className={s.linkEyebrow}>{tx('New · Send a link', 'Nuevo · Manda un enlace')}</span>
+        <p className={s.linkLede}>
+          {tx('They open it on their phone and tap', 'Lo abren en su teléfono y tocan')}{' '}
+          <strong>{quoteLang(quote) === 'es' ? 'Sí, agendar' : 'Yes, book it'}</strong>.{' '}
+          {tx('Nothing to download, no account.', 'Nada que descargar, sin cuenta.')}
+        </p>
+        <TextField label={tx('Your number, for their Yes button', 'Tu número, para su botón de Sí')} value={ownerPhone} onChange={onOwnerPhone} placeholder="(555) 010-0000" max={LIMITS.phone} type="tel" inputMode="tel" optional />
         <div className={s.sendRow}>
-          <a className="p-btn p-btn--secondary" href={link ? linkSms : undefined} aria-disabled={!link} onClick={() => haptic()}><Icon name="message" size={19} />Text link</a>
-          <Button variant="secondary" icon="copy" disabled={!link} onClick={async () => onLinkCopied(await copyText(link))}>Copy link</Button>
+          <a className="p-btn p-btn--secondary" href={link ? linkSms : undefined} aria-disabled={!link} onClick={() => haptic()}><Icon name="message" size={19} />{tx('Text link', 'Mandar enlace')}</a>
+          <Button variant="secondary" icon="copy" disabled={!link} onClick={async () => onLinkCopied(await copyText(link))}>{tx('Copy link', 'Copiar enlace')}</Button>
         </div>
-        {link && <a className={s.linkPeek} href={link} target="_blank" rel="noopener noreferrer">See what they’ll see</a>}
+        {link && <a className={s.linkPeek} href={link} target="_blank" rel="noopener noreferrer">{tx('See what they’ll see', 'Ver lo que verán')}</a>}
       </section>
 
       <div className={`${s.field} ${s.status}`}>
         <span className={s.fieldLabel}>
-          Where it stands
-          {showsPast(quote) && <span className={`p-badge p-badge--quiet ${s.rowBadge}`}>Past good-until</span>}
+          {tx('Where it stands', 'Cómo va')}
+          {showsPast(quote) && <span className={`p-badge p-badge--quiet ${s.rowBadge}`}>{tx('Past good-until', 'Ya venció')}</span>}
         </span>
-        <Segmented label="Where it stands" options={STATUSES} value={quote.status} onChange={(v) => onStatus(v === quote.status ? undefined : v)} />
+        <Segmented label={tx('Where it stands', 'Cómo va')} options={statuses()} value={quote.status} onChange={(v) => onStatus(v === quote.status ? undefined : v)} />
       </div>
 
-      <p className={s.jackLine}>Jack follows up on quotes so they don’t go quiet.</p>
+      <p className={s.jackLine}>{tx('Jack follows up on quotes so they don’t go quiet.', 'Jack les da seguimiento a las cotizaciones para que no se queden sin respuesta.')}</p>
 
       <div className={s.outs}>
-        <Button variant="secondary" small icon="edit" onClick={onEdit}>Edit</Button>
-        <Button variant="secondary" small icon="copy" onClick={onDuplicate}>Duplicate</Button>
-        <Button variant="ghost" small icon="trash" onClick={onDelete}>Delete</Button>
+        <Button variant="secondary" small icon="edit" onClick={onEdit}>{tx('Edit', 'Editar')}</Button>
+        <Button variant="secondary" small icon="copy" onClick={onDuplicate}>{tx('Duplicate', 'Duplicar')}</Button>
+        <Button variant="ghost" small icon="trash" onClick={onDelete}>{tx('Delete', 'Borrar')}</Button>
       </div>
     </>
   );

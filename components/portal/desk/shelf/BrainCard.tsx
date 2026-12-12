@@ -8,6 +8,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEventH
 import { Icon } from '../../Icon';
 import { accountInfo } from '@/lib/portal/catalog';
 import { APP_LOGO } from '@/lib/portal/logos';
+import { useLang } from '@/lib/portal/lang';
 import type { AccountId } from '@/lib/portal/types';
 import styles from './BrainCard.module.css';
 
@@ -29,12 +30,12 @@ const APP_COLOR: Record<AccountId, string> = {
   website: '#ff8a2a',
 };
 
-const SHORT: Partial<Record<AccountId, string>> = {
-  'google-calendar': 'Calendar',
-  'google-business': 'Google',
-  'iphone-texts': 'Texts',
-  spreadsheet: 'Sheet',
-  website: 'Website',
+const SHORT: Partial<Record<AccountId, [en: string, es: string]>> = {
+  'google-calendar': ['Calendar', 'Calendario'],
+  'google-business': ['Google', 'Google'],
+  'iphone-texts': ['Texts', 'Mensajes'],
+  spreadsheet: ['Sheet', 'Hoja'],
+  website: ['Website', 'Sitio web'],
 };
 
 const MAX_CHIPS = 5;
@@ -60,6 +61,7 @@ interface Props {
 type Slot = { kind: 'app'; id: AccountId } | { kind: 'more'; n: number } | { kind: 'add' };
 
 export function BrainCard({ connected, href, stageRef, showStill, start, firing, fading, handlers }: Props) {
+  const { tx } = useLang();
   const box = useRef<HTMLElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
@@ -99,8 +101,13 @@ export function BrainCard({ connected, href, stageRef, showStill, start, firing,
   });
 
   const names = connected.map((id) => accountInfo(id).label);
-  const sub = connected.length === 0 ? 'Nothing connected yet' : connected.length === 1 ? '1 app connected' : `${connected.length} apps connected`;
-  const label = `Jack’s brain. ${names.length ? `Connected: ${names.join(', ')}.` : 'Nothing connected yet.'}${start ? ' Start here.' : ''}`;
+  const sub = connected.length === 0 ? tx('Nothing connected yet', 'Nada conectado todavía')
+    : connected.length === 1 ? tx('1 app connected', '1 app conectada')
+    : tx(`${connected.length} apps connected`, `${connected.length} apps conectadas`);
+  const label = tx(
+    `Jack’s brain. ${names.length ? `Connected: ${names.join(', ')}.` : 'Nothing connected yet.'}${start ? ' Start here.' : ''}`,
+    `El cerebro de Jack. ${names.length ? `Conectado: ${names.join(', ')}.` : 'Nada conectado todavía.'}${start ? ' Empieza aquí.' : ''}`,
+  );
 
   return (
     <section
@@ -109,7 +116,7 @@ export function BrainCard({ connected, href, stageRef, showStill, start, firing,
       data-start={start ? '' : undefined}
       data-firing={firing ? '' : undefined}
       data-fading={fading ? '' : undefined}
-      aria-label="Jack’s brain"
+      aria-label={tx('Jack’s brain', 'El cerebro de Jack')}
     >
       <span className={styles.glow} />
       {w > 0 && (
@@ -139,7 +146,7 @@ export function BrainCard({ connected, href, stageRef, showStill, start, firing,
       <Link href={href} className={styles.hit} aria-label={label} onContextMenu={(e) => e.preventDefault()} draggable={false} onPointerCancel={handlers.onPointerUp} onPointerLeave={handlers.onPointerUp} {...handlers} />
 
       <span className={styles.head}>
-        <span className={styles.name}>Jack’s brain</span>
+        <span className={styles.name}>{tx('Jack’s brain', 'El cerebro de Jack')}</span>
         <span className={styles.sub}>{sub}</span>
       </span>
 
@@ -148,18 +155,18 @@ export function BrainCard({ connected, href, stageRef, showStill, start, firing,
           const style = { left: p.x, top: p.y, '--i': p.i } as CSSProperties;
           if (p.slot.kind === 'add')
             return (
-              <Link key="add" href="/portal/connect" className={`${styles.chip} ${styles.add}`} style={style} aria-label="Connect another app">
+              <Link key="add" href="/portal/connect" className={`${styles.chip} ${styles.add}`} style={style} aria-label={tx('Connect another app', 'Conectar otra app')}>
                 <span className={styles.badge}>
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                 </span>
-                <span className={styles.chipName}>{connected.length ? 'Add' : 'Connect'}</span>
+                <span className={styles.chipName}>{connected.length ? tx('Add', 'Agregar') : tx('Connect', 'Conectar')}</span>
               </Link>
             );
           if (p.slot.kind === 'more')
             return (
               <span key="more" className={styles.chip} style={style} aria-hidden="true">
                 <span className={styles.badge} style={{ background: 'rgba(255,255,255,0.12)' }}>+{p.slot.n}</span>
-                <span className={styles.chipName}>more</span>
+                <span className={styles.chipName}>{tx('more', 'más')}</span>
               </span>
             );
           const info = accountInfo(p.slot.id);
@@ -172,7 +179,7 @@ export function BrainCard({ connected, href, stageRef, showStill, start, firing,
                   <Icon name={info.icon} size={17} stroke={2} />
                 )}
               </span>
-              <span className={styles.chipName}>{SHORT[p.slot.id] ?? info.label}</span>
+              <span className={styles.chipName}>{SHORT[p.slot.id] ? tx(...SHORT[p.slot.id]!) : info.label}</span>
             </span>
           );
         })}

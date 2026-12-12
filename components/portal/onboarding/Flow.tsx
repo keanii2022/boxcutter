@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { usePortal } from '@/lib/portal/store';
+import { useLang } from '@/lib/portal/lang';
 import { FRESH_ONBOARDING } from '@/lib/portal/seed';
 import type { Onboarding } from '@/lib/portal/types';
 import { Button, haptic } from '../ui';
@@ -23,6 +24,7 @@ const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 
 export function Flow() {
   const { state, update } = usePortal();
+  const { tx } = useLang();
   const ob = state.onboarding;
   // Decided once: finishing the flow flips done to true, and that should not swap in the "all set" screen.
   const [doneOnArrival, setDoneOnArrival] = useState(ob.done);
@@ -115,7 +117,7 @@ export function Flow() {
           <button
             type="button"
             className={`p-icon-btn ${s.back}`}
-            aria-label="Back"
+            aria-label={tx('Back', 'Atrás')}
             onClick={() => { haptic(); back(); }}
             disabled={!canGoBack}
             data-hidden={!canGoBack}
@@ -125,11 +127,11 @@ export function Flow() {
           <div
             className={s.progress}
             role="progressbar"
-            aria-label="Sign-up progress"
+            aria-label={tx('Sign-up progress', 'Avance del registro')}
             aria-valuemin={1}
             aria-valuemax={PROGRESS_STEPS}
             aria-valuenow={step + 1}
-            aria-valuetext={`${STEPS[step].label}, step ${step + 1} of ${PROGRESS_STEPS}`}
+            aria-valuetext={tx(`${STEPS[step].label}, step ${step + 1} of ${PROGRESS_STEPS}`, `${STEPS[step].es}, paso ${step + 1} de ${PROGRESS_STEPS}`)}
           >
             {STEPS.slice(0, PROGRESS_STEPS).map((card, i) => (
               <span key={card.id} className={s.segment}>
@@ -137,7 +139,7 @@ export function Flow() {
               </span>
             ))}
           </div>
-          {welcomeBack && <p className={s.welcomeBack} role="status">Welcome back, picking up where you left off.</p>}
+          {welcomeBack && <p className={s.welcomeBack} role="status">{tx('Welcome back, picking up where you left off.', 'Qué bueno verte de nuevo, seguimos donde te quedaste.')}</p>}
         </div>
       )}
       <div key={step} className={s.card} data-dir={cssDir ?? undefined}>
@@ -156,16 +158,17 @@ export function Flow() {
 
 function AllSet({ onRestart }: { onRestart: () => void }) {
   const router = useRouter();
+  const { tx } = useLang();
   return (
     <main className={`p-screen p-screen--bare ${s.allSet}`}>
       <div className={s.allSetBody}>
         <span className={s.allSetMark}><Icon name="check" size={30} stroke={2.2} /></span>
-        <h1 className="p-title">You’re all set up</h1>
-        <p className="p-body-2">Your sign-up is done. Jack is already working from your answers.</p>
+        <h1 className="p-title">{tx('You’re all set up', 'Ya quedó todo listo')}</h1>
+        <p className="p-body-2">{tx('Your sign-up is done. Jack is already working from your answers.', 'Tu registro está completo. Jack ya está trabajando con tus respuestas.')}</p>
       </div>
       <div className="p-step-footer">
-        <Button block icon="arrowRight" onClick={() => router.push('/portal')}>Go to your portal</Button>
-        <Button variant="ghost" block onClick={onRestart}>Start the sign-up over (demo)</Button>
+        <Button block icon="arrowRight" onClick={() => router.push('/portal')}>{tx('Go to your portal', 'Ir a tu portal')}</Button>
+        <Button variant="ghost" block onClick={onRestart}>{tx('Start the sign-up over (demo)', 'Empezar el registro de nuevo (demo)')}</Button>
       </div>
     </main>
   );

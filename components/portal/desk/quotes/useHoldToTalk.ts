@@ -3,6 +3,7 @@
 // Press and hold to talk: live transcript from the browser's speech recognition, and a volume level from
 // the mic (Web Audio) written straight onto the ring element as --level, so no React render per frame.
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { localeOf, tr } from '@/lib/portal/lang';
 import { markSfxStale } from '../shelf/sfx';
 
 interface SpeechResultList { length: number; [i: number]: { 0: { transcript: string } } }
@@ -96,7 +97,7 @@ export function useHoldToTalk(ringRef: RefObject<HTMLElement | null>, onDone: (t
     setHint('');
 
     const r = new Rec();
-    r.lang = 'en-US';
+    r.lang = localeOf();
     r.interimResults = true;
     r.continuous = true;
     r.onresult = (e) => {
@@ -111,9 +112,9 @@ export function useHoldToTalk(ringRef: RefObject<HTMLElement | null>, onDone: (t
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         setStatus('denied');
       } else if (e.error === 'no-speech') {
-        setHint('I didn’t catch anything. Hold and try again.');
+        setHint(tr('I didn’t catch anything. Hold and try again.', 'No escuché nada. Mantén presionado y prueba otra vez.'));
       } else {
-        setHint('Voice isn’t working here right now. Type it below.');
+        setHint(tr('Voice isn’t working here right now. Type it below.', 'La voz no funciona aquí ahora. Escríbelo abajo.'));
       }
     };
     r.onend = () => {
@@ -122,7 +123,7 @@ export function useHoldToTalk(ringRef: RefObject<HTMLElement | null>, onDone: (t
       setStatus((s) => (s === 'listening' ? 'idle' : s));
       if (failed.current) return;
       if (text.current) onDoneRef.current(text.current);
-      else setHint('I didn’t catch anything. Hold and try again.');
+      else setHint(tr('I didn’t catch anything. Hold and try again.', 'No escuché nada. Mantén presionado y prueba otra vez.'));
     };
     rec.current = r;
     setStatus('listening');
@@ -131,7 +132,7 @@ export function useHoldToTalk(ringRef: RefObject<HTMLElement | null>, onDone: (t
     } catch {
       rec.current = null;
       setStatus('idle');
-      setHint('Voice isn’t working here right now. Type it below.');
+      setHint(tr('Voice isn’t working here right now. Type it below.', 'La voz no funciona aquí ahora. Escríbelo abajo.'));
       return;
     }
     startMeter();
@@ -143,7 +144,7 @@ export function useHoldToTalk(ringRef: RefObject<HTMLElement | null>, onDone: (t
     if (Date.now() - startedAt.current < TAP_MS && !text.current) {
       failed.current = true;
       r.abort();
-      setHint('Hold the button while you talk.');
+      setHint(tr('Hold the button while you talk.', 'Mantén presionado el botón mientras hablas.'));
       return;
     }
     // stop() (not abort) lets the last words come in before onend.

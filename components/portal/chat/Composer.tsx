@@ -3,12 +3,14 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { haptic } from '../ui';
 import { Icon } from '../Icon';
+import { useLang } from '@/lib/portal/lang';
 import styles from './Chat.module.css';
 
 const MAX_LINES = 5;
 
 export function Composer({ onSend, onFocusChange }: { onSend: (text: string) => void; onFocusChange: (focused: boolean) => void }) {
   const [text, setText] = useState('');
+  const { tx } = useLang();
   const ref = useRef<HTMLTextAreaElement>(null);
   const ready = text.trim().length > 0;
 
@@ -45,8 +47,8 @@ export function Composer({ onSend, onFocusChange }: { onSend: (text: string) => 
         className={styles.input}
         rows={1}
         value={text}
-        placeholder="Message Jack"
-        aria-label="Message Jack"
+        placeholder={tx('Message Jack', 'Escríbele a Jack')}
+        aria-label={tx('Message Jack', 'Escríbele a Jack')}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
         onFocus={() => onFocusChange(true)}
@@ -55,7 +57,7 @@ export function Composer({ onSend, onFocusChange }: { onSend: (text: string) => 
       <button
         type="submit"
         className={styles.send}
-        aria-label="Send"
+        aria-label={tx('Send', 'Enviar')}
         disabled={!ready}
         // Keep the keyboard up when tapping send on a phone.
         onPointerDown={(e) => e.preventDefault()}

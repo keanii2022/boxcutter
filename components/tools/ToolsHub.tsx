@@ -7,7 +7,9 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/portal/Icon";
 import { haptic } from "@/components/portal/ui";
 import { KindSheet } from "@/components/portal/desk/replies/KindSheet";
-import { kindOf, type Kind } from "@/lib/portal/kinds";
+import { kindName, kindOf, type Kind } from "@/lib/portal/kinds";
+import { useLang } from "@/lib/portal/lang";
+import { personWord, visitWord } from "@/lib/portal/replies";
 import { usePortal } from "@/lib/portal/store";
 import { hasToolWork } from "@/lib/portal/tools/publicTools";
 import { JackDay } from "./JackDay";
@@ -17,6 +19,7 @@ const BUSINESS_MAX = 60;
 
 export function ToolsHub() {
   const { state, update } = usePortal();
+  const { tx } = useLang();
   const [kindOpen, setKindOpen] = useState(false);
   // iPhone Safari has no install prompt, so say how; the hub only renders in the browser.
   const [homeTip] = useState(() => /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches);
@@ -24,7 +27,9 @@ export function ToolsHub() {
   const picked = Boolean(user?.kind);
   const kind = kindOf(user);
   const business = user?.business ?? "";
-  const shownBusiness = business.trim() || "Your business";
+  const shownBusiness = business.trim() || tx("Your business", "Tu negocio");
+  const visit = visitWord(kind.visit);
+  const person = personWord(kind.person);
 
   const setUser = (patch: Partial<NonNullable<typeof user>>) =>
     update((st) => ({
@@ -41,13 +46,15 @@ export function ToolsHub() {
   const saved = [
     quoteCount > 0 && {
       href: "/tools/quote",
-      text: `${quoteCount} ${quoteCount === 1 ? "quote" : "quotes"}`,
+      text: quoteCount === 1
+        ? tx("1 quote", "1 cotización")
+        : tx(`${quoteCount} quotes`, `${quoteCount} cotizaciones`),
     },
     tools?.reviewCard && {
       href: "/tools/review-card",
-      text: "Your review card",
+      text: tx("Your review card", "Tu tarjeta de reseñas"),
     },
-    tools?.idea && { href: "/tools/idea", text: "Your idea plan" },
+    tools?.idea && { href: "/tools/idea", text: tx("Your idea plan", "Tu plan de idea") },
   ].filter(Boolean) as { href: string; text: string }[];
 
   return (
@@ -55,15 +62,17 @@ export function ToolsHub() {
       <div className={s.glow} aria-hidden="true" />
 
       <section className={s.hero}>
-        <p className="p-eyebrow">Free · No sign-up · On your phone</p>
-        <h1 className={s.title}>Tools for people who run something small.</h1>
+        <p className="p-eyebrow">{tx("Free · No sign-up · On your phone", "Gratis · Sin registro · En tu teléfono")}</p>
+        <h1 className={s.title}>{tx("Tools for people who run something small.", "Herramientas para quien tiene un negocio pequeño.")}</h1>
         <p className={s.lede}>
-          Send a clean quote, get more reviews, answer a tricky text, or put a
-          price on your idea. Nothing to install and nothing to pay.
+          {tx(
+            "Send a clean quote, get more reviews, answer a tricky text, or put a price on your idea. Nothing to install and nothing to pay.",
+            "Manda una cotización limpia, consigue más reseñas, contesta un mensaje difícil o ponle precio a tu idea. Nada que instalar y nada que pagar.",
+          )}
         </p>
       </section>
 
-      <section className={s.make} aria-label="Make the tools yours">
+      <section className={s.make} aria-label={tx("Make the tools yours", "Haz tuyas las herramientas")}>
         <button
           type="button"
           className={s.kindBtn}
@@ -72,18 +81,18 @@ export function ToolsHub() {
             setKindOpen(true);
           }}
         >
-          <span className={s.kindLabel}>What do you do?</span>
+          <span className={s.kindLabel}>{tx("What do you do?", "¿A qué te dedicas?")}</span>
           <span className={s.kindValue} data-empty={picked ? undefined : ""}>
-            {picked ? kind.label : "Pick your kind of work"}
+            {picked ? kindName(kind) : tx("Pick your kind of work", "Elige tu tipo de trabajo")}
           </span>
           <Icon name="chevronDown" size={18} />
         </button>
         <label className={s.bizField}>
-          <span className={s.kindLabel}>Business name</span>
+          <span className={s.kindLabel}>{tx("Business name", "Nombre del negocio")}</span>
           <input
             value={business}
             maxLength={BUSINESS_MAX}
-            placeholder="Optional"
+            placeholder={tx("Optional", "Opcional")}
             autoComplete="organization"
             enterKeyHint="done"
             onChange={(e) => setUser({ business: e.target.value })}
@@ -91,16 +100,19 @@ export function ToolsHub() {
         </label>
         <p className={s.makeNote}>
           {picked
-            ? `Every tool now talks about ${kind.visit}s and ${kind.person}s.`
-            : "Pick once and every tool uses your words."}
+            ? tx(
+                `Every tool now talks about ${kind.visit}s and ${kind.person}s.`,
+                `Ahora cada herramienta habla de ${visitWord(kind.visit, true)} y ${personWord(kind.person, true)}.`,
+              )
+            : tx("Pick once and every tool uses your words.", "Elige una vez y cada herramienta usa tus palabras.")}
         </p>
       </section>
 
       {saved.length > 0 && (
-        <section className={s.saved} aria-label="Your saved work">
+        <section className={s.saved} aria-label={tx("Your saved work", "Tu trabajo guardado")}>
           <p className={s.savedTitle}>
             <Icon name="check" size={15} stroke={2.4} />
-            Saved on this phone
+            {tx("Saved on this phone", "Guardado en este teléfono")}
           </p>
           <div className={s.savedRow}>
             {saved.map((item) => (
@@ -120,53 +132,53 @@ export function ToolsHub() {
       <section className={s.grid}>
         <Tile
           href="/tools/quote"
-          name="Quote maker"
-          line="A clean quote with your name on it. Text it, email it or save a PDF."
+          name={tx("Quote maker", "Cotizador")}
+          line={tx("A clean quote with your name on it. Text it, email it or save a PDF.", "Una cotización limpia con tu nombre. Mándala por mensaje, por correo o guárdala en PDF.")}
           i={0}
         >
           <QuotePreview
             business={shownBusiness}
-            service={picked ? kind.label : "Deep clean, 3 bedrooms"}
-            visit={kind.visit}
+            service={picked ? kindName(kind) : tx("Deep clean, 3 bedrooms", "Limpieza profunda, 3 recámaras")}
+            visit={visit}
           />
         </Tile>
         <Tile
           href="/tools/review-card"
-          name="Review card"
-          line="A QR card for the counter and a text that asks every customer the right way."
+          name={tx("Review card", "Tarjeta de reseñas")}
+          line={tx("A QR card for the counter and a text that asks every customer the right way.", "Una tarjeta con QR para el mostrador y un mensaje que le pide la reseña a cada cliente como se debe.")}
           i={1}
         >
-          <CardPreview business={shownBusiness} visit={kind.visit} />
+          <CardPreview business={shownBusiness} visit={visit} />
         </Tile>
         <Tile
           href="/tools/replies"
-          name="Reply helper"
-          line="Late payer, no-show, haggler, unhappy customer. The right words, ready to send."
+          name={tx("Reply helper", "Ayuda con respuestas")}
+          line={tx("Late payer, no-show, haggler, unhappy customer. The right words, ready to send.", "El que paga tarde, el que no llega, el que regatea, el cliente molesto. Las palabras justas, listas para mandar.")}
           i={2}
         >
-          <ReplyPreview person={kind.person} visit={kind.visit} />
+          <ReplyPreview person={person} visit={visit} />
         </Tile>
         <Tile
           href="/tools/idea"
-          name="Idea starter"
-          line="Just an idea? Work out what to charge and line up your first ten customers."
+          name={tx("Idea starter", "Arranca tu idea")}
+          line={tx("Just an idea? Work out what to charge and line up your first ten customers.", "¿Solo es una idea? Calcula cuánto cobrar y junta a tus primeros diez clientes.")}
           i={3}
         >
-          <IdeaPreview visit={kind.visit} />
+          <IdeaPreview visit={visit} />
         </Tile>
       </section>
 
       <section className={s.jack}>
         <div className={s.jackCopy}>
-          <p className={s.jackEyebrow}>When you&rsquo;re busy</p>
+          <p className={s.jackEyebrow}>{tx("When you’re busy", "Cuando estás ocupado")}</p>
           <p className={s.jackTitle}>
-            These stay free. Jack is for when you&rsquo;d rather not do them at
-            all.
+            {tx("These stay free. Jack is for when you’d rather not do them at all.", "Estas siguen gratis. Jack es para cuando prefieres no hacerlas tú.")}
           </p>
           <p className={s.jackLine}>
-            Jack answers your texts, sends the quotes, follows up, and asks for
-            the reviews, the same day, every time. Anything you made here comes
-            with you.
+            {tx(
+              "Jack answers your texts, sends the quotes, follows up, and asks for the reviews, the same day, every time. Anything you made here comes with you.",
+              "Jack contesta tus mensajes, manda las cotizaciones, da seguimiento y pide las reseñas, el mismo día, siempre. Todo lo que hiciste aquí se va contigo.",
+            )}
           </p>
           <div className={s.jackActions}>
             <Link
@@ -174,36 +186,38 @@ export function ToolsHub() {
               className="p-btn p-btn--primary p-btn--block"
               onClick={() => haptic()}
             >
-              {hasToolWork(state) ? "Bring my work to Jack" : "Meet Jack"}
+              {hasToolWork(state) ? tx("Bring my work to Jack", "Llevar mi trabajo a Jack") : tx("Meet Jack", "Conoce a Jack")}
               <Icon name="arrowRight" size={18} />
             </Link>
             <Link href="/" className={s.jackSecondary} onClick={() => haptic()}>
-              How BoxCutter works
+              {tx("How BoxCutter works", "Cómo funciona BoxCutter")}
             </Link>
           </div>
         </div>
         <JackDay
           business={business.trim()}
-          visit={kind.visit}
-          person={kind.person}
+          visit={visit}
+          person={person}
         />
       </section>
 
       {homeTip && (
         <p className={s.homeTip}>
           <Icon name="phone" size={16} />
-          Keep these like an app: tap Share, then Add to Home Screen.
+          {tx("Keep these like an app: tap Share, then Add to Home Screen.", "Tenlas como app: toca Compartir y luego Agregar a inicio.")}
         </p>
       )}
 
       <p className={s.footer}>
-        Everything you make stays on this phone until you sign up. General info,
-        not legal or tax advice.
+        {tx(
+          "Everything you make stays on this phone until you sign up. General info, not legal or tax advice.",
+          "Todo lo que hagas se queda en este teléfono hasta que te registres. Es información general, no asesoría legal ni de impuestos.",
+        )}
       </p>
 
       <KindSheet
         open={kindOpen}
-        current={picked ? kind.label : ""}
+        current={picked ? kindName(kind) : ""}
         onClose={() => setKindOpen(false)}
         onPick={pickKind}
       />
@@ -254,12 +268,13 @@ function QuotePreview({
   service: string;
   visit: string;
 }) {
+  const { tx } = useLang();
   return (
     <div className={s.doc}>
       <div className={s.docTop}>
         <span className={s.docBiz}>{business}</span>
         <span className={s.docNo}>
-          <b>Quote</b>Q-0001
+          <b>{tx("Quote", "Cotización")}</b>Q-0001
         </span>
       </div>
       <div className={s.docLine}>
@@ -267,14 +282,14 @@ function QuotePreview({
         <span>$180.00</span>
       </div>
       <div className={s.docLine} data-dim="">
-        <span>Supplies</span>
+        <span>{tx("Supplies", "Materiales")}</span>
         <span>$24.00</span>
       </div>
       <div className={s.docTotal}>
         <span>Total</span>
         <span>$204.00</span>
       </div>
-      <p className={s.docBook}>To book this {visit}, reply YES.</p>
+      <p className={s.docBook}>{tx(`To book this ${visit}, reply YES.`, "Para agendar, responde SÍ.")}</p>
     </div>
   );
 }
@@ -293,10 +308,11 @@ const QR_CELLS = (() => {
 })();
 
 function CardPreview({ business, visit }: { business: string; visit: string }) {
+  const { tx } = useLang();
   return (
     <div className={s.card}>
       <p className={s.cardBiz}>{business}</p>
-      <p className={s.cardHead}>How was your {visit}?</p>
+      <p className={s.cardHead}>{tx(`How was your ${visit}?`, `¿Qué tal tu ${visit}?`)}</p>
       <svg
         className={s.cardQr}
         viewBox="-1 -1 15 15"
@@ -338,30 +354,34 @@ function CardPreview({ business, visit }: { business: string; visit: string }) {
           />
         ))}
       </svg>
-      <p className={s.cardScan}>Scan to leave a review</p>
+      <p className={s.cardScan}>{tx("Scan to leave a review", "Escanea para dejar una reseña")}</p>
     </div>
   );
 }
 
 function ReplyPreview({ person, visit }: { person: string; visit: string }) {
+  const { tx } = useLang();
   return (
     <div className={s.chat}>
-      <p className={s.bubbleIn}>Any chance you can do it for less?</p>
+      <p className={s.bubbleIn}>{tx("Any chance you can do it for less?", "¿Hay chance de que me lo dejes más barato?")}</p>
       <p className={s.bubbleOut}>
-        Thanks for asking! My price covers doing the {visit} right. I can trim
-        the extras if that helps.
+        {tx(
+          `Thanks for asking! My price covers doing the ${visit} right. I can trim the extras if that helps.`,
+          "¡Gracias por preguntar! Mi precio cubre hacerlo bien. Puedo quitar los extras si eso te ayuda.",
+        )}
       </p>
-      <p className={s.chatMeta}>Ready for any {person}</p>
+      <p className={s.chatMeta}>{tx(`Ready for any ${person}`, `Listo para cualquier ${person}`)}</p>
     </div>
   );
 }
 
 function IdeaPreview({ visit }: { visit: string }) {
+  const { tx } = useLang();
   return (
     <div className={s.idea}>
-      <p className={s.ideaLabel}>Charge about</p>
+      <p className={s.ideaLabel}>{tx("Charge about", "Cobra como")}</p>
       <p className={s.ideaPrice}>
-        $55<span> a {visit}</span>
+        $55<span>{tx(` a ${visit}`, ` por ${visit}`)}</span>
       </p>
       <div className={s.ideaBars}>
         {[0.42, 0.6, 0.78, 1].map((h, n) => (
@@ -371,7 +391,7 @@ function IdeaPreview({ visit }: { visit: string }) {
           />
         ))}
       </div>
-      <p className={s.ideaMeta}>3 of 10 people said yes</p>
+      <p className={s.ideaMeta}>{tx("3 of 10 people said yes", "3 de 10 personas dijeron que sí")}</p>
     </div>
   );
 }

@@ -6,7 +6,8 @@ import { Icon } from '@/components/portal/Icon';
 import { Button, haptic, timeLabel, useToast } from '@/components/portal/ui';
 import { usePortal } from '@/lib/portal/store';
 import type { Lead } from '@/lib/portal/types';
-import { STATUS_META, capInfo, clockWord, dayWord, isDue, useLeadActions, visibleLeads } from './leadLogic';
+import { atClock, capInfo, dayWord, isDue, statusLabel, useLeadActions, visibleLeads } from './leadLogic';
+import { tr, useLang } from '@/lib/portal/lang';
 import { LeadCard, StatusPill } from './LeadBits';
 import { CallView } from './CallView';
 import { FindFlow } from './FindFlow';
@@ -15,20 +16,24 @@ import s from './leads.module.css';
 
 type View = 'today' | 'board' | 'find';
 
-const TITLES: Record<View, string> = { today: 'Who to call today', board: 'Your leads', find: 'Find me customers' };
+const titleOf = (view: View) =>
+  view === 'today' ? tr('Who to call today', 'A quién llamar hoy')
+  : view === 'board' ? tr('Your leads', 'Tus clientes nuevos')
+  : tr('Find me customers', 'Búscame clientes');
 const FLICK_MS = 420;
 
 function upcomingLine(lead: Lead) {
-  if (lead.status === 'walkthrough' && lead.callBackOn) return `Walkthrough ${dayWord(lead.callBackOn)} at ${clockWord(lead.callBackOn)}`;
-  if ((lead.status === 'voicemail' || lead.status === 'no-answer') && lead.callBackOn) return `Call back ${dayWord(lead.callBackOn)}`;
+  if (lead.status === 'walkthrough' && lead.callBackOn) return tr('Walkthrough ', 'Visita ') + `${dayWord(lead.callBackOn)} ${atClock(lead.callBackOn)}`;
+  if ((lead.status === 'voicemail' || lead.status === 'no-answer') && lead.callBackOn) return tr('Call back ', 'Llamar de nuevo ') + dayWord(lead.callBackOn);
   if (lead.status === 'new') return lead.why;
-  return `${STATUS_META[lead.status].label} ${lead.statusAt ? timeLabel(lead.statusAt) : ''}`.trim();
+  return `${statusLabel(lead.status)} ${lead.statusAt ? timeLabel(lead.statusAt) : ''}`.trim();
 }
 
 export function Leads() {
   const { state } = usePortal();
   const { setStatus, draftEmail, restore } = useLeadActions();
   const toast = useToast();
+  const { tx } = useLang();
   const [view, setView] = useState<View>('today');
   const [open, setOpen] = useState<{ id: string; picker: boolean } | null>(null);
   const [flicking, setFlicking] = useState<string[]>([]);
@@ -48,7 +53,7 @@ export function Leads() {
   const openCall = (lead: Lead, picker = false) => setOpen({ id: lead.id, picker });
   const email = (lead: Lead) => {
     draftEmail(lead);
-    toast('Email is in Needs you for your OK.');
+    toast(tx('Email is in Needs you for your OK.', 'El correo está en Te necesita, esperando tu OK.'));
   };
 
   const notInterested = (lead: Lead) => {
@@ -56,7 +61,7 @@ export function Leads() {
     timers.current.push(setTimeout(() => {
       const result = setStatus(lead, 'not-interested');
       setFlicking((ids) => ids.filter((id) => id !== lead.id));
-      toast(`${result.line}.`, { label: 'Undo', run: () => restore(result.before) });
+      toast(`${result.line}.`, { label: tx('Undo', 'Deshacer'), run: () => restore(result.before) });
     }, FLICK_MS));
   };
 
@@ -73,32 +78,34 @@ export function Leads() {
     <main className={`p-screen ${s.screen}`}>
       {view === 'find' ? (
         <button type="button" className="p-back" onClick={() => { haptic(); setView('today'); }}>
-          <Icon name="arrowLeft" size={18} />Leads
+          <Icon name="arrowLeft" size={18} />{tx('Leads', 'Clientes nuevos')}
         </button>
       ) : (
         <Link href="/portal/desk" className="p-back" onClick={() => haptic()}>
-          <Icon name="arrowLeft" size={18} />Desk
+          <Icon name="arrowLeft" size={18} />{tx('Desk', 'Escritorio')}
         </Link>
       )}
 
       <header className="p-page-header">
-        <span className="p-eyebrow">Leads</span>
-        <h1 className="p-title">{TITLES[view]}</h1>
+        <span className="p-eyebrow">{tx('Leads', 'Clientes nuevos')}</span>
+        <h1 className="p-title">{titleOf(view)}</h1>
         <p className={s.capLine}>
-          <strong>{cap.left} of {cap.week}</strong> new leads left this week{cap.left > 0 ? `, ${cap.perMorning} more each morning` : ''}
+          <strong>{tx(`${cap.left} of ${cap.week}`, `${cap.left} de ${cap.week}`)}</strong>{' '}
+          {tx('new leads left this week', 'clientes nuevos te quedan esta semana')}
+          {cap.left > 0 ? tx(`, ${cap.perMorning} more each morning`, `, ${cap.perMorning} más cada mañana`) : ''}
         </p>
       </header>
 
       {view !== 'find' && (
         <div className={s.toolbar}>
-          <div className={s.segment} data-view={view} role="group" aria-label="View">
+          <div className={s.segment} data-view={view} role="group" aria-label={tx('View', 'Vista')}>
             <span className={s.segmentThumb} />
-            <button type="button" aria-pressed={view === 'today'} onClick={() => { haptic(); setView('today'); }}>Today</button>
-            <button type="button" aria-pressed={view === 'board'} onClick={() => { haptic(); setView('board'); }}>Board</button>
+            <button type="button" aria-pressed={view === 'today'} onClick={() => { haptic(); setView('today'); }}>{tx('Today', 'Hoy')}</button>
+            <button type="button" aria-pressed={view === 'board'} onClick={() => { haptic(); setView('board'); }}>{tx('Board', 'Tablero')}</button>
           </div>
           {cap.left > 0 && (
             <button type="button" className={s.findBtn} onClick={() => { haptic(); setView('find'); }}>
-              <Icon name="search" size={17} />Find more
+              <Icon name="search" size={17} />{tx('Find more', 'Buscar más')}
             </button>
           )}
         </div>
@@ -108,14 +115,14 @@ export function Leads() {
         <>
           {due.length > 0 && (
             <>
-              <div className={s.sectionHead}><h2 className={s.sectionTitle}>Call back today</h2><span className={s.sectionCount}>{due.length}</span></div>
+              <div className={s.sectionHead}><h2 className={s.sectionTitle}>{tx('Call back today', 'Volver a llamar hoy')}</h2><span className={s.sectionCount}>{due.length}</span></div>
               <div className={s.stack}>{due.map((lead, i) => <LeadCard key={lead.id} {...cardProps(lead, i)} />)}</div>
             </>
           )}
 
           {fresh.length > 0 && (
             <>
-              <div className={s.sectionHead}><h2 className={s.sectionTitle}>Ready to call</h2><span className={s.sectionCount}>{fresh.length}</span></div>
+              <div className={s.sectionHead}><h2 className={s.sectionTitle}>{tx('Ready to call', 'Listos para llamar')}</h2><span className={s.sectionCount}>{fresh.length}</span></div>
               <div className={s.stack}>{fresh.map((lead, i) => <LeadCard key={lead.id} {...cardProps(lead, i + due.length)} />)}</div>
             </>
           )}
@@ -123,15 +130,19 @@ export function Leads() {
           {due.length === 0 && fresh.length === 0 && (
             <div className={s.empty}>
               <span className={s.emptyMark}><Icon name="check" size={26} /></span>
-              <p className={s.emptyTitle}>{leads.length ? 'Your list is done for today' : 'No one to call yet'}</p>
-              <p>{leads.length ? (cap.left > 0 ? 'Want me to find a few more?' : 'Fresh ones land next week.') : 'Ask me to find a few now, or the first batch lands tomorrow morning.'}</p>
-              {cap.left > 0 && <Button icon="search" onClick={() => setView('find')}>Find me customers</Button>}
+              <p className={s.emptyTitle}>{leads.length ? tx('Your list is done for today', 'Tu lista de hoy está lista') : tx('No one to call yet', 'Todavía no hay a quién llamar')}</p>
+              <p>
+                {leads.length
+                  ? (cap.left > 0 ? tx('Want me to find a few more?', '¿Quieres que busque unos más?') : tx('Fresh ones land next week.', 'Los nuevos llegan la semana que viene.'))
+                  : tx('Ask me to find a few now, or the first batch lands tomorrow morning.', 'Pídeme que busque unos ahora, o el primer grupo llega mañana temprano.')}
+              </p>
+              {cap.left > 0 && <Button icon="search" onClick={() => setView('find')}>{tx('Find me customers', 'Búscame clientes')}</Button>}
             </div>
           )}
 
           {coming.length > 0 && (
             <>
-              <div className={s.sectionHead}><h2 className={s.sectionTitle}>Coming up</h2><span className={s.sectionCount}>{coming.length}</span></div>
+              <div className={s.sectionHead}><h2 className={s.sectionTitle}>{tx('Coming up', 'Próximos')}</h2><span className={s.sectionCount}>{coming.length}</span></div>
               <div className={s.upcoming}>
                 {coming.map((lead) => (
                   <button key={lead.id} type="button" className={s.upRow} onClick={() => { haptic(); openCall(lead); }}>
@@ -146,7 +157,7 @@ export function Leads() {
             </>
           )}
 
-          {cap.left === 0 && cap.plan === 'jack' && <p className={s.softLine}>That&rsquo;s this week&rsquo;s {cap.week}. Jacques finds more: 75 a week.</p>}
+          {cap.left === 0 && cap.plan === 'jack' && <p className={s.softLine}>{tx(`That’s this week’s ${cap.week}. Jacques finds more: 75 a week.`, `Esos son los ${cap.week} de esta semana. Jacques encuentra más: 75 por semana.`)}</p>}
         </>
       )}
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from '../Icon';
 import { Button, IconButton, haptic } from '../ui';
 import { isIos, isStandalone, readFlag, saveFlag } from './device';
+import { useLang } from '@/lib/portal/lang';
 import styles from './Prompts.module.css';
 
 const DISMISSED_KEY = 'bc-portal-install-dismissed';
@@ -36,6 +37,7 @@ export function InstallPrompt() {
   const [ios] = useState(isIos);
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const { tx } = useLang();
 
   useEffect(() => {
     if (hidden || ios) return;
@@ -69,29 +71,29 @@ export function InstallPrompt() {
   };
 
   return (
-    <section className={`p-card ${styles.prompt}`} data-leaving={leaving || undefined} aria-label="Add BoxCutter to your Home Screen">
+    <section className={`p-card ${styles.prompt}`} data-leaving={leaving || undefined} aria-label={tx('Add BoxCutter to your Home Screen', 'Agrega BoxCutter a tu pantalla de inicio')}>
       <div className={styles.head}>
         <span className={styles.appIcon}><Icon name="box" size={22} stroke={2} /></span>
         <div className={styles.headText}>
-          <h2 className={styles.title}>Add BoxCutter to your Home Screen</h2>
-          <p className={styles.line}>{ios ? 'Opens like an app, one tap from your drafts.' : 'One tap, and it opens like an app.'}</p>
+          <h2 className={styles.title}>{tx('Add BoxCutter to your Home Screen', 'Agrega BoxCutter a tu pantalla de inicio')}</h2>
+          <p className={styles.line}>{ios ? tx('Opens like an app, one tap from your drafts.', 'Se abre como una app, a un toque de tus borradores.') : tx('One tap, and it opens like an app.', 'Un toque y se abre como una app.')}</p>
         </div>
-        <IconButton icon="x" label="Dismiss" onClick={dismiss} className={styles.close} />
+        <IconButton icon="x" label={tx('Dismiss', 'Cerrar')} onClick={dismiss} className={styles.close} />
       </div>
 
       {ios ? (
         <ol className={styles.steps}>
           <li>
             <span className={styles.num}>1</span>
-            <span>Tap <span className={styles.glyph}><ShareGlyph /></span> Share in the toolbar</span>
+            <span>{tx('Tap', 'Toca')} <span className={styles.glyph}><ShareGlyph /></span> {tx('Share in the toolbar', 'Compartir en la barra')}</span>
           </li>
           <li>
             <span className={styles.num}>2</span>
-            <span>Choose <span className={styles.glyph}><AddGlyph /></span> Add to Home Screen</span>
+            <span>{tx('Choose', 'Elige')} <span className={styles.glyph}><AddGlyph /></span> {tx('Add to Home Screen', 'Agregar a pantalla de inicio')}</span>
           </li>
         </ol>
       ) : (
-        <Button block small icon="plus" onClick={() => { haptic(10); install(); }} className={styles.action}>Install</Button>
+        <Button block small icon="plus" onClick={() => { haptic(10); install(); }} className={styles.action}>{tx('Install', 'Instalar')}</Button>
       )}
     </section>
   );

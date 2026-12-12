@@ -1,5 +1,6 @@
 // Demo data for the leads tool. Invented people and businesses; public repo, nothing real.
 import type { Lead, PortalUser, Trade } from '../types';
+import { getLang, tr } from '../lang';
 
 /** Weekly lead caps (Keani 2026-12-08), dripped out each morning instead of all at once. */
 export const LEAD_CAPS = { jack: { week: 25, perMorning: 5 }, jacques: { week: 75, perMorning: 15 } } as const;
@@ -349,24 +350,273 @@ const TRADE_SEEDS: Record<Exclude<Trade, 'groomer'>, Seed[]> = {
   ],
 };
 
+/** The same leads in Spanish, by id. Names, businesses and numbers stay; the words change. */
+const SEEDS_ES: Record<string, Pick<Seed, 'why' | 'summary' | 'bestTime' | 'callScript' | 'emailLine'>> = {
+  'lead-bernal-pack': {
+    why: 'Pasea 30 perros a la semana y no tiene un groomer a quien recomendar.',
+    summary: 'Equipo de dos paseadoras en Bernal Hill. Paseos en grupo en la mañana, individuales después de las 2. Sus clientes son parejas ocupadas que nunca tienen tiempo de ir a un groomer.',
+    bestTime: 'Después de la 1 PM, entre paseos',
+    callScript:
+      'Hola Rosa, soy Sam de Bright Paws, el groomer móvil. Me pediste que te llamara otra vez esta tarde.\n\nTus clientes ya te confían a sus perros. Seguro muchos necesitan baño y uñas, y yo llego a la puerta en una van, así nadie pierde su sábado.\n\n¿Te animarías a repartir unas tarjetas? Quien venga de tu parte tiene $10 de descuento, y yo te doy $10 por cada reserva como agradecimiento.\n\nSi dice que tal vez: "Sin presión. ¿Te puedo dejar unas tarjetas el jueves?"',
+    emailLine: 'Tus paseadoras ya saben qué perros necesitan baño. Me encantaría ser el groomer que recomiendas: llego a la puerta y tus clientes tienen $10 de descuento.',
+  },
+  'lead-wag-loft': {
+    why: 'Cuarenta perros al día, sin servicio de baño, y los dueños lo piden cada semana.',
+    summary: 'Guardería canina techada en la Mission, abierta de 7 a 7. Mucho movimiento en la mañana, tranquilo al mediodía. No hay grooming en el lugar.',
+    bestTime: '11 AM a 1 PM, después de la entrada',
+    callScript:
+      'Hola Marcus, soy Sam de Bright Paws Mobile Grooming. Seré breve, sé que las mañanas son una locura.\n\nTrabajo desde una van, así que podría estacionarme afuera del Loft un día a la semana y bañar a los perros mientras ya están contigo. Los dueños recogen un perro limpio y tú no mueves un dedo.\n\n¿Probamos un miércoles a ver cómo va?\n\nSi pregunta por espacio: "Solo necesito un lugar para estacionar. Todo lo demás está en la van."',
+    emailLine: '¿Y si los perros de tu guardería se fueran limpios a casa una vez por semana? Me estaciono afuera con mi van, baño en las horas tranquilas y los dueños me pagan directo.',
+  },
+  'lead-quarry-vet': {
+    why: 'Manda a casa a los perros operados con una nota de "nada de peluquería por dos semanas".',
+    summary: 'Clínica veterinaria pequeña en Glen Park con tres veterinarios. Dan una hoja de recomendaciones, pero ningún groomer en ella va a domicilio.',
+    bestTime: 'Entre semana de 2 a 3 PM, entre citas',
+    callScript:
+      'Hola, soy Sam de Bright Paws Mobile Grooming. ¿Le puedo dejar un mensaje rápido a la Dra. Nair, o a quien lleve su lista de recomendaciones?\n\nSoy groomer móvil, así que voy a la casa. Eso ayuda a los perros mayores y a los que vienen de una cirugía y no deberían estar en una peluquería llena.\n\nMe encantaría estar en la lista que reparten. ¿Puedo pasar a dejar tarjetas esta semana?\n\nSi preguntan por el trato: "Soy muy cuidadoso con los mayores, y siempre reviso con el dueño cualquier indicación del veterinario."',
+    emailLine: 'Para sus pacientes mayores y recién operados: los baño frente a su casa en una van tranquila, sin viaje en carro ni peluquería llena. Me encantaría estar en su hoja de recomendaciones.',
+  },
+  'lead-dolores-flats': {
+    why: '120 departamentos que aceptan mascotas, y anuncian "beneficios para residentes" en su sitio.',
+    summary: 'Edificio mediano cerca del parque con área para perros en la azotea. La administradora organiza un evento para residentes cada mes.',
+    bestTime: 'Martes o jueves en la mañana',
+    callScript:
+      'Hola Janelle, soy Sam de Bright Paws, groomer móvil aquí en la ciudad.\n\nVi que Dolores Flats acepta mascotas. Me encantaría ofrecerles a tus residentes un día de grooming: me estaciono enfrente una vez al mes, los residentes reservan su horario y nadie tiene que salir del edificio.\n\nAl edificio no le cuesta nada. ¿Organizamos uno para enero?\n\nSi pregunta por el estacionamiento: "Necesito un lugar por unas seis horas. La van es silenciosa y tiene todo adentro."',
+    emailLine: 'Un beneficio para residentes que no te cuesta nada: un día de grooming al mes enfrente del edificio. Reservan su horario y sus perros vuelven limpios sin salir.',
+  },
+  'lead-good-sit': {
+    why: 'Entrena cachorros nerviosos cuyos dueños temen su primer baño en peluquería.',
+    summary: 'Negocio de un solo entrenador con clases para cachorros en el Inner Richmond, más visitas a domicilio. Muchos dueños primerizos y nerviosos.',
+    bestTime: 'En la noche, después de las 6 PM',
+    callScript:
+      'Hola Tom, soy Sam de Bright Paws Mobile Grooming.\n\nTrabajas con muchos cachorros nerviosos, ¿verdad? Un primer baño en una peluquería ruidosa puede deshacer semanas de entrenamiento. Yo atiendo un perro a la vez en una van tranquila, frente a su casa.\n\n¿Te gustaría recomendarme con los dueños de tus cachorros? Les haría el primer baño con descuento.\n\nSi le interesa: "Hasta podría hacer una presentación de la van después de una de tus clases."',
+    emailLine: 'Una peluquería ruidosa puede deshacer semanas de entrenamiento. Yo baño un perro a la vez en una van tranquila frente a la casa, y tus clientes tienen descuento en su primer baño.',
+  },
+  'lead-noe-strollers': {
+    why: 'Pasea a los mismos 20 perros cada día, justo en tu ruta del jueves.',
+    summary: 'Paseadora independiente en Noe Valley con lista de espera. Sube fotos de su manada todos los días y sus clientes le son muy fieles.',
+    bestTime: 'Mediodía a 1 PM',
+    callScript:
+      'Hola Ellie, soy Sam de Bright Paws. Trabajo desde una van y estoy en Noe Valley cada jueves.\n\nSe nota que tus clientes te quieren mucho. Si alguno necesita groomer, podría atender a sus perros justo después de tu paseo, así llegan a casa cansados y limpios.\n\n¿Quieres probar con uno o dos?',
+    emailLine: 'Estoy en Noe Valley cada jueves con mi van de grooming. Podría bañar a tus perros justo después de tu ruta, así llegan a casa cansados y limpios.',
+  },
+  'lead-sunny-den': {
+    why: 'Se quedaron sin bañador y están rechazando pedidos de baño.',
+    summary: 'Guardería y hospedaje en Dogpatch. Los perros hospedados casi siempre necesitan un baño antes de volver a casa después de una semana.',
+    bestTime: '1 a 3 PM',
+    callScript:
+      'Hola Andre, soy Sam de Bright Paws Mobile Grooming.\n\nMe enteré de que tal vez estás sin bañador. Tus perros hospedados seguro necesitan un baño antes de irse, y yo podría pasar con mi van y encargarme.\n\n¿Puedo pasar esta semana a mostrarte cómo trabajo?',
+    emailLine: 'Los perros que vuelven a casa después de una semana hospedados casi siempre necesitan baño. Podría pasar con mi van y quitarte eso de encima.',
+  },
+  'lead-kibble-kettle': {
+    why: 'Vende champú y cepillos, pero manda a otro lado las preguntas de grooming.',
+    summary: 'Tienda de mascotas del barrio en Cole Valley con un tablero comunitario junto a la caja y un rincón de adopción los fines de semana.',
+    bestTime: 'Entre semana, de 10 a 11 AM',
+    callScript:
+      'Hola Grace, soy Sam de Bright Paws Mobile Grooming.\n\nCuando te preguntan por grooming, ¿te gustaría tener un groomer móvil a quien recomendar? Dejaría tarjetas junto a la caja, y yo mando a mis clientes contigo para comida y accesorios.\n\n¿Paso el sábado con unas tarjetas?',
+    emailLine: 'Cuando tus clientes pregunten por grooming, me encantaría ser a quien recomiendas. Yo también mando a mis clientes contigo para comida y accesorios.',
+  },
+  'lead-lucky-leash': {
+    why: 'Tres paseadores cubren el Outer Sunset, donde no trabaja ningún groomer móvil.',
+    summary: 'Pequeña empresa de paseos cerca de Ocean Beach. Muchos perros grandes de playa que vuelven llenos de arena.',
+    bestTime: 'Después de las 3 PM',
+    callScript:
+      'Hola Ben, soy Sam de Bright Paws Mobile Grooming.\n\nSeguro muchos de tus perros de playa llegan a casa llenos de arena. Yo trabajo desde una van, así que puedo enjuagarlos y cepillarlos ahí mismo en la casa.\n\n¿Les interesaría a tus clientes? Les daría $10 de descuento en el primero.',
+    emailLine: 'Seguro tus perros de playa llegan con arena. Puedo enjuagarlos y cepillarlos frente a la casa, y tus clientes tienen $10 de descuento en la primera visita.',
+  },
+  'lead-hayes-commons': {
+    why: 'Edificio nuevo de 200 departamentos con un cuarto de baño para perros que nadie usa.',
+    summary: 'Edificio reciente en Hayes Valley con un spa para mascotas y un conserje que reserva servicios para residentes.',
+    bestTime: 'Lunes, a media mañana',
+    callScript:
+      'Hola Victor, soy Sam de Bright Paws Mobile Grooming.\n\nVi que Hayes Commons tiene un spa para mascotas. La mayoría de los residentes no tiene tiempo de usarlo. Podría hacer un día de grooming ahí o enfrente, y tu conserje reserva los horarios.\n\n¿Te animas a un día de prueba el mes que viene?',
+    emailLine: 'Tu spa para mascotas podría ser un beneficio de verdad: haría un día de grooming ahí una vez al mes, y tu conserje reserva los horarios de los residentes.',
+  },
+  'lead-crumb-paw': {
+    why: 'Terraza pet friendly llena de clientes fijos cada fin de semana en la mañana.',
+    summary: 'Café pequeño en la Mission con terraza para perros y un frasco de premios. Organiza una "yappy hour" el primer domingo de cada mes.',
+    bestTime: 'Entre semana de 2 a 4 PM, después del almuerzo',
+    callScript:
+      'Hola Nina, soy Sam de Bright Paws Mobile Grooming. He tomado café en tu terraza con mi propio perro.\n\n¿Te animarías a que estacione la van en una de tus yappy hours? Les cortaría las uñas a tus clientes fijos mientras toman su café.\n\nAtrae gente y hace que se queden un ratito más.',
+    emailLine: '¿Cortes de uñas rápidos en tu próxima yappy hour? Estaciono la van afuera, tus clientes se quedan por otro café y no te cuesta nada.',
+  },
+  'lead-pacific-pups': {
+    why: 'Sus clientes pagan bien y esperan todo en la puerta de su casa.',
+    summary: 'Servicio de paseos de alto nivel en Pacific Heights. Muchos clientes tienen doodles que necesitan grooming cada seis semanas.',
+    bestTime: 'Media mañana, de 10 a 12',
+    callScript:
+      'Hola Leah, soy Sam de Bright Paws Mobile Grooming.\n\nCreo que a tus clientes les encantaría el grooming en su puerta. Doodles cada seis semanas, sin manejar, sin sala de espera.\n\n¿Te gustaría ofrecérselo? Te agradecería cada reserva.',
+    emailLine: 'Tus clientes ya tienen paseos de puerta a puerta. El grooming de puerta a puerta encaja perfecto, y los doodles cada seis semanas son mi especialidad.',
+  },
+  'lead-mission-bay-lofts': {
+    why: 'El boletín para residentes llega a 300 departamentos, la mitad con mascotas.',
+    summary: 'Edificio grande de lofts en Mission Bay. La administradora manda un boletín cada mes y le encanta destacar negocios locales.',
+    bestTime: 'Miércoles en la tarde',
+    callScript:
+      'Hola Carla, soy Sam de Bright Paws Mobile Grooming.\n\nMe encantaría un espacio en tu boletín para residentes. Les daría $15 de descuento a los residentes de Mission Bay Lofts, y hago el grooming justo afuera del edificio.\n\n¿Te puedo mandar un texto corto y una foto?',
+    emailLine: 'Un negocio local para tu boletín: $15 de descuento en grooming para residentes, justo afuera del edificio.',
+  },
+  'lead-tail-end': {
+    why: 'Anuncia un extra de día de spa pero no logra tener personal para hacerlo.',
+    summary: 'Guardería en SoMa con lista de espera larga. Venden un extra de día de spa pero les cuesta mantener un bañador.',
+    bestTime: '11 AM a 1 PM',
+    callScript:
+      'Hola Sofia, soy Sam de Bright Paws Mobile Grooming.\n\nVi que ofrecen un día de spa como extra. Podría hacerlo yo desde mi van cada semana, así nunca tienen que contratar a un bañador.\n\n¿Quieres probar un día la semana que viene?',
+    emailLine: 'Podría hacer su día de spa desde mi van de grooming cada semana, así nunca tienen que contratar ni entrenar a un bañador.',
+  },
+  'lead-twin-peaks-vet': {
+    why: 'Muchos pacientes mayores que no aguantan una peluquería llena.',
+    summary: 'Hospital veterinario con mucho movimiento, cinco veterinarios y una recepción que recibe preguntas de grooming todos los días.',
+    bestTime: 'Entre semana de 1 a 2 PM',
+    callScript:
+      'Hola, soy Sam de Bright Paws Mobile Grooming. ¿Podría hablar con quien se encarga de las recomendaciones?\n\nYo hago el grooming frente a la casa, que es más fácil para perros mayores y nerviosos. Me encantaría ser a quien su recepción recomienda.\n\n¿Puedo pasar a dejar tarjetas y una lista de precios?',
+    emailLine: 'Para sus pacientes mayores y nerviosos: grooming frente a su propia casa, sin viaje en carro ni peluquería llena. Me encantaría estar en su lista de recomendaciones.',
+  },
+  'lead-clean-key-realty': {
+    why: 'Publica unas ocho casas al mes y todas necesitan limpieza antes de las fotos.',
+    summary: 'Inmobiliaria pequeña en Valencia con cuatro agentes. Preparan y fotografían cada casa, casi siempre con poco tiempo.',
+    bestTime: 'Entre semana en la mañana, antes de las visitas',
+    callScript:
+      'Hola Dana, soy {me} de {biz}. Seré breve.\n\nTodas tus casas necesitan limpieza antes de que llegue el fotógrafo. Puedo dejar una casa lista en un día y trabajar con tu caja de llaves.\n\n¿Me pones en tu lista para la próxima? La primera limpieza tiene 15% de descuento.',
+    emailLine: 'Cada casa en venta necesita limpieza antes de las fotos. La dejo lista en un día, trabajo con tu caja de llaves y la primera limpieza tiene 15% de descuento.',
+  },
+  'lead-clean-fern-dental': {
+    why: 'Su equipo de limpieza de la noche acaba de renunciar, según una publicación en su página.',
+    summary: 'Consultorio dental de dos sillones en Noe Valley. Abierto hasta las 6, necesita limpiar la sala de espera y la cocina después de cerrar.',
+    bestTime: 'Hora del almuerzo, de 12 a 1',
+    callScript:
+      'Hola, soy {me} de {biz}. ¿Le puedo dejar un mensaje a quien se encarga del consultorio?\n\nMe enteré de que tal vez están sin limpieza. Yo limpio oficinas pequeñas después de cerrar, así todo está listo cuando llega el primer paciente.\n\n¿Les funciona una visita rápida esta semana?',
+    emailLine: 'Limpio oficinas pequeñas después de cerrar, así la sala de espera está impecable antes del primer paciente. Con gusto paso a verla gratis esta semana.',
+  },
+  'lead-clean-alamo-court': {
+    why: 'Cuarenta departamentos y dos o tres mudanzas cada mes.',
+    summary: 'Edificio antiguo cerca de Alamo Square con una administradora en el lugar que contrata ella misma la limpieza entre inquilinos.',
+    bestTime: 'En la tarde, después de las 2',
+    callScript:
+      'Hola Janelle, soy {me} de {biz}.\n\nCon cuarenta departamentos tienes mudanzas casi cada mes. Hago limpiezas de salida rápido, así el departamento está listo para mostrar al día siguiente.\n\n¿Te mando una tarifa fija por departamento?',
+    emailLine: 'Limpiezas de salida listas en un día, con tarifa fija por departamento, para que tu próximo inquilino vea un lugar listo.',
+  },
+  'lead-clean-baker-pm': {
+    why: 'Administra 60 rentas y busca limpieza dos veces al año.',
+    summary: 'Administrador de propiedades en el Richmond con casas de renta. Necesita limpiezas confiables entre inquilinos.',
+    bestTime: 'Martes o jueves en la mañana',
+    callScript:
+      'Hola Marcus, soy {me} de {biz}.\n\nAdministras muchas rentas, y encontrar a alguien de confianza para limpiar es la mitad del trabajo. Llego cuando digo que llego y mando fotos al terminar.\n\n¿Me pruebas en tu próximo cambio de inquilino?',
+    emailLine: 'Llego a tiempo y mando fotos al terminar, así nunca tienes que ir a revisar una limpieza entre inquilinos.',
+  },
+  'lead-clean-ridge-cowork': {
+    why: 'La cocina compartida se llena, y los miembros lo mencionan en sus reseñas.',
+    summary: 'Coworking en la Mission con 30 escritorios, una cocina compartida y dos cabinas telefónicas.',
+    bestTime: 'Media mañana',
+    callScript:
+      'Hola Sofia, soy {me} de {biz}, aquí a la vuelta.\n\nVi que unas reseñas mencionan la cocina. Podría venir dos veces por semana a mantenerla limpia, y también los baños.\n\n¿Quieres una cotización?',
+    emailLine: 'Dos veces por semana mantendría limpios tu cocina y tus baños, para que los miembros noten el espacio y no los platos.',
+  },
+  'lead-yard-stage-co': {
+    why: 'Prepara el interior de las casas, pero los jardines de enfrente arruinan las fotos.',
+    summary: 'Empresa de dos personas que prepara casas para la venta con agentes en todo el sur de la ciudad.',
+    bestTime: 'Entre semana en la tarde',
+    callScript:
+      'Hola Nina, soy {me} de {biz}.\n\nTú dejas el interior perfecto. Yo puedo hacer lo mismo con el jardín de enfrente antes de las fotos: cortar, bordes, poda y mantillo nuevo en una sola visita.\n\n¿Te gustaría que trabajemos juntos en tu próxima casa?',
+    emailLine: 'Tú dejas el interior perfecto. Yo lo igualo afuera: corte, bordes, poda y mantillo nuevo en una visita antes de las fotos.',
+  },
+  'lead-yard-corner-bistro': {
+    why: 'Las jardineras de la banqueta están secas desde el verano.',
+    summary: 'Restaurante de barrio en Bernal con terraza, dos jardineras grandes y un seto a lo largo de la banqueta.',
+    bestTime: 'Entre 2 y 4, después del almuerzo',
+    callScript:
+      'Hola Leo, soy {me} de {biz}. Paso mucho por tu terraza.\n\nPodría mantener las jardineras y el seto impecables con una visita rápida cada dos semanas, antes de que abras.\n\n¿Te mando un precio mensual?',
+    emailLine: 'Una visita rápida cada dos semanas antes de abrir, y tus jardineras y tu seto se ven tan bien como la comida.',
+  },
+  'lead-yard-cypress-hoa': {
+    why: 'Jardines compartidos y una mesa directiva descontenta con su equipo actual.',
+    summary: 'Comunidad de 24 casas con jardines compartidos, setos a lo largo de la entrada y un patio pequeño.',
+    bestTime: 'En la noche, ella preside la mesa directiva',
+    callScript:
+      'Hola Grace, soy {me} de {biz}.\n\nMe enteré de que la mesa directiva está buscando jardinero. Haría el pasto, los setos y el patio el mismo día cada semana, y le mandaría una foto a la mesa después de cada visita.\n\n¿Puedo recorrer la propiedad esta semana?',
+    emailLine: 'Pasto, setos y patio el mismo día cada semana, con una foto para la mesa directiva después de cada visita.',
+  },
+  'lead-yard-hill-realty': {
+    why: 'Vende muchas casas con patios grandes en la colina.',
+    summary: 'Equipo de agentes con mucho trabajo en Glen Park. Muchas casas son antiguas con jardines descuidados.',
+    bestTime: 'Entre semana en la mañana',
+    callScript:
+      'Hola Owen, soy {me} de {biz}.\n\nUna buena fachada vende casas, y muchas de las tuyas tienen jardines que necesitan cariño. Puedo hacer una limpieza única antes de que las publiques.\n\n¿Te gustaría tenerme a la mano para la próxima?',
+    emailLine: 'Una buena fachada vende casas. Hago limpiezas de jardín únicas antes de publicar, casi siempre en una mañana.',
+  },
+  'lead-yard-park-flats': {
+    why: 'Edificio nuevo con un jardín al frente que nadie ha tocado desde que abrió.',
+    summary: 'Edificio reciente de 60 departamentos con jardín al frente, jardineras a los lados y un administrador que contrata proveedores.',
+    bestTime: 'Media mañana',
+    callScript:
+      'Hola Carla, soy {me} de {biz}.\n\nTu jardín de enfrente es lo primero que ven los residentes y las visitas. Lo mantendría cortado y con bordes cada semana, y las jardineras frescas cada temporada.\n\n¿Te mando un precio mensual sencillo?',
+    emailLine: 'Tu jardín de enfrente es lo primero que ven las visitas. Corte y bordes cada semana, jardineras frescas cada temporada, un solo precio mensual.',
+  },
+  'lead-fix-door-realty': {
+    why: 'Las inspecciones siempre salen con listas de arreglos pequeños antes del cierre.',
+    summary: 'Inmobiliaria pequeña en Noe Valley. Los agentes batallan para encontrar quién haga los arreglos antes del cierre.',
+    bestTime: 'Entre semana en la mañana',
+    callScript:
+      'Hola Rachel, soy {me} de {biz}.\n\nCuando una inspección sale con lista de arreglos, puedo resolverla en uno o dos días para que el cierre siga a tiempo.\n\n¿Me pones en tu lista para la próxima?',
+    emailLine: 'Cuando las inspecciones salen con lista de arreglos, la resuelvo en uno o dos días para que tu cierre siga a tiempo.',
+  },
+  'lead-fix-oak-pm': {
+    why: 'Administra 40 rentas y tiene una fila larga de reparaciones pendientes.',
+    summary: 'Administrador de propiedades en el Haight. Los pedidos de reparación llegan por correo y se quedan semanas sin atender.',
+    bestTime: 'En la tarde',
+    callScript:
+      'Hola Victor, soy {me} de {biz}.\n\nLos pedidos de reparación de los inquilinos se acumulan rápido. Podría tomar un grupo cada semana, llaves que gotean, puertas que se atoran, barandales flojos, y mandarte fotos cuando termine cada uno.\n\n¿Me pruebas con algunos?',
+    emailLine: 'Podría tomar un grupo de reparaciones cada semana y mandarte fotos al terminar cada una, para que tu lista se mantenga corta.',
+  },
+  'lead-fix-ink-cafe': {
+    why: 'Publicó sobre un banco que se tambalea y una puerta que no cierra.',
+    summary: 'Café acogedor en la Mission con un equipo pequeño. La dueña hace los arreglos ella misma cuando puede.',
+    bestTime: 'Después de la hora del almuerzo, como a las 2',
+    callScript:
+      'Hola Mei, soy {me} de {biz}, aquí en la misma calle.\n\nVi tu publicación sobre la puerta y los bancos. Podría pasar antes de que abras y arreglar las dos cosas en una hora.\n\n¿Te funciona mañana o pasado?',
+    emailLine: 'Puedo pasar antes de que abras y arreglar la puerta y esos bancos en más o menos una hora.',
+  },
+  'lead-fix-linden-apts': {
+    why: 'Los arreglos entre inquilinos se están acumulando.',
+    summary: 'Edificio mediano en Hayes Valley. El administrador necesita resanar y pintar entre inquilinos.',
+    bestTime: 'Media mañana',
+    callScript:
+      'Hola Felix, soy {me} de {biz}.\n\nEntre inquilinos siempre hay que resanar, pintar y cambiar algunas piezas. Yo hago todo, así solo haces una llamada.\n\n¿Te doy un precio fijo por departamento?',
+    emailLine: 'Resanar, pintar y cambiar piezas entre inquilinos, con una sola persona y precio fijo por departamento.',
+  },
+  'lead-fix-pine-studio': {
+    why: 'Quiere espejos y repisas instalados antes de reabrir el mes que viene.',
+    summary: 'Estudio de yoga en el Sunset que reabre después de una remodelación. Necesita colgar espejos, repisas y ganchos.',
+    bestTime: 'Entre clases, como al mediodía',
+    callScript:
+      'Hola Theo, soy {me} de {biz}.\n\nMe enteré de que reabren pronto. Puedo instalar los espejos, las repisas y los ganchos en un día para que estén listos para su primera clase.\n\n¿Paso a medir esta semana?',
+    emailLine: 'Espejos, repisas y ganchos instalados en un día, para que el estudio esté listo para la primera clase.',
+  },
+};
+
+/** A seed in the current language. */
+const localized = (seed: Seed): Seed => (getLang() === 'es' ? { ...seed, ...SEEDS_ES[seed.id] } : seed);
+
 /** Leads "Find me customers" can hand over for this owner's trade, not yet in their list. */
 export function sampleLeads(trade: Trade, user: PortalUser | null): Lead[] {
-  const me = user?.firstName || 'me';
-  const biz = user?.business || 'my business';
+  const me = user?.firstName || tr('me', 'yo');
+  const biz = user?.business || tr('my business', 'mi negocio');
   if (trade === 'groomer') {
     // The groomer scripts are written as the demo owner; another groomer signs them with their own name.
-    const sign = (text: string) => text.replaceAll('Sam from Bright Paws Mobile Grooming', `${me} from ${biz}`).replaceAll('Sam with Bright Paws Mobile Grooming', `${me} with ${biz}`).replaceAll('Sam from Bright Paws', `${me} from ${biz}`);
-    return SEEDS.map((seed) => ({ ...seed, callScript: sign(seed.callScript), emailLine: sign(seed.emailLine), status: 'new', releasedAt: '' }));
+    const sign = (text: string) => text
+      .replaceAll('Sam from Bright Paws Mobile Grooming', `${me} from ${biz}`).replaceAll('Sam with Bright Paws Mobile Grooming', `${me} with ${biz}`).replaceAll('Sam from Bright Paws', `${me} from ${biz}`)
+      .replaceAll('Sam de Bright Paws Mobile Grooming', `${me} de ${biz}`).replaceAll('Sam de Bright Paws', `${me} de ${biz}`);
+    return SEEDS.map(localized).map((seed) => ({ ...seed, callScript: sign(seed.callScript), emailLine: sign(seed.emailLine), status: 'new', releasedAt: '' }));
   }
   const fill = (text: string) => text.replaceAll('{me}', me).replaceAll('{biz}', biz);
-  return TRADE_SEEDS[trade].map((seed) => ({ ...seed, callScript: fill(seed.callScript), emailLine: fill(seed.emailLine), status: 'new', releasedAt: '' }));
+  return TRADE_SEEDS[trade].map(localized).map((seed) => ({ ...seed, callScript: fill(seed.callScript), emailLine: fill(seed.emailLine), status: 'new', releasedAt: '' }));
 }
 
-export const DEMO_LEADS: Lead[] = SEEDS.map((seed, i) => {
+export const demoLeads = (): Lead[] => SEEDS.map(localized).map((seed, i) => {
   const lead: Lead = { ...seed, status: 'new', releasedAt: morning(Math.floor(i / LEAD_CAPS.jack.perMorning)) };
   // Rosa didn't pick up this morning and the voicemail said "try after 1", so the demo opens with a call-back due today.
   if (seed.id === 'lead-bernal-pack') {
-    return { ...lead, status: 'voicemail', statusAt: new Date(Date.now() - 90 * 60_000).toISOString(), callBackOn: new Date().toISOString(), note: 'Her voicemail says try after 1, between walks' };
+    return { ...lead, status: 'voicemail', statusAt: new Date(Date.now() - 90 * 60_000).toISOString(), callBackOn: new Date().toISOString(), note: tr('Her voicemail says try after 1, between walks', 'Su buzón dice que llames después de la 1, entre paseos') };
   }
   return lead;
 });

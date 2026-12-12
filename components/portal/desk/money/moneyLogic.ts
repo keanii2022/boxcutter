@@ -4,6 +4,7 @@ import { rhythms } from '@/components/portal/desk/regulars/regularsLogic';
 import { typicalTicket } from '@/lib/portal/desk/quotes';
 import { tradeOf } from '@/lib/portal/trades';
 import type { PortalState } from '@/lib/portal/types';
+import { tr } from '@/lib/portal/lang';
 
 const DAY = 86_400_000;
 /** The total covers the last 30 days, so the number never resets to $0 on the 1st. */
@@ -48,7 +49,7 @@ export interface MoneySummary {
   owed: { count: number; amount: number };
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function moneySummary(state: PortalState, now = Date.now()): MoneySummary {
   const base = isDemo(state) ? DEMO_BASELINE : NO_BASELINE;
@@ -64,10 +65,26 @@ export function moneySummary(state: PortalState, now = Date.now()): MoneySummary
   const unpaid = quotes.filter((q) => q.stage === 'invoiced');
 
   const sources: MoneySource[] = [
-    { id: 'paid', title: 'Paid invoices', sub: plural(paidCount, 'job') + ' paid', amount: paidAmount, href: '/portal/desk/quotes' },
-    { id: 'rebooked', title: 'Regulars rebooked', sub: `${plural(base.rebooked.count, 'regular')} came back`, amount: base.rebooked.amount, href: '/portal/desk/regulars' },
-    { id: 'leads', title: 'New customers', sub: `${plural(won, 'lead')} said yes`, amount: won * typicalTicket(tradeOf(state.user)), href: '/portal/desk/leads' },
-    { id: 'reviews', title: 'Reviews', sub: `${plural(reviews, 'ask')} turned into reviews`, amount: null, href: '/portal/desk/reviews' },
+    {
+      id: 'paid', title: tr('Paid invoices', 'Facturas pagadas'),
+      sub: tr(`${plural(paidCount, 'job', 'jobs')} paid`, plural(paidCount, 'trabajo pagado', 'trabajos pagados')),
+      amount: paidAmount, href: '/portal/desk/quotes',
+    },
+    {
+      id: 'rebooked', title: tr('Regulars rebooked', 'Clientes fijos que volvieron'),
+      sub: tr(`${plural(base.rebooked.count, 'regular', 'regulars')} came back`, `${plural(base.rebooked.count, 'cliente fijo volvió', 'clientes fijos volvieron')} a reservar`),
+      amount: base.rebooked.amount, href: '/portal/desk/regulars',
+    },
+    {
+      id: 'leads', title: tr('New customers', 'Clientes nuevos'),
+      sub: tr(`${plural(won, 'lead', 'leads')} said yes`, plural(won, 'cliente nuevo dijo que sí', 'clientes nuevos dijeron que sí')),
+      amount: won * typicalTicket(tradeOf(state.user)), href: '/portal/desk/leads',
+    },
+    {
+      id: 'reviews', title: tr('Reviews', 'Reseñas'),
+      sub: tr(`${plural(reviews, 'ask', 'asks')} turned into reviews`, `${plural(reviews, 'pedido se convirtió', 'pedidos se convirtieron')} en reseña`),
+      amount: null, href: '/portal/desk/reviews',
+    },
   ];
 
   return {
