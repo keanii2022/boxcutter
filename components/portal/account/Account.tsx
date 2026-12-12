@@ -13,6 +13,7 @@ import { MorningSheet, NotificationsSheet, morningLabel } from './SettingsSheets
 import { freeUntil, longDate } from './dates';
 import { LEVELS } from '@/lib/portal/levels';
 import { DEMO_EMAIL } from '@/lib/portal/seed';
+import { auth, realSignIn } from '@/lib/portal/auth';
 import styles from './Account.module.css';
 
 type OpenSheet = 'morning' | 'billing' | 'notifications' | null;
@@ -82,7 +83,7 @@ export function Account() {
             {confirmReset ? 'Tap again to wipe the demo' : 'Reset demo'}
           </Button>
         )}
-        <Button variant="ghost" block icon="logout" onClick={() => { update((s) => ({ ...s, signedOut: true })); router.push('/portal/sign-in'); }}>
+        <Button variant="ghost" block icon="logout" onClick={() => { if (realSignIn) void auth().signOut(); update((s) => ({ ...s, signedOut: true })); router.push('/portal/sign-in'); }}>
           Sign out
         </Button>
       </div>
