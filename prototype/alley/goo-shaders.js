@@ -65,7 +65,7 @@ vec3 roomAmbient(vec3 p, float w) {
   // A touch warm, like lamplight, but not tinted: the screens should be the only colour in the room.
   vec3 warm = dot(average, vec3(0.333)) * vec3(1.0, 0.86, 0.7);
   float nearBack = exp(-(p.z - uRoom.y) / (2.2 * w));
-  return vec3(0.004, 0.0035, 0.003) + warm * (0.05 + 0.28 * nearBack);
+  return vec3(0.016, 0.012, 0.009) + warm * (0.05 + 0.28 * nearBack);
 }
 vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   vec3 leftCorner = vec3(uRoom.x - uRoom.z, 0.0, uRoom.y);
@@ -510,9 +510,9 @@ void main() {
       float grazing = pow(1.0 - abs(rd.y), 3.0);
       // Warm light pools where the floor meets the screen walls, the same glow the ceiling seams get.
       float seamGlow = 0.15 + 1.2 * exp(-seenT * length(rd.xz) / (0.12 * uWallPanel.z));
-      vec3 gloss = roomAmbient(floorPoint, uWallPanel.z) * seamGlow + seen * (0.22 + 0.55 * grazing);
+      vec3 gloss = roomAmbient(floorPoint, uWallPanel.z) * seamGlow + seen * (0.32 + 0.6 * grazing);
       // The near floor sinks into the dark at the bottom of the screen.
-      gloss *= smoothstep(0.0, 0.42, uv.y) * 0.85 + 0.15;
+      gloss *= smoothstep(0.0, 0.3, uv.y) * 0.7 + 0.3;
       floorCol = mix(floorCol, gloss, uVideoOn);
     }
 
