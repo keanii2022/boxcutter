@@ -40,12 +40,14 @@ vec3 wallScreen(float tile, vec2 v, float bias) {
   vec2 e = smoothstep(vec2(0.0), vec2(0.02, 0.015), v) * smoothstep(vec2(0.0), vec2(0.02, 0.015), 1.0 - v);
   vec2 vc = clamp(v, vec2(0.004, 0.002), vec2(0.996, 0.998));
   vec2 atlas = vec2((tile + vc.x) / 3.0, vc.y);
-  // The promo's dark grey background is crushed to black so each screen melts into its wall.
-  vec3 screen = max(texture2D(uVideo, atlas, bias).rgb - 0.055, 0.0) * 1.1 * e.x * e.y;
+  // Only the very darkest grey is pulled down, so the app's grey cards still read like a lit phone.
+  vec3 screen = max(texture2D(uVideo, atlas, bias).rgb - 0.025, 0.0) * 1.2 * e.x * e.y;
   // The app screens sit back a little so the page's own words over them stay easy to read.
-  screen *= mix(0.8, 1.0, smoothstep(0.78, 0.81, v.y));
-  vec2 outside = max(max(-v, v - 1.0), 0.0) * vec2(1.0, 0.5625);
-  vec3 spill = texture2D(uVideo, atlas, bias + 7.0).rgb * exp(-length(outside) * 5.0) * 0.32;
+  screen *= mix(0.9, 1.0, smoothstep(0.78, 0.81, v.y));
+  // Distance from the phone itself (not the whole tile), so the glow hugs the phone instead of lighting a flat panel.
+  vec2 outside = max(max(vec2(0.07, 0.03) - v, v - vec2(0.93, 0.77)), 0.0) * vec2(1.0, 0.5625);
+  vec3 blur = texture2D(uVideo, atlas, bias + 7.0).rgb;
+  vec3 spill = blur * exp(-length(outside) * 9.0) * 0.35;
   return screen + spill;
 }
 // What a ray from inside the room sees on the walls; t is the hit distance (1e9 for none).
@@ -56,13 +58,14 @@ vec3 wallScreen(float tile, vec2 v, float bias) {
 // their own widths, the height of their middle): the side screens sit nearer you, so they read bigger,
 // like a booth.
 uniform vec3 uSideScreen;
-const float CEILING_MARGIN = 0.06;
+// Negative: the top few percent of each tile is empty, so the ceiling trims it and sits lower in view.
+const float CEILING_MARGIN = -0.03;
 vec3 roomAmbient(vec3 p, float w) {
   vec3 average = texture2D(uVideo, vec2(0.5, 0.5), 11.0).rgb;
-  // Pulled toward the promo's orange so the room glows warm, not grey.
-  vec3 warm = dot(average, vec3(0.333)) * vec3(1.25, 0.72, 0.38);
+  // A touch warm, like lamplight, but not tinted: the screens should be the only colour in the room.
+  vec3 warm = dot(average, vec3(0.333)) * vec3(1.0, 0.86, 0.7);
   float nearBack = exp(-(p.z - uRoom.y) / (2.2 * w));
-  return vec3(0.008, 0.007, 0.0065) + warm * (0.14 + 0.6 * nearBack);
+  return vec3(0.004, 0.0035, 0.003) + warm * (0.05 + 0.28 * nearBack);
 }
 vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   vec3 leftCorner = vec3(uRoom.x - uRoom.z, 0.0, uRoom.y);
@@ -86,11 +89,11 @@ vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   float w = uWallPanel.z;
   vec3 ambient = roomAmbient(p, w);
   if (tile == 3.0) {
-    // Seams where the ceiling meets each wall stay darker, so the box's edges read.
+    // Dark panel with the screens' warm light bleeding in along the seams, so the room reads as a lit box.
     float leftEdge = dot(p - leftCorner, leftNormal);
     float rightEdge = dot(p - rightCorner, rightNormal);
-    float seam = smoothstep(0.0, 0.3 * w, min(min(leftEdge, rightEdge), p.z - uRoom.y));
-    return ambient * 0.8 * (seam * 0.45 + 0.55);
+    float edge = min(min(leftEdge, rightEdge), p.z - uRoom.y);
+    return ambient * (0.18 + 1.6 * exp(-edge / (0.12 * w)));
   }
   // Distance from the back corner, along the wall.
   float fromCorner = tile == 0.0 ? dot(p - leftCorner, vec3(-s, 0.0, c))
@@ -108,9 +111,10 @@ vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   float ao = smoothstep(0.0, 0.35 * w, fromCorner) * 0.35 + 0.65;
   ao *= smoothstep(0.0, 0.4 * w, p.y - uRoom.w) * 0.4 + 0.6;
   ao *= smoothstep(0.0, 0.25 * w, ceilingY - p.y) * 0.35 + 0.65;
-  // A thin warm line down each back corner, like light catching the seam.
-  float seamGlow = exp(-fromCorner / (0.025 * w)) * smoothstep(0.0, 0.3 * w, p.y - uRoom.w);
-  return (ambient + col * 1.05) * ao + ambient * seamGlow * 2.5;
+  // Warm rim light where walls meet each other and the ceiling: near-black walls, lit edges.
+  float rim = exp(-fromCorner / (0.06 * w)) + exp(-(ceilingY - p.y) / (0.08 * w)) * 0.8;
+  rim *= smoothstep(0.0, 0.3 * w, p.y - uRoom.w);
+  return ambient * ao + col + ambient * rim * 2.0;
 }
 `;
 
@@ -509,7 +513,14 @@ void main() {
     if (uVideoOn > 0.0) {
       float seenT;
       vec3 seen = roomWall(floorPoint, vec3(rd.x, -rd.y, rd.z), 3.5, seenT);
-      floorCol += seen * 0.2 * uVideoOn;
+      // Glossy black: little base colour, the screens' reflection does the work and grows at grazing angles.
+      float grazing = pow(1.0 - abs(rd.y), 3.0);
+      // Warm light pools where the floor meets the screen walls, the same glow the ceiling seams get.
+      float seamGlow = 0.15 + 1.2 * exp(-seenT * length(rd.xz) / (0.12 * uWallPanel.z));
+      vec3 gloss = roomAmbient(floorPoint, uWallPanel.z) * seamGlow + seen * (0.22 + 0.55 * grazing);
+      // The near floor sinks into the dark at the bottom of the screen.
+      gloss *= smoothstep(0.0, 0.42, uv.y) * 0.85 + 0.15;
+      floorCol = mix(floorCol, gloss, uVideoOn);
     }
 
     vec2 mirrorUv = vec2(uv.x, 2.0 * uMirrorY - uv.y);
@@ -540,6 +551,11 @@ void main() {
     vec2 off = ap - ab * along;
     float r2 = dot(off, off);
     col += vec3(1.0, 0.58, 0.2) * uSeamLight * (exp(-r2 / 0.0006) * 0.25 + exp(-r2 / 0.012) * 0.07);
+  }
+
+  if (uVideoOn > 0.0) {
+    vec2 fromCenter = (uv - 0.5) * vec2(aspect, 1.0) / max(aspect, 1.0);
+    col *= mix(1.0, smoothstep(0.95, 0.3, length(fromCenter)) * 0.45 + 0.55, uVideoOn);
   }
 
   vec2 seed = gl_FragCoord.xy + fract(uTime * 7.31) * 413.0;
