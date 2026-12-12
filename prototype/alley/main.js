@@ -34,7 +34,7 @@ const PHONE_MAX_ASPECT = 0.7;
 // Floor sits this many box sizes below the box center.
 const FLOOR_DROP = 1.25;
 const HINT_DELAY_MS = 4000;
-const FLECK_COUNT = { cloud: 150, spatter: 90, splash: 70 };
+const FLECK_COUNT = { cloud: 50, spatter: 40, splash: 70 };
 const BASE_BOUND_RADIUS = 1.4;
 const GRAB_SNAP_DISTANCE = 1.6;
 const KEY_LIGHT_DIRECTION = new THREE.Vector3(-0.75, 0.45, 0.55).normalize();
@@ -2416,7 +2416,7 @@ function frame(now) {
 // side walls then angle out so that, level with the box, they reach boothWidth of the view's edges.
 // On a tall phone the back screen instead stands on the floor, phoneScreenHeight of the view tall, so
 // the box overlaps its lower half like a booth.
-const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneScreenHeight: 0.5, phoneBackGap: 2.0, phoneBoothWidth: 0.9, phoneSideScale: 1.05, phoneSideInset: 0 };
+const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneScreenHeight: 0.42, phoneBackGap: 1.6, phoneBoothWidth: 0.8, phoneSideScale: 1.05, phoneSideInset: 0.3 };
 // Where the captions sit in the promo, as fractions of its height from the bottom.
 const PROMO_CAPTION = { top: 0.955, bottom: 0.815 };
 const PROMO_GAP_PX = 10;

@@ -65,7 +65,7 @@ vec3 roomAmbient(vec3 p, float w) {
   // A touch warm, like lamplight, but not tinted: the screens should be the only colour in the room.
   vec3 warm = dot(average, vec3(0.333)) * vec3(1.0, 0.86, 0.7);
   float nearBack = exp(-(p.z - uRoom.y) / (2.2 * w));
-  return vec3(0.016, 0.012, 0.009) + warm * (0.05 + 0.28 * nearBack);
+  return vec3(0.007, 0.0055, 0.0045) + warm * (0.03 + 0.22 * nearBack);
 }
 vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   vec3 leftCorner = vec3(uRoom.x - uRoom.z, 0.0, uRoom.y);
@@ -149,7 +149,7 @@ void main() {
 
   vec3 col = mix(vec3(0.004), vec3(0.012, 0.012, 0.014), smoothstep(-0.3, 0.6, dir.y));
   // A narrow, fairly crisp key reads as one clean streak of shine; a wide soft one smeared into a beige blur.
-  col += vec3(1.0, 0.94, 0.88) * 3.2 * softbox(dir, normalize(vec3(-0.75, 0.45, 0.55)), vec2(0.36, 0.1), 0.12);
+  col += vec3(1.0, 0.95, 0.9) * 7.0 * softbox(dir, normalize(vec3(-0.75, 0.45, 0.55)), vec2(0.4, 0.14), 0.14);
   col += vec3(1.0, 0.95, 0.9) * 2.2 * softbox(dir, normalize(vec3(0.0, 0.85, 0.5)), vec2(1.0, 0.16), 0.2);
   // Nothing bright sits on the horizon: a vertical corner mirrors exactly that band, squeezed
   // into a thin line that reads as a seam. Side panels and the front wash hang higher, so they
