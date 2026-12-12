@@ -70,18 +70,21 @@ vec3 roomAmbient(vec3 p, float w) {
   float nearBack = exp(-(p.z - uRoom.y) / (2.2 * w));
   return vec3(0.007, 0.0055, 0.0045) + warm * (0.03 + 0.22 * nearBack);
 }
-// The screens' orange light thrown onto the ceiling and floor: strongest along the foot and top of the
-// screen walls, fading out into the middle of the room and toward the camera.
-const vec3 SCREEN_GLOW = vec3(1.0, 0.42, 0.1);
+// Each screen's own light thrown onto the ceiling and floor, coloured by what it's showing right now and
+// falling off quickly away from it, like a real screen in a dark room.
 uniform float uGlowStrength;
 vec3 castGlow(vec3 p, float w) {
   float c = cos(uWallPanel.w);
   float s = sin(uWallPanel.w);
-  float toLeft = dot(p - vec3(uRoom.x - uRoom.z, 0.0, uRoom.y), vec3(c, 0.0, s));
-  float toRight = dot(p - vec3(uRoom.x + uRoom.z, 0.0, uRoom.y), vec3(-c, 0.0, s));
-  float toBack = p.z - uRoom.y;
-  float nearWall = exp(-min(toLeft, toRight) / (0.9 * w)) * 0.8 + exp(-toBack / (0.8 * w));
-  return SCREEN_GLOW * uGlowStrength * nearWall * exp(-toBack / (9.0 * w));
+  float toLeft = max(dot(p - vec3(uRoom.x - uRoom.z, 0.0, uRoom.y), vec3(c, 0.0, s)), 0.0);
+  float toRight = max(dot(p - vec3(uRoom.x + uRoom.z, 0.0, uRoom.y), vec3(-c, 0.0, s)), 0.0);
+  float toBack = max(p.z - uRoom.y, 0.0);
+  vec3 left = texture2D(uVideo, vec2(1.0 / 6.0, 0.45), 9.0).rgb;
+  vec3 back = texture2D(uVideo, vec2(0.5, 0.45), 9.0).rgb;
+  vec3 right = texture2D(uVideo, vec2(5.0 / 6.0, 0.45), 9.0).rgb;
+  vec3 light = left * exp(-toLeft / (0.5 * w)) + right * exp(-toRight / (0.5 * w)) + back * exp(-toBack / (0.6 * w));
+  // A little warmer than the screens themselves, the way warm walls bounce it.
+  return light * vec3(1.0, 0.82, 0.62) * uGlowStrength * exp(-toBack / (6.0 * w));
 }
 vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   vec3 leftCorner = vec3(uRoom.x - uRoom.z, 0.0, uRoom.y);

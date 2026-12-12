@@ -238,7 +238,7 @@ const promoUniforms = {
   uWallHold: { value: new THREE.Vector2(-1, 0) },
   uSideScreen: { value: new THREE.Vector4(1, 0.5, 0, 0) },
   uSideView: { value: new THREE.Vector4(0, 0, 0, 0) },
-  uGlowStrength: { value: 0.12 },
+  uGlowStrength: { value: 0.8 },
 };
 let promoReady = false;
 let promoWanted = true;
