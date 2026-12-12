@@ -37,7 +37,7 @@ uniform vec4 uWallPanel;
 // (tile, 0..1): the wall being pressed and held brightens as the hold fills.
 uniform vec2 uWallHold;
 vec3 wallScreen(float tile, vec2 v, float bias) {
-  vec2 e = smoothstep(vec2(0.0), vec2(0.02, 0.015), v) * smoothstep(vec2(0.0), vec2(0.02, 0.015), 1.0 - v);
+  vec2 e = smoothstep(vec2(0.0), vec2(0.004, 0.0025), v) * smoothstep(vec2(0.0), vec2(0.004, 0.0025), 1.0 - v);
   vec2 vc = clamp(v, vec2(0.004, 0.002), vec2(0.996, 0.998));
   vec2 atlas = vec2((tile + vc.x) / 3.0, vc.y);
   // Only the very darkest grey is pulled down, so the app's grey cards still read like a lit phone.
@@ -48,7 +48,16 @@ vec3 wallScreen(float tile, vec2 v, float bias) {
   vec2 outside = max(max(vec2(0.07, 0.03) - v, v - vec2(0.93, 0.77)), 0.0) * vec2(1.0, 0.5625);
   vec3 blur = texture2D(uVideo, atlas, bias + 7.0).rgb;
   vec3 spill = blur * exp(-length(outside) * 7.0) * 0.6;
-  return screen + spill;
+  // A real panel: a thin dark frame with a lit lip where it meets the glass, and a faint diagonal
+  // reflection across the face.
+  float inside = e.x * e.y;
+  vec2 out2 = max(max(-v, v - 1.0), 0.0) / vec2(0.014, 0.008);
+  float bezel = max(out2.x, out2.y);
+  float frame = (1.0 - smoothstep(0.85, 1.0, bezel)) * (1.0 - inside);
+  float lip = exp(-bezel * 6.0) * (1.0 - inside);
+  float sheen = exp(-pow((v.x * 0.55 + v.y - 1.0) / 0.16, 2.0)) * inside;
+  vec3 glass = vec3(1.0, 0.94, 0.86) * (sheen * 0.03 + lip * 0.07);
+  return mix(screen + spill, vec3(0.012), frame * 0.85) + glass;
 }
 // What a ray from inside the room sees on the walls; t is the hit distance (1e9 for none).
 // The room is closed: a ceiling sits just above the screens, so every way you look there's a lit
@@ -59,9 +68,9 @@ vec3 wallScreen(float tile, vec2 v, float bias) {
 // they read bigger, like a booth.
 uniform vec4 uSideScreen;
 // On a tall phone the walls run back like a hallway, too steep for a normal screen to read. There the side
-// screens are stretched along the wall so they fill it evenly as seen from the home camera, like a booth
-// render: (camera x, camera z, then the start and end of the screen as sideways-over-depth from the camera).
-// Zero end = a normal screen.
+// screens are long and wide, spanning the wall the way real screens would, so true perspective still
+// leaves them readable: (start and end of the screen as distance from the back corner, unused, 1 = on).
+// Zero = a normal screen.
 uniform vec4 uSideView;
 vec3 roomAmbient(vec3 p, float w) {
   vec3 average = texture2D(uVideo, vec2(0.5, 0.5), 11.0).rgb;
@@ -123,8 +132,7 @@ vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
               : tile == 0.0 ? 1.0 - (fromCorner / sideW - uSideScreen.y)
               : fromCorner / sideW - uSideScreen.y;
   if (tile != 1.0 && uSideView.w > 0.0) {
-    float q = abs(p.x - uSideView.x) / max(uSideView.y - p.z, 1e-3);
-    along = (q - uSideView.z) / (uSideView.w - uSideView.z);
+    along = (fromCorner - uSideView.x) / (uSideView.y - uSideView.x);
     if (tile == 0.0) along = 1.0 - along;
   }
   float up = tile == 1.0 ? (p.y - uWallPanel.x) / uWallPanel.y
