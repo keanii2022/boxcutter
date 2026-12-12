@@ -55,11 +55,14 @@ vec3 wallScreen(float tile, vec2 v, float bias) {
 // surface, not black void. Walls and ceiling take a warm glow from the screens' average colour, strongest
 // near the back where the screens are.
 // uSideScreen = (side screens' size next to the back screen's, how far along the wall they start in
-// their own widths, the height of their middle): the side screens sit nearer you, so they read bigger,
-// like a booth.
-uniform vec3 uSideScreen;
-// Negative: the top few percent of each tile is empty, so the ceiling trims it and sits lower in view.
-const float CEILING_MARGIN = -0.03;
+// their own widths, the height of their middle, the ceiling's height): the side screens sit nearer you, so
+// they read bigger, like a booth.
+uniform vec4 uSideScreen;
+// On a tall phone the walls run back like a hallway, too steep for a normal screen to read. There the side
+// screens are stretched along the wall so they fill it evenly as seen from the home camera, like a booth
+// render: (camera x, camera z, then the start and end of the screen as sideways-over-depth from the camera).
+// Zero end = a normal screen.
+uniform vec4 uSideView;
 vec3 roomAmbient(vec3 p, float w) {
   vec3 average = texture2D(uVideo, vec2(0.5, 0.5), 11.0).rgb;
   // A touch warm, like lamplight, but not tinted: the screens should be the only colour in the room.
@@ -72,7 +75,7 @@ vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   vec3 rightCorner = vec3(uRoom.x + uRoom.z, 0.0, uRoom.y);
   float c = cos(uWallPanel.w);
   float s = sin(uWallPanel.w);
-  float ceilingY = max(uWallPanel.x + uWallPanel.y, uSideScreen.z + uWallPanel.y * uSideScreen.x * 0.5) + uWallPanel.y * CEILING_MARGIN;
+  float ceilingY = uSideScreen.w;
   // Inward normals; the room is convex, so the wall a ray leaves through is the nearest hit.
   vec3 leftNormal = vec3(c, 0.0, s);
   vec3 rightNormal = vec3(-c, 0.0, s);
@@ -103,6 +106,11 @@ vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   float along = tile == 1.0 ? (p.x - uRoom.x) / w + 0.5
               : tile == 0.0 ? 1.0 - (fromCorner / sideW - uSideScreen.y)
               : fromCorner / sideW - uSideScreen.y;
+  if (tile != 1.0 && uSideView.w > 0.0) {
+    float q = abs(p.x - uSideView.x) / max(uSideView.y - p.z, 1e-3);
+    along = (q - uSideView.z) / (uSideView.w - uSideView.z);
+    if (tile == 0.0) along = 1.0 - along;
+  }
   float up = tile == 1.0 ? (p.y - uWallPanel.x) / uWallPanel.y
            : (p.y - uSideScreen.z) / (uWallPanel.y * uSideScreen.x) + 0.5;
   vec3 col = wallScreen(tile, vec2(along, up), bias);
