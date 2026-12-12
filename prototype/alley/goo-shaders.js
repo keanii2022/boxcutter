@@ -23,49 +23,60 @@ float hash12(vec2 p) {
 }
 `;
 
-// The promo video behind the box. uVideoRect places it in screen uv (offset, size); on wide screens
-// it is a panel and uVideoFill is a cover-sized copy around it. uVideoSoft is a small blurred copy
-// (promoBlurFragment), so only the captions are sharp and the app screens sit back out of focus.
-const promoBackdrop = /* glsl */ `
+// The box stands in a room whose walls are the promo: three portrait screens (left, back, right),
+// one moment of the week each, tiled side by side in uVideo. uRoom = (centre x, back wall z, half
+// width, floor y); uWallPanel = (screen bottom y, height, width, splay). The back wall is exactly one
+// screen wide; the side walls hinge off its corners and open toward the camera by the splay angle
+// (0 = a square room), so the side screens turn to face the viewer instead of running edge-on.
+// Outside the screens the walls are near black, lit only by a soft spill from the nearest screen.
+const promoRoom = /* glsl */ `
 uniform sampler2D uVideo;
-uniform sampler2D uVideoSoft;
 uniform float uVideoOn;
-uniform vec4 uVideoRect;
-uniform vec4 uVideoFill;
-vec3 promoBackdrop(vec2 uv) {
-  vec2 v = (uv - uVideoRect.xy) / uVideoRect.zw;
-  vec2 edge = smoothstep(vec2(0.0), vec2(0.14, 0.05), v) * smoothstep(vec2(0.0), vec2(0.14, 0.05), 1.0 - v);
-  float inside = edge.x * edge.y;
-  vec2 vc = clamp(v, 0.0, 1.0);
-  float caption = smoothstep(0.79, 0.83, v.y) * (1.0 - smoothstep(0.965, 0.99, v.y));
-  // The promo's background is a dark grey; crushing it to black keeps the caption from sitting in a box.
-  vec3 sharp = max(texture2D(uVideo, vc).rgb - 0.07, 0.0) * 1.1;
-  vec3 c = mix(texture2D(uVideoSoft, vc).rgb * 0.24, sharp, caption);
-  if (inside < 0.999) {
-    vec2 f = (uv - uVideoFill.xy) / uVideoFill.zw;
-    vec2 d = vec2(0.02, 0.012);
-    vec3 fill = texture2D(uVideoSoft, f).rgb * 0.2
-              + texture2D(uVideoSoft, f + d).rgb * 0.2 + texture2D(uVideoSoft, f - d).rgb * 0.2
-              + texture2D(uVideoSoft, f + vec2(d.x, -d.y)).rgb * 0.2 + texture2D(uVideoSoft, f + vec2(-d.x, d.y)).rgb * 0.2;
-    c = mix(fill * 0.14, c, inside);
-  }
-  vec2 q = uv - 0.5;
-  return c * (1.0 - dot(q, q) * 1.1);
+uniform vec4 uRoom;
+uniform vec4 uWallPanel;
+vec3 wallScreen(float tile, vec2 v, float bias) {
+  vec2 e = smoothstep(vec2(0.0), vec2(0.02, 0.015), v) * smoothstep(vec2(0.0), vec2(0.02, 0.015), 1.0 - v);
+  vec2 vc = clamp(v, vec2(0.004, 0.002), vec2(0.996, 0.998));
+  vec2 atlas = vec2((tile + vc.x) / 3.0, vc.y);
+  // The promo's dark grey background is crushed to black so each screen melts into its wall.
+  vec3 screen = max(texture2D(uVideo, atlas, bias).rgb - 0.055, 0.0) * 1.1 * e.x * e.y;
+  // The app screens sit back a little so the page's own words over them stay easy to read.
+  screen *= mix(0.62, 1.0, smoothstep(0.78, 0.81, v.y));
+  vec2 outside = max(max(-v, v - 1.0), 0.0) * vec2(1.0, 0.5625);
+  vec3 spill = texture2D(uVideo, atlas, bias + 7.0).rgb * exp(-length(outside) * 5.0) * 0.32;
+  return screen + spill;
 }
-`;
-
-// Shrinks the promo into uVideoSoft: 16 taps per pixel, so the downsample blurs instead of shimmering.
-export const promoBlurFragment = /* glsl */ `
-uniform sampler2D uVideo;
-uniform vec2 uStep;
-varying vec2 vNdc;
-void main() {
-  vec2 uv = vNdc * 0.5 + 0.5;
-  vec3 sum = vec3(0.0);
-  for (int i = 0; i < 4; i++) {
-    for (int j = 0; j < 4; j++) sum += texture2D(uVideo, uv + (vec2(i, j) - 1.5) * uStep).rgb;
-  }
-  gl_FragColor = vec4(sum / 16.0, 1.0);
+// What a ray from inside the room sees on the walls; t is the hit distance (1e9 for none).
+vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
+  vec3 leftCorner = vec3(uRoom.x - uRoom.z, 0.0, uRoom.y);
+  vec3 rightCorner = vec3(uRoom.x + uRoom.z, 0.0, uRoom.y);
+  float c = cos(uWallPanel.w);
+  float s = sin(uWallPanel.w);
+  // Inward normals; the room is convex, so the wall a ray leaves through is the nearest hit.
+  vec3 leftNormal = vec3(c, 0.0, s);
+  vec3 rightNormal = vec3(-c, 0.0, s);
+  t = 1e9;
+  float tile = -1.0;
+  if (rd.z < 0.0) { t = (uRoom.y - ro.z) / rd.z; tile = 1.0; }
+  float dl = dot(rd, leftNormal);
+  if (dl < 0.0) { float h = dot(leftCorner - ro, leftNormal) / dl; if (h < t) { t = h; tile = 0.0; } }
+  float dr = dot(rd, rightNormal);
+  if (dr < 0.0) { float h = dot(rightCorner - ro, rightNormal) / dr; if (h < t) { t = h; tile = 2.0; } }
+  if (tile < 0.0 || t < 0.0) { t = 1e9; return vec3(0.0); }
+  vec3 p = ro + rd * t;
+  float w = uWallPanel.z;
+  // Distance from the back corner, along the wall.
+  float fromCorner = tile == 0.0 ? dot(p - leftCorner, vec3(-s, 0.0, c))
+                   : tile == 2.0 ? dot(p - rightCorner, vec3(s, 0.0, c))
+                   : min(p.x - leftCorner.x, rightCorner.x - p.x);
+  float along = tile == 1.0 ? (p.x - leftCorner.x) / (2.0 * uRoom.z)
+              : tile == 0.0 ? 1.0 - fromCorner / w
+              : fromCorner / w;
+  vec3 col = wallScreen(tile, vec2(along, (p.y - uWallPanel.x) / uWallPanel.y), bias);
+  // Corners and the foot of each wall sit a little darker, so the room reads as a room.
+  float ao = smoothstep(0.0, 0.35 * w, fromCorner) * 0.35 + 0.65;
+  ao *= smoothstep(0.0, 0.4 * w, p.y - uRoom.w) * 0.4 + 0.6;
+  return (vec3(0.011, 0.0105, 0.012) + col * 0.9) * ao;
 }
 `;
 
@@ -120,8 +131,7 @@ export const gooFragment = /* glsl */ `
 #define MAX_STEPS 72
 #define PIECE_COUNT 8
 ${shared}
-${promoBackdrop}
-uniform vec2 uGooSize;
+${promoRoom}
 uniform mat4 uInvViewProj;
 uniform vec3 uCamPos;
 uniform mat3 uRot;
@@ -354,10 +364,11 @@ void main() {
   vec3 col = sampleEnv(reflDir, 0.25) * fresnel
            + sampleEnv(reflDir, 3.5) * (0.01 + fresnel * 0.15);
   col += vec3(0.003) * (0.5 + 0.5 * nWorld.y);
-  // The glossy black picks up the promo behind it, bent by the surface, so the box sits in the scene.
+  // The glossy black mirrors the video walls around it, so the box sits in the room.
   if (uVideoOn > 0.0) {
-    vec3 seen = promoBackdrop(gl_FragCoord.xy / uGooSize + nWorld.xy * 0.07);
-    col += pow(seen, vec3(2.2)) * (fresnel * 2.2 + 0.05) * uVideoOn;
+    float wallT;
+    vec3 seen = roomWall(uCenter + uRot * p * uScale, reflDir, 2.5, wallT);
+    col += pow(seen, vec3(2.2)) * (fresnel * 2.6 + 0.06) * uVideoOn;
   }
 
   float film = dot(n, vec3(0.3, 0.5, 0.2)) * 2.5 + uTime * 0.03;
@@ -408,7 +419,7 @@ void main() {
 
 // Studio void, floor with contact shadow and a soft reflection of the goo, the goo itself, then grain.
 export const compositeFragment = /* glsl */ `
-${promoBackdrop}
+${promoRoom}
 uniform sampler2D uGoo;
 uniform vec2 uResolution;
 uniform float uTime;
@@ -436,18 +447,29 @@ void main() {
   vec2 glowOffset = vec2((uv.x - uGlowCenter.x) * aspect, uv.y - uGlowCenter.y);
   float glow = exp(-dot(glowOffset, glowOffset) * 3.2);
   vec3 col = mix(vec3(0.012, 0.012, 0.014), vec3(0.13, 0.13, 0.138), glow);
-  if (uVideoOn > 0.0) col = mix(col, promoBackdrop(uv), uVideoOn);
 
   vec4 far = uInvViewProj * vec4(vNdc, 1.0, 1.0);
   vec3 rd = normalize(far.xyz / far.w - uCamPos);
-  if (rd.y < 0.0) {
-    float t = (uFloorY - uCamPos.y) / rd.y;
+  float floorT = rd.y < 0.0 ? (uFloorY - uCamPos.y) / rd.y : 1e9;
+  float wallT = 1e9;
+  if (uVideoOn > 0.0) {
+    vec3 wall = roomWall(uCamPos, rd, 0.0, wallT);
+    if (wallT < floorT) col = mix(col, wall, uVideoOn);
+  }
+  if (floorT < wallT) {
+    float t = floorT;
     vec3 floorPoint = uCamPos + rd * t;
     vec2 fromShadow = (floorPoint.xz - uShadowCenter.xz) / uShadowRadius;
     float r2 = dot(fromShadow, fromShadow);
     // The floor fades into the backdrop with distance, so there is no hard horizon line.
-    float floorFade = smoothstep(1.0, 0.0, (t - 2.0) / 9.0);
+    // In the room the floor runs solid all the way to the walls.
+    float floorFade = mix(smoothstep(1.0, 0.0, (t - 2.0) / 9.0), 1.0, uVideoOn);
     vec3 floorCol = col * (0.75 + 0.6 * exp(-r2 * 0.12));
+    if (uVideoOn > 0.0) {
+      float seenT;
+      vec3 seen = roomWall(floorPoint, vec3(rd.x, -rd.y, rd.z), 3.5, seenT);
+      floorCol += seen * 0.2 * uVideoOn;
+    }
 
     vec2 mirrorUv = vec2(uv.x, 2.0 * uMirrorY - uv.y);
     float below = uMirrorY - uv.y;
