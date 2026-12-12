@@ -290,7 +290,7 @@ function wallScreenAt(clientX, clientY) {
   const w = panel.z;
   // Mirrors roomWall in goo-shaders.js (CEILING_MARGIN there).
   const side = promoUniforms.uSideScreen.value;
-  const ceilingY = Math.max(panel.x + panel.y, side.z + (panel.y * side.x) / 2) + panel.y * 0.06;
+  const ceilingY = Math.max(panel.x + panel.y, side.z + (panel.y * side.x) / 2) + panel.y * -0.03;
   if (rd.y > 0 && (ceilingY - ro.y) / rd.y < t) return -1;
   const sideW = w * side.x;
   const along = tile === 1 ? (px - room.x) / w + 0.5
@@ -322,7 +322,11 @@ function endWallHold() {
   promoUniforms.uWallHold.value.set(-1, 0);
 }
 
+// One timer for the close fade and the close after a film ends, so opening another film right after
+// can cancel it instead of being shut by it.
+let wallFilmTimer = 0;
 function openWallFilm(tile) {
+  clearTimeout(wallFilmTimer);
   haptic(18);
   window.bcTrack('wall_film_opened', { wall: ['monday', 'wednesday', 'month'][tile] });
   wallFilmVideo.src = WALL_FILMS[tile];
@@ -343,7 +347,8 @@ function closeWallFilm() {
   if (wallFilm.hidden) return;
   wallFilm.classList.remove('open');
   wallFilmVideo.pause();
-  setTimeout(() => {
+  clearTimeout(wallFilmTimer);
+  wallFilmTimer = setTimeout(() => {
     wallFilm.hidden = true;
     wallFilmVideo.removeAttribute('src');
     wallFilmVideo.load();
@@ -356,11 +361,17 @@ wallFilm.addEventListener('click', (event) => {
   if (event.target === wallFilm) closeWallFilm();
   else if (event.target === wallFilmVideo) wallFilmVideo.paused ? wallFilmVideo.play() : wallFilmVideo.pause();
 });
-window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeWallFilm(); });
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  endWallHold();
+  closeWallFilm();
+});
 wallFilmVideo.addEventListener('timeupdate', () => {
   wallFilmBar.style.transform = `scaleX(${wallFilmVideo.currentTime / (wallFilmVideo.duration || 1)})`;
 });
-wallFilmVideo.addEventListener('ended', () => setTimeout(closeWallFilm, 900));
+wallFilmVideo.addEventListener('ended', () => { wallFilmTimer = setTimeout(closeWallFilm, 900); });
+// A film that can't load would leave an empty black panel, so close back to the room instead.
+wallFilmVideo.addEventListener('error', () => { if (wallFilmVideo.getAttribute('src')) closeWallFilm(); });
 
 const goo = {
   uEnvMap: { value: envTarget.texture },
@@ -2403,7 +2414,9 @@ function frame(now) {
 // It's a booth, not a hall: the back wall sits just behind the box and is exactly as wide as its
 // screen, so the side walls' screens start right at its edges with no dark gap at the corners. The
 // side walls then angle out so that, level with the box, they reach boothWidth of the view's edges.
-const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneSideScale: 1.9, phoneSideInset: 0.2 };
+// On a tall phone the back screen instead stands on the floor, phoneScreenHeight of the view tall, so
+// the box overlaps its lower half like a booth.
+const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneMaxAspect: 0.7, phoneScreenHeight: 0.38, phoneBoothWidth: 1.2, phoneSideScale: 1.3, phoneSideInset: 0.05 };
 // Where the captions sit in the promo, as fractions of its height from the bottom.
 const PROMO_CAPTION = { top: 0.955, bottom: 0.815 };
 const PROMO_GAP_PX = 10;
@@ -2454,17 +2467,26 @@ function placePromo(dt) {
   // On a tall phone that would make the back screen fill the view and hide the side walls, so its
   // width is capped to leave the side walls room to show.
   const maxWidth = 2 * depth * tanHalf * camera.aspect * PROMO_ROOM.backMaxWidth;
-  const height = Math.min(Math.max(share * 2 * depth * tanHalf, (captionY - composite.uFloorY.value) / captionMid), (maxWidth * 16) / 9);
+  // Only a tall phone gets the booth layout; on a squarer portrait screen like a tablet its short back
+  // screen would hide behind the box.
+  const phone = camera.aspect < PROMO_ROOM.phoneMaxAspect;
+  const height = phone ? 2 * depth * tanHalf * PROMO_ROOM.phoneScreenHeight
+    : Math.min(Math.max(share * 2 * depth * tanHalf, (captionY - composite.uFloorY.value) / captionMid), (maxWidth * 16) / 9);
+  const bottom = phone ? composite.uFloorY.value : captionY - height * captionMid;
   const width = (height * 9) / 16;
   const boothHalf = width / 2;
   const viewHalfAtBox = BOX_DISTANCE * tanHalf * camera.aspect;
-  const splay = Math.atan2(Math.max(0, viewHalfAtBox * PROMO_ROOM.boothWidth - boothHalf), boxSize * PROMO_ROOM.backGap);
+  // A tall phone's view is so narrow that walls reaching its edges would sit almost edge-on, so there
+  // they open wider, turning the side screens toward you.
+  const boothWidth = phone ? PROMO_ROOM.phoneBoothWidth : PROMO_ROOM.boothWidth;
+  const splay = Math.atan2(Math.max(0, viewHalfAtBox * boothWidth - boothHalf), boxSize * PROMO_ROOM.backGap);
   promoUniforms.uRoom.value.set(HOME_CAMERA.x, HOME_CAMERA.z - depth, boothHalf, composite.uFloorY.value);
-  promoUniforms.uWallPanel.value.set(captionY - (height * (PROMO_CAPTION.top + PROMO_CAPTION.bottom)) / 2, height, width, splay);
+  promoUniforms.uWallPanel.value.set(bottom, height, width, splay);
   // On a tall phone the side screens come forward and grow, so they frame the box like a booth.
   const boxY = camera.position.y + (BOX_DISTANCE * pitchSin) / pitchCos;
-  if (camera.aspect < 1) promoUniforms.uSideScreen.value.set(PROMO_ROOM.phoneSideScale, PROMO_ROOM.phoneSideInset, boxY);
-  else promoUniforms.uSideScreen.value.set(1, 0.5, captionY - (height * (PROMO_CAPTION.top + PROMO_CAPTION.bottom)) / 2 + height / 2);
+  // Centred on the box, but lifted when that would sink the screen's bottom under the floor.
+  if (phone) promoUniforms.uSideScreen.value.set(PROMO_ROOM.phoneSideScale, PROMO_ROOM.phoneSideInset, Math.max(boxY, bottom + (height * PROMO_ROOM.phoneSideScale) / 2));
+  else promoUniforms.uSideScreen.value.set(1, 0.5, bottom + height / 2);
 }
 
 // The way in zooms the whole canvas around the box, so it needs to know where the box is on screen.
