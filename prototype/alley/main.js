@@ -2446,14 +2446,16 @@ function placePromo(dt) {
   const captionSpan = PROMO_CAPTION.top - PROMO_CAPTION.bottom;
   const gapPx = promoGap.bottom - promoGap.top - 2 * PROMO_GAP_PX;
   const share = Math.min(PROMO_ROOM.screenHeight, Math.max(0.2, gapPx / vh / captionSpan));
-  const height = share * 2 * depth * tanHalf;
-  const width = (height * 9) / 16;
   // Follow the pitched camera's ray through the middle of the gap out to the back wall.
   const rayY = (1 - (promoGap.top + promoGap.bottom) / vh) * tanHalf;
   const pitchCos = Math.cos(CAMERA_PITCH);
   const pitchSin = Math.sin(CAMERA_PITCH);
   // The camera rises a little once the way in opens, so this uses where it is now, not its home spot.
   const captionY = camera.position.y + (depth * (rayY * pitchCos + pitchSin)) / (pitchCos - rayY * pitchSin);
+  // Each screen runs down to the floor, so the walls are all video with no dark band under it.
+  const captionMid = (PROMO_CAPTION.top + PROMO_CAPTION.bottom) / 2;
+  const height = Math.max(share * 2 * depth * tanHalf, (captionY - composite.uFloorY.value) / captionMid);
+  const width = (height * 9) / 16;
   const boothHalf = width / 2;
   const viewHalfAtBox = BOX_DISTANCE * tanHalf * camera.aspect;
   const splay = Math.atan2(Math.max(0, viewHalfAtBox * PROMO_ROOM.boothWidth - boothHalf), boxSize * PROMO_ROOM.backGap);
