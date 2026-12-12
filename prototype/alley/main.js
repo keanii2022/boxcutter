@@ -287,9 +287,12 @@ function wallScreenAt(clientX, clientY) {
   const py = ro.y + rd.y * t;
   const pz = ro.z + rd.z * t;
   const w = panel.z;
+  // SIDE_INSET and CEILING_ABOVE in goo-shaders.js.
+  const sideInset = 0.5;
+  if (rd.y > 0 && (panel.x + panel.y * 1.05 - ro.y) / rd.y < t) return -1;
   const along = tile === 1 ? (px - room.x) / w + 0.5
-    : tile === 0 ? 1 - (-(px - leftX) * s + (pz - room.y) * c) / w
-    : ((px - rightX) * s + (pz - room.y) * c) / w;
+    : tile === 0 ? 1 - ((-(px - leftX) * s + (pz - room.y) * c) / w - sideInset)
+    : ((px - rightX) * s + (pz - room.y) * c) / w - sideInset;
   const v = (py - panel.x) / panel.y;
   const margin = 0.12;
   return along > -margin && along < 1 + margin && v > -margin && v < 1 + margin ? tile : -1;
@@ -2406,7 +2409,7 @@ function frame(now) {
 // It's a booth, not a hall: the back wall sits just behind the box and is exactly as wide as its
 // screen, so the side walls' screens start right at its edges with no dark gap at the corners. The
 // side walls then angle out so that, level with the box, they reach boothWidth of the view's edges.
-const PROMO_ROOM = { screenHeight: 0.46, backGap: 1.6, boothWidth: 0.94 };
+const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32 };
 // Where the captions sit in the promo, as fractions of its height from the bottom.
 const PROMO_CAPTION = { top: 0.955, bottom: 0.815 };
 const PROMO_GAP_PX = 10;
@@ -2454,7 +2457,10 @@ function placePromo(dt) {
   const captionY = camera.position.y + (depth * (rayY * pitchCos + pitchSin)) / (pitchCos - rayY * pitchSin);
   // Each screen runs down to the floor, so the walls are all video with no dark band under it.
   const captionMid = (PROMO_CAPTION.top + PROMO_CAPTION.bottom) / 2;
-  const height = Math.max(share * 2 * depth * tanHalf, (captionY - composite.uFloorY.value) / captionMid);
+  // On a tall phone that would make the back screen fill the view and hide the side walls, so its
+  // width is capped to leave the side walls room to show.
+  const maxWidth = 2 * depth * tanHalf * camera.aspect * PROMO_ROOM.backMaxWidth;
+  const height = Math.min(Math.max(share * 2 * depth * tanHalf, (captionY - composite.uFloorY.value) / captionMid), (maxWidth * 16) / 9);
   const width = (height * 9) / 16;
   const boothHalf = width / 2;
   const viewHalfAtBox = BOX_DISTANCE * tanHalf * camera.aspect;

@@ -49,11 +49,24 @@ vec3 wallScreen(float tile, vec2 v, float bias) {
   return screen + spill;
 }
 // What a ray from inside the room sees on the walls; t is the hit distance (1e9 for none).
+// The room is closed: a ceiling sits just above the screens, so every way you look there's a lit
+// surface, not black void. Walls and ceiling take a warm glow from the screens' average colour, strongest
+// near the back where the screens are.
+const float CEILING_ABOVE = 1.05;
+const float SIDE_INSET = 0.5;
+vec3 roomAmbient(vec3 p, float w) {
+  vec3 average = texture2D(uVideo, vec2(0.5, 0.5), 11.0).rgb;
+  // Pulled toward the promo's orange so the room glows warm, not grey.
+  vec3 warm = dot(average, vec3(0.333)) * vec3(1.25, 0.72, 0.38);
+  float nearBack = exp(-(p.z - uRoom.y) / (2.2 * w));
+  return vec3(0.011, 0.0095, 0.009) + warm * (0.22 + 0.75 * nearBack);
+}
 vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   vec3 leftCorner = vec3(uRoom.x - uRoom.z, 0.0, uRoom.y);
   vec3 rightCorner = vec3(uRoom.x + uRoom.z, 0.0, uRoom.y);
   float c = cos(uWallPanel.w);
   float s = sin(uWallPanel.w);
+  float ceilingY = uWallPanel.x + uWallPanel.y * CEILING_ABOVE;
   // Inward normals; the room is convex, so the wall a ray leaves through is the nearest hit.
   vec3 leftNormal = vec3(c, 0.0, s);
   vec3 rightNormal = vec3(-c, 0.0, s);
@@ -64,22 +77,32 @@ vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   if (dl < 0.0) { float h = dot(leftCorner - ro, leftNormal) / dl; if (h < t) { t = h; tile = 0.0; } }
   float dr = dot(rd, rightNormal);
   if (dr < 0.0) { float h = dot(rightCorner - ro, rightNormal) / dr; if (h < t) { t = h; tile = 2.0; } }
+  if (rd.y > 0.0) { float h = (ceilingY - ro.y) / rd.y; if (h < t) { t = h; tile = 3.0; } }
   if (tile < 0.0 || t < 0.0) { t = 1e9; return vec3(0.0); }
   vec3 p = ro + rd * t;
   float w = uWallPanel.z;
+  vec3 ambient = roomAmbient(p, w);
+  if (tile == 3.0) {
+    // Seams where the ceiling meets each wall stay darker, so the box's edges read.
+    float leftEdge = dot(p - leftCorner, leftNormal);
+    float rightEdge = dot(p - rightCorner, rightNormal);
+    float seam = smoothstep(0.0, 0.3 * w, min(min(leftEdge, rightEdge), p.z - uRoom.y));
+    return ambient * 0.8 * (seam * 0.45 + 0.55);
+  }
   // Distance from the back corner, along the wall.
   float fromCorner = tile == 0.0 ? dot(p - leftCorner, vec3(-s, 0.0, c))
                    : tile == 2.0 ? dot(p - rightCorner, vec3(s, 0.0, c))
                    : min(p.x - leftCorner.x, rightCorner.x - p.x);
   float along = tile == 1.0 ? (p.x - uRoom.x) / w + 0.5
-              : tile == 0.0 ? 1.0 - fromCorner / w
-              : fromCorner / w;
+              : tile == 0.0 ? 1.0 - (fromCorner / w - SIDE_INSET)
+              : fromCorner / w - SIDE_INSET;
   vec3 col = wallScreen(tile, vec2(along, (p.y - uWallPanel.x) / uWallPanel.y), bias);
   if (tile == uWallHold.x) col *= 1.0 + uWallHold.y * 1.4;
-  // Corners and the foot of each wall sit a little darker, so the room reads as a room.
+  // Corners, the foot of each wall and its top seam sit a little darker, so the room reads as a room.
   float ao = smoothstep(0.0, 0.35 * w, fromCorner) * 0.35 + 0.65;
   ao *= smoothstep(0.0, 0.4 * w, p.y - uRoom.w) * 0.4 + 0.6;
-  return (vec3(0.011, 0.0105, 0.012) + col * 0.9) * ao;
+  ao *= smoothstep(0.0, 0.25 * w, ceilingY - p.y) * 0.35 + 0.65;
+  return (ambient + col * 0.9) * ao;
 }
 `;
 
