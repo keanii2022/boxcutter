@@ -2273,7 +2273,7 @@ function frame(now) {
 // box-widths behind the box, and the back screen hangs so its caption lands in the biggest clear gap
 // above the box: under the top bar on phones, between the headline and the box on wide screens.
 // The side walls run forward from the back corners, opening only a little, so the box stands in a room.
-const PROMO_ROOM = { screenHeight: 0.46, backGap: 3.6, splay: THREE.MathUtils.degToRad(12) };
+const PROMO_ROOM = { screenHeight: 0.46, backGap: 3.6, splay: THREE.MathUtils.degToRad(5) };
 // Where the captions sit in the promo, as fractions of its height from the bottom.
 const PROMO_CAPTION = { top: 0.955, bottom: 0.815 };
 const PROMO_GAP_PX = 10;
