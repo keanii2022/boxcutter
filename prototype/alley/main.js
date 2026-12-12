@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createShatter, PIECE_COUNT, CUT_OPEN_MAX, SHATTER_POUR_SECONDS } from './shatter.js';
 import {
   RIPPLE_SLOTS,
-  quadVertex, studioEnvFragment, gooFragment, compositeFragment, promoBlurFragment, flecksVertex, flecksFragment,
+  quadVertex, studioEnvFragment, gooFragment, compositeFragment, flecksVertex, flecksFragment,
 } from './goo-shaders.js';
 import { createSpring, tuneSpring, stepSpring } from './springs.js';
 import { createSound } from './sound.js';
@@ -205,10 +205,11 @@ const rectGeometry = new THREE.PlaneGeometry(2, 2);
 const rectPositions = rectGeometry.attributes.position;
 const vec4Array = (count) => Array.from({ length: count }, () => new THREE.Vector4());
 
-// --- The promo plays behind the box, so the first screen says what this is before anyone scrolls.
+// --- The box stands in a room whose walls play the promo, so the first screen says what this is.
 const promo = document.createElement('video');
 promo.className = 'promo-source';
-promo.src = 'media/promo/jack-promo-bg.mp4';
+// The three moments of the week, each its own 9s loop, side by side (one decoder, always in step).
+promo.src = 'media/promo/jack-promo-walls.mp4';
 promo.muted = true;
 promo.loop = true;
 promo.playsInline = true;
@@ -218,22 +219,19 @@ promo.setAttribute('muted', '');
 promo.setAttribute('playsinline', '');
 promo.setAttribute('aria-hidden', 'true');
 document.body.appendChild(promo);
-const PROMO_ASPECT = 720 / 1280;
-// Reduced motion: hold the first caption frame instead of playing.
-const PROMO_STILL_AT = 1.2;
-const promoSoft = new THREE.WebGLRenderTarget(90, 160, { depthBuffer: false });
+// Reduced motion: hold a frame where all three walls show a caption instead of playing.
+const PROMO_STILL_AT = 2.0;
+const promoTexture = new THREE.VideoTexture(promo);
+// Mipmaps and anisotropy keep the side walls' text from shimmering where they run off at a slant.
+promoTexture.generateMipmaps = true;
+promoTexture.minFilter = THREE.LinearMipmapLinearFilter;
+promoTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
 const promoUniforms = {
-  uVideo: { value: new THREE.VideoTexture(promo) },
-  uVideoSoft: { value: promoSoft.texture },
+  uVideo: { value: promoTexture },
   uVideoOn: { value: 0 },
-  uVideoRect: { value: new THREE.Vector4(0, 0, 1, 1) },
-  uVideoFill: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uRoom: { value: new THREE.Vector4(0, -6, 0.5, 0) },
+  uWallPanel: { value: new THREE.Vector4(0, 1, 1, 0) },
 };
-const promoSoftScene = new THREE.Scene();
-promoSoftScene.add(fullscreenQuad(new THREE.ShaderMaterial({
-  uniforms: { uVideo: promoUniforms.uVideo, uStep: { value: new THREE.Vector2(2 / 720, 2 / 1280) } },
-  vertexShader: quadVertex, fragmentShader: promoBlurFragment, depthTest: false, depthWrite: false,
-})));
 let promoReady = false;
 let promoWanted = true;
 const playPromo = () => {
@@ -289,7 +287,6 @@ const goo = {
   uPieceGlow: { value: 0 },
   uPieceRot: { value: Array.from({ length: PIECE_COUNT }, () => new THREE.Matrix3()) },
   uEmber: { value: 0 },
-  uGooSize: { value: new THREE.Vector2(1, 1) },
   ...promoUniforms,
 };
 const gooScene = new THREE.Scene();
@@ -381,7 +378,6 @@ let raymarchDpr = fixedRaymarchDpr || RAYMARCH_DPR.start;
 function sizeGooTarget() {
   gooTarget.setSize(Math.max(1, Math.round(window.innerWidth * raymarchDpr)), Math.max(1, Math.round(window.innerHeight * raymarchDpr)));
   goo.uPixelAngle.value = (2 * halfFovTan) / gooTarget.height;
-  goo.uGooSize.value.set(gooTarget.width, gooTarget.height);
 }
 
 // Everything the raymarch and flecks derive from the camera; the dive moves it every frame.
@@ -2251,17 +2247,13 @@ function frame(now) {
   if (entry.open) followBoxForEntry();
   fitRaymarchRect();
   updateFloor();
-  placePromo(t, dt);
+  placePromo(dt);
   if (!boxShown()) {
     composite.uShadowCenter.value.copy(jackSpot);
     composite.uShadowRadius.value = boxSize * 0.55;
     composite.uShadowStrength.value = 0.55 + 0.15 * ease(room.value);
   }
 
-  if (promoUniforms.uVideoOn.value > 0) {
-    renderer.setRenderTarget(promoSoft);
-    renderer.render(promoSoftScene, passCamera);
-  }
   renderer.setRenderTarget(gooTarget);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
@@ -2276,24 +2268,29 @@ function frame(now) {
   }
 }
 
-// Fades in once frames arrive and out as the box pours away; a slow breathe and a little cursor
-// parallax keep it from reading as a flat wallpaper. Wide screens get it as a tall panel beside the
-// box. Everywhere else it is centred, sized so its captions fit between the top bar and the headline
-// (edge to edge on most phones, smaller on short ones), over a soft copy of itself.
-const PROMO_PANEL = { height: 0.9, besideFrom: 1.2, x: 0.76 };
+// The video room fades in once frames arrive and out as the box pours away. Each screen is a set
+// share of the screen height tall (smaller if its caption wouldn't fit), the back wall sits a few
+// box-widths behind the box, and the back screen hangs so its caption lands in the biggest clear gap
+// above the box: under the top bar on phones, between the headline and the box on wide screens.
+// The side walls open out from the back corners like a three-panel screen.
+const PROMO_ROOM = { screenHeight: 0.46, backGap: 3.6, splay: THREE.MathUtils.degToRad(48) };
 // Where the captions sit in the promo, as fractions of its height from the bottom.
 const PROMO_CAPTION = { top: 0.955, bottom: 0.815 };
-const PROMO_GAP_PX = 8;
-const promoRoom = { at: -Infinity, top: 0, bottom: 0 };
-function measurePromoRoom(now) {
+const PROMO_GAP_PX = 10;
+const promoGap = { at: -Infinity, top: 0, bottom: 0 };
+function measurePromoGap(now, boxTopPx) {
   // The headline is placed by script and fonts swap in late, so re-measure twice a second.
-  if (now - promoRoom.at < 500) return;
-  promoRoom.at = now;
+  if (now - promoGap.at < 500) return;
+  promoGap.at = now;
   const portal = document.getElementById('portal-link');
-  promoRoom.top = Math.max(document.getElementById('intro').getBoundingClientRect().bottom, portal ? portal.getBoundingClientRect().bottom : 0);
-  promoRoom.bottom = yoursLine.getBoundingClientRect().top;
+  const barBottom = Math.max(document.getElementById('intro').getBoundingClientRect().bottom, portal ? portal.getBoundingClientRect().bottom : 0);
+  const headline = yoursLine.getBoundingClientRect();
+  const under = headline.top - barBottom;
+  const over = boxTopPx - headline.bottom;
+  if (under >= over) { promoGap.top = barBottom; promoGap.bottom = headline.top; }
+  else { promoGap.top = headline.bottom; promoGap.bottom = boxTopPx; }
 }
-function placePromo(t, dt) {
+function placePromo(dt) {
   const shown = boxShown() ? 1 - ease(between(pourP, [0, 0.3])) : 0;
   const goal = promoReady ? shown : 0;
   const on = promoUniforms.uVideoOn;
@@ -2308,31 +2305,24 @@ function placePromo(t, dt) {
   }
   if (on.value === 0) return;
 
-  const breathe = reducedMotion ? 1.02 : 1.02 + 0.025 * (0.5 + 0.5 * Math.sin(t * 0.21));
-  const driftX = reducedMotion ? 0 : (0.5 - cursorX / window.innerWidth) * 0.012;
-  const driftY = reducedMotion ? 0 : (cursorY / window.innerHeight - 0.5) * 0.008;
-  const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const aspect = vw / vh;
-  const rect = promoUniforms.uVideoRect.value;
-  const fill = promoUniforms.uVideoFill.value;
-  const coverH = Math.max(1, aspect / PROMO_ASPECT) * breathe;
-  const fillH = Math.max(coverH, 1);
-  fill.set((1 - (fillH * PROMO_ASPECT) / aspect) / 2 - driftX * 2, (1 - fillH) / 2 - driftY * 2, (fillH * PROMO_ASPECT) / aspect, fillH);
-  if (aspect >= PROMO_PANEL.besideFrom) {
-    const h = PROMO_PANEL.height * breathe;
-    const w = (h * PROMO_ASPECT) / aspect;
-    rect.set(PROMO_PANEL.x - w / 2 + driftX, (1 - h) / 2 + driftY, w, h);
-    return;
-  }
-  measurePromoRoom(performance.now());
-  const room = promoRoom.bottom - promoRoom.top - 2 * PROMO_GAP_PX;
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(homeFov / 2));
+  const boxTopPx = vh * BOX_SCREEN_Y_FROM_TOP - (boxSize * 0.5 * vh) / (2 * BOX_DISTANCE * tanHalf);
+  measurePromoGap(performance.now(), boxTopPx);
+  const depth = BOX_DISTANCE + boxSize * PROMO_ROOM.backGap;
   const captionSpan = PROMO_CAPTION.top - PROMO_CAPTION.bottom;
-  const hPx = Math.max(vh * 0.5, Math.min(coverH * vh, room / captionSpan));
-  const topPx = promoRoom.top + PROMO_GAP_PX - (1 - PROMO_CAPTION.top) * hPx;
-  const h = hPx / vh;
-  const w = (h * PROMO_ASPECT) / aspect;
-  rect.set((1 - w) / 2 + driftX, 1 - topPx / vh - h + driftY, w, h);
+  const gapPx = promoGap.bottom - promoGap.top - 2 * PROMO_GAP_PX;
+  const share = Math.min(PROMO_ROOM.screenHeight, Math.max(0.2, gapPx / vh / captionSpan));
+  const height = share * 2 * depth * tanHalf;
+  const width = (height * 9) / 16;
+  // Follow the pitched camera's ray through the middle of the gap out to the back wall.
+  const rayY = (1 - (promoGap.top + promoGap.bottom) / vh) * tanHalf;
+  const pitchCos = Math.cos(CAMERA_PITCH);
+  const pitchSin = Math.sin(CAMERA_PITCH);
+  // The camera rises a little once the way in opens, so this uses where it is now, not its home spot.
+  const captionY = camera.position.y + (depth * (rayY * pitchCos + pitchSin)) / (pitchCos - rayY * pitchSin);
+  promoUniforms.uRoom.value.set(HOME_CAMERA.x, HOME_CAMERA.z - depth, width / 2, composite.uFloorY.value);
+  promoUniforms.uWallPanel.value.set(captionY - (height * (PROMO_CAPTION.top + PROMO_CAPTION.bottom)) / 2, height, width, PROMO_ROOM.splay);
 }
 
 // The way in zooms the whole canvas around the box, so it needs to know where the box is on screen.
