@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { usePortal } from '@/lib/portal/store';
+import { auth, realSignIn, signedInAs } from '@/lib/portal/auth';
 import { demoState, freshClient } from '@/lib/portal/seed';
 import { Icon } from '../Icon';
 import { Button, haptic, useToast } from '../ui';
@@ -36,6 +37,8 @@ export function SignIn() {
   const [shaking, setShaking] = useState(false);
   const [resendIn, setResendIn] = useState(RESEND_SECONDS);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [codeError, setCodeError] = useState('Enter all 6 digits.');
 
   const go = (next: Stage) => {
     setDirection(ORDER.indexOf(next) > ORDER.indexOf(stage) ? 'forward' : 'back');
@@ -66,59 +69,114 @@ export function SignIn() {
     return () => clearTimeout(t);
   }, [stage, resendIn]);
 
-  const continueWithGoogle = () => {
-    setGoogleBusy(true);
-    // Pretend Google handed back an email: same path as the email code, so a returning owner resumes and a new one signs up.
-    // The sample business opens only from a ?demo link.
-    const demo = new URLSearchParams(window.location.search).has('demo');
-    setTimeout(() => {
-      if (demo) {
-        update(() => demoState());
-        router.push('/portal');
-        return;
-      }
-      if (state.user && state.signedOut) {
-        update((s) => ({ ...s, signedOut: false }));
-        router.push(state.onboarding.done ? '/portal' : '/portal/welcome');
-        return;
-      }
-      update((s) => ({ ...freshClient('owner@gmail.example'), invite: s.invite }));
-      router.push('/portal/welcome');
-    }, 650);
+  // A returning owner picks up where they were; anyone new starts the welcome steps.
+  // The sign-in is the same either way, so there is no separate "sign up".
+  const enter = (signedInEmail: string, firstName = '') => {
+    const same = state.user?.email.toLowerCase() === signedInEmail.toLowerCase();
+    if (same) {
+      update((s) => ({ ...s, signedOut: false }));
+      router.push(state.onboarding.done ? '/portal' : '/portal/welcome');
+      return;
+    }
+    // Keep an invite link's gift through sign-in.
+    update((s) => {
+      const fresh = freshClient(signedInEmail);
+      return { ...fresh, user: { ...fresh.user!, firstName }, invite: s.invite };
+    });
+    router.push('/portal/welcome');
   };
 
-  const sendCode = (e: FormEvent) => {
+  // Coming back from Google: the client has already traded the code in the URL for a session.
+  useEffect(() => {
+    if (!realSignIn) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('error_description')) {
+      toast("Google sign-in didn't finish. Try again.");
+      return;
+    }
+    if (!params.has('code')) return;
+    // The ?code= only exists in the browser, so the spinner can't be the first render's state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setGoogleBusy(true);
+    const { data } = auth().onAuthStateChange((event, session) => {
+      if (!session?.user || (event !== 'SIGNED_IN' && event !== 'INITIAL_SESSION')) return;
+      data.subscription.unsubscribe();
+      const who = signedInAs(session.user);
+      enter(who.email, who.firstName);
+    });
+    return () => data.subscription.unsubscribe();
+    // Runs once, on the page Google sends them back to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const continueWithGoogle = async () => {
+    setGoogleBusy(true);
+    // The sample business opens only from a ?demo link.
+    const demo = new URLSearchParams(window.location.search).has('demo');
+    if (demo) {
+      setTimeout(() => {
+        update(() => demoState());
+        router.push('/portal');
+      }, 650);
+      return;
+    }
+    if (!realSignIn) {
+      setTimeout(() => enter('owner@gmail.example'), 650);
+      return;
+    }
+    const { error } = await auth().signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/portal/sign-in` },
+    });
+    if (error) {
+      setGoogleBusy(false);
+      toast("Couldn't reach Google. Try again.");
+    }
+  };
+
+  const mailCode = async () => {
+    if (!realSignIn) return true;
+    setSending(true);
+    const { error } = await auth().signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
+    setSending(false);
+    if (error) toast(error.status === 429 ? 'Too many codes for now. Try again in a few minutes.' : "Couldn't send the code. Try again.");
+    return !error;
+  };
+
+  const sendCode = async (e: FormEvent) => {
     e.preventDefault();
     if (!looksLikeEmail(email)) return shake();
+    if (!(await mailCode())) return;
     setCode(emptyCode());
     setResendIn(RESEND_SECONDS);
     go('code');
   };
 
-  const resend = () => {
+  const resend = async () => {
     haptic();
     setCode(emptyCode());
     setInvalid(false);
+    if (!(await mailCode())) return;
     setResendIn(RESEND_SECONDS);
     toast(`New code sent to ${email.trim()}`);
   };
 
-  const verify = (digits: string[]) => {
-    if (digits.some((d) => !d)) return shake();
+  const verify = async (digits: string[]) => {
+    if (digits.some((d) => !d)) {
+      setCodeError('Enter all 6 digits.');
+      return shake();
+    }
     haptic(14);
+    if (realSignIn) {
+      const { data, error } = await auth().verifyOtp({ email: email.trim(), token: digits.join(''), type: 'email' });
+      if (error || !data.user) {
+        setCodeError(error?.status === 429 ? 'Too many tries. Wait a minute, then try again.' : "That code didn't work. Check it, or send a new one.");
+        return shake();
+      }
+    }
     (document.activeElement as HTMLElement | null)?.blur();
     go('done');
-    setTimeout(() => {
-      const same = state.user?.email.toLowerCase() === email.trim().toLowerCase();
-      if (same) {
-        update((s) => ({ ...s, signedOut: false }));
-        router.push(state.onboarding.done ? '/portal' : '/portal/welcome');
-        return;
-      }
-      // Keep an invite link's gift through sign-in.
-      update((s) => ({ ...freshClient(email.trim()), invite: s.invite }));
-      router.push('/portal/welcome');
-    }, 1100);
+    setTimeout(() => enter(email.trim()), 1100);
   };
 
   const onCodeChange = (digits: string[]) => {
@@ -185,7 +243,9 @@ export function SignIn() {
                 autoFocus
               />
               {invalid && <p className={styles.error} role="alert">That email doesn&apos;t look quite right.</p>}
-              <button type="submit" className="p-btn p-btn--primary p-btn--block" onClick={() => haptic()}>Send code</button>
+              <button type="submit" className="p-btn p-btn--primary p-btn--block" onClick={() => haptic()} disabled={sending}>
+                {sending ? 'Sending…' : 'Send code'}
+              </button>
             </form>
           )}
 
@@ -197,7 +257,7 @@ export function SignIn() {
                 <p className="p-small">I sent a code to <strong className={styles.sentTo}>{email.trim()}</strong></p>
               </div>
               <CodeInput digits={code} onChange={onCodeChange} invalid={invalid} />
-              {invalid && <p className={styles.error} role="alert">Enter all 6 digits.</p>}
+              {invalid && <p className={styles.error} role="alert">{codeError}</p>}
               <button type="submit" className="p-btn p-btn--primary p-btn--block" onClick={() => haptic()}>Continue</button>
               <div className={styles.codeFoot}>
                 {resendIn > 0 ? (
@@ -205,7 +265,7 @@ export function SignIn() {
                 ) : (
                   <button type="button" className={styles.resend} onClick={resend}>Resend code</button>
                 )}
-                <span className={styles.demoNote}>Demo: any 6 digits work</span>
+                {!realSignIn && <span className={styles.demoNote}>Demo: any 6 digits work</span>}
               </div>
             </form>
           )}
