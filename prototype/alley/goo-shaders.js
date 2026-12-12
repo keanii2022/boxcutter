@@ -23,6 +23,52 @@ float hash12(vec2 p) {
 }
 `;
 
+// The promo video behind the box. uVideoRect places it in screen uv (offset, size); on wide screens
+// it is a panel and uVideoFill is a cover-sized copy around it. uVideoSoft is a small blurred copy
+// (promoBlurFragment), so only the captions are sharp and the app screens sit back out of focus.
+const promoBackdrop = /* glsl */ `
+uniform sampler2D uVideo;
+uniform sampler2D uVideoSoft;
+uniform float uVideoOn;
+uniform vec4 uVideoRect;
+uniform vec4 uVideoFill;
+vec3 promoBackdrop(vec2 uv) {
+  vec2 v = (uv - uVideoRect.xy) / uVideoRect.zw;
+  vec2 edge = smoothstep(vec2(0.0), vec2(0.14, 0.05), v) * smoothstep(vec2(0.0), vec2(0.14, 0.05), 1.0 - v);
+  float inside = edge.x * edge.y;
+  vec2 vc = clamp(v, 0.0, 1.0);
+  float caption = smoothstep(0.79, 0.83, v.y) * (1.0 - smoothstep(0.965, 0.99, v.y));
+  // The promo's background is a dark grey; crushing it to black keeps the caption from sitting in a box.
+  vec3 sharp = max(texture2D(uVideo, vc).rgb - 0.07, 0.0) * 1.1;
+  vec3 c = mix(texture2D(uVideoSoft, vc).rgb * 0.24, sharp, caption);
+  if (inside < 0.999) {
+    vec2 f = (uv - uVideoFill.xy) / uVideoFill.zw;
+    vec2 d = vec2(0.02, 0.012);
+    vec3 fill = texture2D(uVideoSoft, f).rgb * 0.2
+              + texture2D(uVideoSoft, f + d).rgb * 0.2 + texture2D(uVideoSoft, f - d).rgb * 0.2
+              + texture2D(uVideoSoft, f + vec2(d.x, -d.y)).rgb * 0.2 + texture2D(uVideoSoft, f + vec2(-d.x, d.y)).rgb * 0.2;
+    c = mix(fill * 0.14, c, inside);
+  }
+  vec2 q = uv - 0.5;
+  return c * (1.0 - dot(q, q) * 1.1);
+}
+`;
+
+// Shrinks the promo into uVideoSoft: 16 taps per pixel, so the downsample blurs instead of shimmering.
+export const promoBlurFragment = /* glsl */ `
+uniform sampler2D uVideo;
+uniform vec2 uStep;
+varying vec2 vNdc;
+void main() {
+  vec2 uv = vNdc * 0.5 + 0.5;
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    for (int j = 0; j < 4; j++) sum += texture2D(uVideo, uv + (vec2(i, j) - 1.5) * uStep).rgb;
+  }
+  gl_FragColor = vec4(sum / 16.0, 1.0);
+}
+`;
+
 export const quadVertex = /* glsl */ `
 varying vec2 vNdc;
 void main() {
@@ -74,6 +120,8 @@ export const gooFragment = /* glsl */ `
 #define MAX_STEPS 72
 #define PIECE_COUNT 8
 ${shared}
+${promoBackdrop}
+uniform vec2 uGooSize;
 uniform mat4 uInvViewProj;
 uniform vec3 uCamPos;
 uniform mat3 uRot;
@@ -306,6 +354,11 @@ void main() {
   vec3 col = sampleEnv(reflDir, 0.25) * fresnel
            + sampleEnv(reflDir, 3.5) * (0.01 + fresnel * 0.15);
   col += vec3(0.003) * (0.5 + 0.5 * nWorld.y);
+  // The glossy black picks up the promo behind it, bent by the surface, so the box sits in the scene.
+  if (uVideoOn > 0.0) {
+    vec3 seen = promoBackdrop(gl_FragCoord.xy / uGooSize + nWorld.xy * 0.07);
+    col += pow(seen, vec3(2.2)) * (fresnel * 2.2 + 0.05) * uVideoOn;
+  }
 
   float film = dot(n, vec3(0.3, 0.5, 0.2)) * 2.5 + uTime * 0.03;
   col += (0.5 + 0.5 * cos(6.2831853 * (film + vec3(0.0, 0.33, 0.67)))) * pow(grazing, 5.0) * 0.03 * (1.0 - 0.8 * smoothstep(0.6, 0.95, nWorld.y));
@@ -355,6 +408,7 @@ void main() {
 
 // Studio void, floor with contact shadow and a soft reflection of the goo, the goo itself, then grain.
 export const compositeFragment = /* glsl */ `
+${promoBackdrop}
 uniform sampler2D uGoo;
 uniform vec2 uResolution;
 uniform float uTime;
@@ -382,6 +436,7 @@ void main() {
   vec2 glowOffset = vec2((uv.x - uGlowCenter.x) * aspect, uv.y - uGlowCenter.y);
   float glow = exp(-dot(glowOffset, glowOffset) * 3.2);
   vec3 col = mix(vec3(0.012, 0.012, 0.014), vec3(0.13, 0.13, 0.138), glow);
+  if (uVideoOn > 0.0) col = mix(col, promoBackdrop(uv), uVideoOn);
 
   vec4 far = uInvViewProj * vec4(vNdc, 1.0, 1.0);
   vec3 rd = normalize(far.xyz / far.w - uCamPos);

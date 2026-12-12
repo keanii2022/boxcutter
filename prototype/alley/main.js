@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createShatter, PIECE_COUNT, CUT_OPEN_MAX, SHATTER_POUR_SECONDS } from './shatter.js';
 import {
   RIPPLE_SLOTS,
-  quadVertex, studioEnvFragment, gooFragment, compositeFragment, flecksVertex, flecksFragment,
+  quadVertex, studioEnvFragment, gooFragment, compositeFragment, promoBlurFragment, flecksVertex, flecksFragment,
 } from './goo-shaders.js';
 import { createSpring, tuneSpring, stepSpring } from './springs.js';
 import { createSound } from './sound.js';
@@ -205,6 +205,51 @@ const rectGeometry = new THREE.PlaneGeometry(2, 2);
 const rectPositions = rectGeometry.attributes.position;
 const vec4Array = (count) => Array.from({ length: count }, () => new THREE.Vector4());
 
+// --- The promo plays behind the box, so the first screen says what this is before anyone scrolls.
+const promo = document.createElement('video');
+promo.className = 'promo-source';
+promo.src = 'media/promo/jack-promo-bg.mp4';
+promo.muted = true;
+promo.loop = true;
+promo.playsInline = true;
+promo.preload = 'auto';
+// iOS only autoplays inline when these are attributes, not just properties.
+promo.setAttribute('muted', '');
+promo.setAttribute('playsinline', '');
+promo.setAttribute('aria-hidden', 'true');
+document.body.appendChild(promo);
+const PROMO_ASPECT = 720 / 1280;
+// Reduced motion: hold the first caption frame instead of playing.
+const PROMO_STILL_AT = 1.2;
+const promoSoft = new THREE.WebGLRenderTarget(90, 160, { depthBuffer: false });
+const promoUniforms = {
+  uVideo: { value: new THREE.VideoTexture(promo) },
+  uVideoSoft: { value: promoSoft.texture },
+  uVideoOn: { value: 0 },
+  uVideoRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uVideoFill: { value: new THREE.Vector4(0, 0, 1, 1) },
+};
+const promoSoftScene = new THREE.Scene();
+promoSoftScene.add(fullscreenQuad(new THREE.ShaderMaterial({
+  uniforms: { uVideo: promoUniforms.uVideo, uStep: { value: new THREE.Vector2(2 / 720, 2 / 1280) } },
+  vertexShader: quadVertex, fragmentShader: promoBlurFragment, depthTest: false, depthWrite: false,
+})));
+let promoReady = false;
+let promoWanted = true;
+const playPromo = () => {
+  if (!reducedMotion && promoWanted && promo.paused) promo.play().catch(() => {});
+};
+if (reducedMotion) {
+  promo.addEventListener('loadedmetadata', () => { promo.currentTime = PROMO_STILL_AT; }, { once: true });
+  promo.addEventListener('seeked', () => { promoReady = true; }, { once: true });
+} else {
+  promo.addEventListener('playing', () => { promoReady = true; });
+  playPromo();
+  // Low Power Mode blocks muted autoplay on iPhone; the first tap (the way in) starts it instead.
+  window.addEventListener('pointerdown', playPromo, { capture: true });
+  window.addEventListener('keydown', playPromo, { capture: true });
+}
+
 const goo = {
   uEnvMap: { value: envTarget.texture },
   uTime: { value: 0 },
@@ -244,6 +289,8 @@ const goo = {
   uPieceGlow: { value: 0 },
   uPieceRot: { value: Array.from({ length: PIECE_COUNT }, () => new THREE.Matrix3()) },
   uEmber: { value: 0 },
+  uGooSize: { value: new THREE.Vector2(1, 1) },
+  ...promoUniforms,
 };
 const gooScene = new THREE.Scene();
 const gooMesh = new THREE.Mesh(rectGeometry, new THREE.ShaderMaterial({
@@ -270,6 +317,7 @@ const composite = {
   uSeamA: { value: new THREE.Vector2() },
   uSeamB: { value: new THREE.Vector2() },
   uSeamLight: { value: 0 },
+  ...promoUniforms,
 };
 const overlayScene = new THREE.Scene();
 overlayScene.add(fullscreenQuad(new THREE.ShaderMaterial({
@@ -333,6 +381,7 @@ let raymarchDpr = fixedRaymarchDpr || RAYMARCH_DPR.start;
 function sizeGooTarget() {
   gooTarget.setSize(Math.max(1, Math.round(window.innerWidth * raymarchDpr)), Math.max(1, Math.round(window.innerHeight * raymarchDpr)));
   goo.uPixelAngle.value = (2 * halfFovTan) / gooTarget.height;
+  goo.uGooSize.value.set(gooTarget.width, gooTarget.height);
 }
 
 // Everything the raymarch and flecks derive from the camera; the dive moves it every frame.
@@ -2202,12 +2251,17 @@ function frame(now) {
   if (entry.open) followBoxForEntry();
   fitRaymarchRect();
   updateFloor();
+  placePromo(t, dt);
   if (!boxShown()) {
     composite.uShadowCenter.value.copy(jackSpot);
     composite.uShadowRadius.value = boxSize * 0.55;
     composite.uShadowStrength.value = 0.55 + 0.15 * ease(room.value);
   }
 
+  if (promoUniforms.uVideoOn.value > 0) {
+    renderer.setRenderTarget(promoSoft);
+    renderer.render(promoSoftScene, passCamera);
+  }
   renderer.setRenderTarget(gooTarget);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
@@ -2220,6 +2274,65 @@ function frame(now) {
     renderer.clearDepth();
     renderer.render(jackScene, camera);
   }
+}
+
+// Fades in once frames arrive and out as the box pours away; a slow breathe and a little cursor
+// parallax keep it from reading as a flat wallpaper. Wide screens get it as a tall panel beside the
+// box. Everywhere else it is centred, sized so its captions fit between the top bar and the headline
+// (edge to edge on most phones, smaller on short ones), over a soft copy of itself.
+const PROMO_PANEL = { height: 0.9, besideFrom: 1.2, x: 0.76 };
+// Where the captions sit in the promo, as fractions of its height from the bottom.
+const PROMO_CAPTION = { top: 0.955, bottom: 0.815 };
+const PROMO_GAP_PX = 8;
+const promoRoom = { at: -Infinity, top: 0, bottom: 0 };
+function measurePromoRoom(now) {
+  // The headline is placed by script and fonts swap in late, so re-measure twice a second.
+  if (now - promoRoom.at < 500) return;
+  promoRoom.at = now;
+  const portal = document.getElementById('portal-link');
+  promoRoom.top = Math.max(document.getElementById('intro').getBoundingClientRect().bottom, portal ? portal.getBoundingClientRect().bottom : 0);
+  promoRoom.bottom = yoursLine.getBoundingClientRect().top;
+}
+function placePromo(t, dt) {
+  const shown = boxShown() ? 1 - ease(between(pourP, [0, 0.3])) : 0;
+  const goal = promoReady ? shown : 0;
+  const on = promoUniforms.uVideoOn;
+  on.value += (goal - on.value) * Math.min(1, dt * 2);
+  if (goal === 0 && on.value < 0.003) on.value = 0;
+  // Keyed on whether it should show, not on frames having arrived, or it would pause itself before playing.
+  const want = shown > 0 || on.value > 0;
+  if (want !== promoWanted) {
+    promoWanted = want;
+    if (want) playPromo();
+    else promo.pause();
+  }
+  if (on.value === 0) return;
+
+  const breathe = reducedMotion ? 1.02 : 1.02 + 0.025 * (0.5 + 0.5 * Math.sin(t * 0.21));
+  const driftX = reducedMotion ? 0 : (0.5 - cursorX / window.innerWidth) * 0.012;
+  const driftY = reducedMotion ? 0 : (cursorY / window.innerHeight - 0.5) * 0.008;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const aspect = vw / vh;
+  const rect = promoUniforms.uVideoRect.value;
+  const fill = promoUniforms.uVideoFill.value;
+  const coverH = Math.max(1, aspect / PROMO_ASPECT) * breathe;
+  const fillH = Math.max(coverH, 1);
+  fill.set((1 - (fillH * PROMO_ASPECT) / aspect) / 2 - driftX * 2, (1 - fillH) / 2 - driftY * 2, (fillH * PROMO_ASPECT) / aspect, fillH);
+  if (aspect >= PROMO_PANEL.besideFrom) {
+    const h = PROMO_PANEL.height * breathe;
+    const w = (h * PROMO_ASPECT) / aspect;
+    rect.set(PROMO_PANEL.x - w / 2 + driftX, (1 - h) / 2 + driftY, w, h);
+    return;
+  }
+  measurePromoRoom(performance.now());
+  const room = promoRoom.bottom - promoRoom.top - 2 * PROMO_GAP_PX;
+  const captionSpan = PROMO_CAPTION.top - PROMO_CAPTION.bottom;
+  const hPx = Math.max(vh * 0.5, Math.min(coverH * vh, room / captionSpan));
+  const topPx = promoRoom.top + PROMO_GAP_PX - (1 - PROMO_CAPTION.top) * hPx;
+  const h = hPx / vh;
+  const w = (h * PROMO_ASPECT) / aspect;
+  rect.set((1 - w) / 2 + driftX, 1 - topPx / vh - h + driftY, w, h);
 }
 
 // The way in zooms the whole canvas around the box, so it needs to know where the box is on screen.
@@ -2427,6 +2540,8 @@ function start() {
 function stop() {
   cancelAnimationFrame(frameHandle);
   frameHandle = 0;
+  promoWanted = false;
+  promo.pause();
 }
 // The hum carries on past the box so the page never goes dead quiet, just a little softer.
 const AURA_PAST_BOX = 0.75;
