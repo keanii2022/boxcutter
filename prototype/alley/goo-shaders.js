@@ -41,13 +41,13 @@ vec3 wallScreen(float tile, vec2 v, float bias) {
   vec2 vc = clamp(v, vec2(0.004, 0.002), vec2(0.996, 0.998));
   vec2 atlas = vec2((tile + vc.x) / 3.0, vc.y);
   // Only the very darkest grey is pulled down, so the app's grey cards still read like a lit phone.
-  vec3 screen = max(texture2D(uVideo, atlas, bias).rgb - 0.025, 0.0) * 1.2 * e.x * e.y;
+  vec3 screen = max(texture2D(uVideo, atlas, bias).rgb - 0.02, 0.0) * 1.5 * e.x * e.y;
   // The app screens sit back a little so the page's own words over them stay easy to read.
   screen *= mix(0.9, 1.0, smoothstep(0.78, 0.81, v.y));
   // Distance from the phone itself (not the whole tile), so the glow hugs the phone instead of lighting a flat panel.
   vec2 outside = max(max(vec2(0.07, 0.03) - v, v - vec2(0.93, 0.77)), 0.0) * vec2(1.0, 0.5625);
   vec3 blur = texture2D(uVideo, atlas, bias + 7.0).rgb;
-  vec3 spill = blur * exp(-length(outside) * 9.0) * 0.35;
+  vec3 spill = blur * exp(-length(outside) * 7.0) * 0.6;
   return screen + spill;
 }
 // What a ray from inside the room sees on the walls; t is the hit distance (1e9 for none).
@@ -148,9 +148,8 @@ void main() {
   vec3 dir = vec3(cos(theta) * cos(phi), sin(theta), cos(theta) * sin(phi));
 
   vec3 col = mix(vec3(0.004), vec3(0.012, 0.012, 0.014), smoothstep(-0.3, 0.6, dir.y));
-  // The key fades out over a wide margin: a crisp edge gets squeezed into a thin bright line
-  // wherever a rounded corner turns toward the camera.
-  col += vec3(1.0, 0.82, 0.64) * 5.0 * softbox(dir, normalize(vec3(-0.75, 0.45, 0.55)), vec2(0.42, 0.26), 0.32);
+  // A narrow, fairly crisp key reads as one clean streak of shine; a wide soft one smeared into a beige blur.
+  col += vec3(1.0, 0.94, 0.88) * 3.2 * softbox(dir, normalize(vec3(-0.75, 0.45, 0.55)), vec2(0.36, 0.1), 0.12);
   col += vec3(1.0, 0.95, 0.9) * 2.2 * softbox(dir, normalize(vec3(0.0, 0.85, 0.5)), vec2(1.0, 0.16), 0.2);
   // Nothing bright sits on the horizon: a vertical corner mirrors exactly that band, squeezed
   // into a thin line that reads as a seam. Side panels and the front wash hang higher, so they

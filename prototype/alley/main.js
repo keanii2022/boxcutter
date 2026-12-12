@@ -24,9 +24,13 @@ const BOX_DISTANCE = 3.2;
 const BOX_SCREEN_Y_FROM_TOP = 0.42;
 // Edge length share; the yawed box shows two faces, so its silhouette is ~47% of the screen.
 const BOX_SCREEN_WIDTH_SHARE = 0.42;
+// Smaller on any portrait screen, so the back wall's screen still reads around it.
+const BOX_SCREEN_WIDTH_SHARE_PORTRAIT = 0.3;
 // On tall screens the box opens this share of the screen lower, nearer the middle; the camera
 // eases it back up during the pour so Jack and his card fit under the layout above.
 const OPENING_DROP = 0.08;
+// Narrower than this is a tall phone, which gets its own booth and a smaller box. Tablets stay wide.
+const PHONE_MAX_ASPECT = 0.7;
 // Floor sits this many box sizes below the box center.
 const FLOOR_DROP = 1.25;
 const HINT_DELAY_MS = 4000;
@@ -37,7 +41,7 @@ const KEY_LIGHT_DIRECTION = new THREE.Vector3(-0.75, 0.45, 0.55).normalize();
 const BACKLIGHT_DIRECTION = new THREE.Vector3(0.85, 0.15, -0.45).normalize();
 const PHYSICS_STEP = 1 / 120;
 // Raymarch pixel density in CSS pixels, stepped down when frames run long. The composite stays sharp.
-const RAYMARCH_DPR = { start: 1.25, min: 0.75, max: 1.5, step: 0.125 };
+const RAYMARCH_DPR = { start: 1.5, min: 1, max: 2, step: 0.125 };
 const LONG_PRESS_SECONDS = 0.4;
 const JAB_INTERVAL = 0.6;
 const JACK_TOP_MODEL = 0.38;
@@ -540,7 +544,7 @@ function layout() {
 
   const viewWidth = 2 * BOX_DISTANCE * halfFovTan * camera.aspect;
   const viewHeight = 2 * BOX_DISTANCE * halfFovTan;
-  boxSize = Math.min(viewWidth * BOX_SCREEN_WIDTH_SHARE, viewHeight * 0.26);
+  boxSize = Math.min(viewWidth * (camera.aspect < 1 ? BOX_SCREEN_WIDTH_SHARE_PORTRAIT : BOX_SCREEN_WIDTH_SHARE), viewHeight * 0.26);
   goo.uScale.value = boxSize;
   composite.uFloorY.value = anchor.y - boxSize * FLOOR_DROP;
   openingLift = (camera.aspect < 0.75 ? OPENING_DROP : 0) * 2 * BOX_DISTANCE * halfFovTan;
@@ -1645,23 +1649,24 @@ window.addEventListener('resize', () => { yoursLineY = null; });
 // Follow the box's top edge, smoothed so its idle sway doesn't make the words jiggle.
 function placeYoursLine() {
   boxTop.copy(goo.uCenter.value).addScaledVector(cameraUp, boxSize).project(camera);
-  const y = ((1 - boxTop.y) / 2) * window.innerHeight;
+  // On a tall phone the small box sits low enough that following it would put the line over the back
+  // screen, so there it stays up under the header, above the booth.
+  const follow = ((1 - boxTop.y) / 2) * window.innerHeight;
+  const y = camera.aspect < PHONE_MAX_ASPECT ? Math.min(follow, window.innerHeight * YOURS_LINE_PHONE_TOP) : follow;
   yoursLineY = yoursLineY === null ? y : yoursLineY + (y - yoursLineY) * 0.04;
   yoursLine.style.top = `${yoursLineY.toFixed(1)}px`;
   boxTop.copy(goo.uCenter.value).project(camera);
   ghost.style.left = `${(((boxTop.x + 1) / 2) * window.innerWidth).toFixed(1)}px`;
   ghost.style.top = `${(((1 - boxTop.y) / 2) * window.innerHeight).toFixed(1)}px`;
 }
-// Under "This could be yours.": quick glimpses of what it does for different people, so anyone can
-// see themselves in it. Mostly businesses, with every third one someone who hasn't started yet
-// (good at something, or holding an idea). The line above takes turns with "For businesses and
-// individuals." Everything fades through. With reduced motion the first ones stay.
+// Under the landing line: quick glimpses of what Jack does for different businesses, so an owner can
+// see their own day in it. Everything fades through. With reduced motion the first one stays.
 const GLIMPSE_MS = 5600;
 const GLIMPSE_FADE_MS = 450;
-const STARTER_EVERY = 3;
 const YOURS_LINE_MS = 5000;
-// The landing line cycles through these in order.
-const YOURS_LINES = ['yours.future', 'yours.line', 'yours.price', 'yours.what', 'yours.who'];
+const YOURS_LINE_PHONE_TOP = 0.15;
+// The landing line stays on one message; more entries here would take turns.
+const YOURS_LINES = ['yours.price'];
 const YOURS_LINE_FADE_MS = 280;
 {
   const glimpse = yours.querySelector('.ask');
@@ -1678,13 +1683,7 @@ const YOURS_LINE_FADE_MS = 280;
     }
     return order;
   };
-  const business = shuffled(t('glimpses').length, true);
-  const starters = shuffled(t('glimpsesYou').length, false);
-  const order = [];
-  for (let b = 0, s = 0; b < business.length; ) {
-    if (order.length % STARTER_EVERY === STARTER_EVERY - 1) order.push(['glimpsesYou', starters[s++ % starters.length]]);
-    else order.push(['glimpses', business[b++]]);
-  }
+  const order = shuffled(t('glimpses').length, true).map((at) => ['glimpses', at]);
   let glimpseIndex = 0;
   const glimpseText = (index) => {
     const [list, at] = order[index];
@@ -1718,6 +1717,7 @@ const YOURS_LINE_FADE_MS = 280;
     // The first line ("Welcome to…") holds behind the entrance and gets its full turn once you're in.
     let yoursLineHeldUntil = 0;
     setInterval(() => {
+      if (YOURS_LINES.length < 2) return;
       if (entry.open) yoursLineHeldUntil = performance.now() + YOURS_LINE_MS * 0.9;
       if (performance.now() < yoursLineHeldUntil) return;
       if (document.hidden || yoursLine.style.opacity === '0.000') return;
@@ -2416,7 +2416,7 @@ function frame(now) {
 // side walls then angle out so that, level with the box, they reach boothWidth of the view's edges.
 // On a tall phone the back screen instead stands on the floor, phoneScreenHeight of the view tall, so
 // the box overlaps its lower half like a booth.
-const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneMaxAspect: 0.7, phoneScreenHeight: 0.4, phoneBoothWidth: 1.1, phoneSideScale: 1.1, phoneSideInset: 0.6 };
+const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneScreenHeight: 0.5, phoneBackGap: 2.0, phoneBoothWidth: 0.9, phoneSideScale: 1.05, phoneSideInset: 0 };
 // Where the captions sit in the promo, as fractions of its height from the bottom.
 const PROMO_CAPTION = { top: 0.955, bottom: 0.815 };
 const PROMO_GAP_PX = 10;
@@ -2452,7 +2452,10 @@ function placePromo(dt) {
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(homeFov / 2));
   const boxTopPx = vh * BOX_SCREEN_Y_FROM_TOP - (boxSize * 0.5 * vh) / (2 * BOX_DISTANCE * tanHalf);
   measurePromoGap(performance.now(), boxTopPx);
-  const depth = BOX_DISTANCE + boxSize * PROMO_ROOM.backGap;
+  // Only a tall phone gets the booth layout; on a squarer portrait screen like a tablet its short back
+  // screen would hide behind the box.
+  const phone = camera.aspect < PHONE_MAX_ASPECT;
+  const depth = BOX_DISTANCE + boxSize * (phone ? PROMO_ROOM.phoneBackGap : PROMO_ROOM.backGap);
   const captionSpan = PROMO_CAPTION.top - PROMO_CAPTION.bottom;
   const gapPx = promoGap.bottom - promoGap.top - 2 * PROMO_GAP_PX;
   const share = Math.min(PROMO_ROOM.screenHeight, Math.max(0.2, gapPx / vh / captionSpan));
@@ -2467,9 +2470,6 @@ function placePromo(dt) {
   // On a tall phone that would make the back screen fill the view and hide the side walls, so its
   // width is capped to leave the side walls room to show.
   const maxWidth = 2 * depth * tanHalf * camera.aspect * PROMO_ROOM.backMaxWidth;
-  // Only a tall phone gets the booth layout; on a squarer portrait screen like a tablet its short back
-  // screen would hide behind the box.
-  const phone = camera.aspect < PROMO_ROOM.phoneMaxAspect;
   const height = phone ? 2 * depth * tanHalf * PROMO_ROOM.phoneScreenHeight
     : Math.min(Math.max(share * 2 * depth * tanHalf, (captionY - composite.uFloorY.value) / captionMid), (maxWidth * 16) / 9);
   const bottom = phone ? composite.uFloorY.value : captionY - height * captionMid;
@@ -2479,7 +2479,7 @@ function placePromo(dt) {
   // A tall phone's view is so narrow that walls reaching its edges would sit almost edge-on, so there
   // they open wider, turning the side screens toward you.
   const boothWidth = phone ? PROMO_ROOM.phoneBoothWidth : PROMO_ROOM.boothWidth;
-  const splay = Math.atan2(Math.max(0, viewHalfAtBox * boothWidth - boothHalf), boxSize * PROMO_ROOM.backGap);
+  const splay = Math.atan2(Math.max(0, viewHalfAtBox * boothWidth - boothHalf), boxSize * (phone ? PROMO_ROOM.phoneBackGap : PROMO_ROOM.backGap));
   promoUniforms.uRoom.value.set(HOME_CAMERA.x, HOME_CAMERA.z - depth, boothHalf, composite.uFloorY.value);
   promoUniforms.uWallPanel.value.set(bottom, height, width, splay);
   // On a tall phone the side screens come forward and grow, so they frame the box like a booth.
