@@ -5,52 +5,25 @@
 import { LONG_CHAT_LINE, STARTER_LONG_LINE, BUILT_FOR } from './jack/facts.js';
 
 const GLIMPSES_EN = [
-  ['a barber', 'answers the phone mid-fade'], ['a food truck', "posts where it's parked"], ['a bakery', 'takes orders overnight'],
-  ['a realtor', 'calls leads back in minutes'], ['a dentist', 'fills cancelled slots'], ['a contractor', 'chases unpaid invoices'],
-  ['a solo shop', 'finds new customers by morning'], ['a plumber', 'books the 2am emergencies'], ['a law office', 'drafts the monthly newsletter'],
-  ['a gym', 'wins back members who stopped coming'], ['a landscaper', 'finds the streets worth flyering'], ['a nail salon', "confirms tomorrow's bookings"],
-  ['a mechanic', "texts when the car's ready"], ['a therapist', 'handles the reschedules'], ['a coffee shop', "writes the week's posts"],
-  ['a wedding planner', 'tracks vendor replies'], ['a photographer', 'pitches the wedding planners'], ['a tutor', 'fills open time slots'],
-  ['a candle maker', 'finds shops that would stock them'], ['a dog groomer', 'sends pickup reminders'], ['a roofer', 'follows up on every estimate'],
-  ['an accountant', 'writes the tax-season emails'], ['a restaurant', 'answers reviews overnight'], ['a property manager', 'finds owners who need a manager'],
-  ['a yoga studio', 'fills the empty classes'], ['a moving company', 'quotes jobs from photos'], ['a florist', 'takes the wedding orders'],
-  ['a tattoo artist', 'screens booking requests'], ['a cleaning crew', "plans the day's route"], ['a car dealer', 'calls back every test drive'],
-  ['a podcaster', "books next month's guests"], ['a nonprofit', 'thanks every donor by name'], ['a boutique', "tells regulars what's new"],
-  ['a commercial cleaner', 'covers no-show shifts'], ['a scaffolding crew', 'writes the cold-call script for builders'], ['a vending route', 'finds offices that want a machine'],
+  ['a barber', 'answers the phone mid-fade'], ['a bakery', 'takes orders overnight'], ['a realtor', 'calls leads back in minutes'],
+  ['a dentist', 'fills cancelled slots'], ['a contractor', 'chases unpaid invoices'], ['a solo shop', 'finds new customers by morning'],
+  ['a plumber', 'books the 2am emergencies'], ['a gym', 'wins back members who stopped coming'], ['a nail salon', "confirms tomorrow's bookings"],
+  ['a mechanic', "texts when the car's ready"], ['a therapist', 'handles the reschedules'], ['a wedding planner', 'tracks vendor replies'],
+  ['a tutor', 'fills open time slots'], ['a dog groomer', 'sends pickup reminders'], ['a roofer', 'follows up on every estimate'],
+  ['a restaurant', 'answers reviews overnight'], ['a yoga studio', 'fills the empty classes'], ['a moving company', 'quotes jobs from photos'],
+  ['a florist', 'takes the wedding orders'], ['a tattoo artist', 'screens booking requests'], ['a car dealer', 'calls back every test drive'],
+  ['a nonprofit', 'thanks every donor by name'], ['a boutique', "tells regulars what's new"], ['a commercial cleaner', 'covers no-show shifts'],
 ];
 
 const GLIMPSES_ES = [
-  ['un barbero', 'contesta el teléfono a medio corte'], ['una troca de comida', 'avisa dónde está estacionada'], ['una panadería', 'toma pedidos de madrugada'],
-  ['un agente inmobiliario', 'devuelve cada llamada en minutos'], ['un dentista', 'llena las citas canceladas'], ['un contratista', 'cobra las facturas pendientes'],
-  ['un negocio de una persona', 'consigue clientes nuevos para la mañana'], ['un plomero', 'agenda las emergencias de las 2am'], ['un despacho de abogados', 'escribe el boletín del mes'],
-  ['un gimnasio', 'recupera a los socios que dejaron de ir'], ['un jardinero', 'encuentra las calles donde vale la pena repartir volantes'], ['un salón de uñas', 'confirma las citas de mañana'],
-  ['un mecánico', 'avisa por mensaje cuando el carro está listo'], ['una terapeuta', 'maneja los cambios de cita'], ['una cafetería', 'escribe las publicaciones de la semana'],
-  ['una organizadora de bodas', 'sigue las respuestas de los proveedores'], ['un fotógrafo', 'les escribe a las organizadoras de bodas'], ['un tutor', 'llena los horarios libres'],
-  ['una tienda de velas', 'encuentra tiendas que venderían sus velas'], ['una estética canina', 'manda recordatorios para recoger'], ['un techador', 'da seguimiento a cada presupuesto'],
-  ['un contador', 'escribe los correos de temporada de impuestos'], ['un restaurante', 'contesta reseñas de noche'], ['un administrador de propiedades', 'encuentra dueños que buscan administrador'],
-  ['un estudio de yoga', 'llena las clases vacías'], ['una empresa de mudanzas', 'cotiza trabajos con fotos'], ['una florería', 'toma los pedidos de bodas'],
-  ['un tatuador', 'filtra las solicitudes de cita'], ['un equipo de limpieza', 'planea la ruta del día'], ['una agencia de autos', 'llama a cada quien que hizo prueba de manejo'],
-  ['un podcaster', 'agenda a los invitados del próximo mes'], ['una organización sin fines de lucro', 'agradece a cada donante por su nombre'], ['una boutique', 'les cuenta a sus clientas qué hay de nuevo'],
-  ['una empresa de limpieza comercial', 'cubre los turnos de quien no llega'], ['un equipo de andamios', 'escribe el guion de llamadas para constructoras'], ['una ruta de máquinas expendedoras', 'encuentra oficinas que quieren una máquina'],
-];
-
-// For people who aren't running a business yet: the good-at-it worker, the one with the idea.
-const GLIMPSES_YOU_EN = [
-  ['a great cook', 'turns weekend plates into a catering menu'], ['a stylist renting a chair', 'builds a client list of their own'],
-  ['a nurse with a side idea', 'turns it into a real plan'], ['a weekend baker', 'takes the first real orders'],
-  ['the handyman everyone calls', 'starts getting paid like a business'], ['a trainer at a big gym', 'signs clients directly'],
-  ['an artist with a following', 'opens a first shop'], ['a teacher with summers off', 'launches a tutoring business'],
-  ['someone with a notebook of ideas', 'picks the one to start'], ['a mechanic on someone else\'s clock', 'opens a bay of their own'],
-  ['a DJ playing friends\' parties', 'books paying gigs'], ['someone who sews for friends', 'starts taking paid orders'],
-];
-
-const GLIMPSES_YOU_ES = [
-  ['alguien que cocina increíble', 'convierte los platos del fin de semana en un menú de catering'], ['un estilista que renta silla', 'arma su propia lista de clientes'],
-  ['una enfermera con una idea aparte', 'la convierte en un plan real'], ['quien hornea los fines de semana', 'toma sus primeros pedidos de verdad'],
-  ['el que todos llaman para arreglar algo', 'empieza a cobrar como negocio'], ['un entrenador de gimnasia', 'consigue clientes propios'],
-  ['una artista con seguidores', 'abre su primera tienda'], ['una maestra con el verano libre', 'lanza su negocio de tutorías'],
-  ['alguien con una libreta de ideas', 'escoge la que va a empezar'], ['un mecánico que trabaja para otro', 'abre su propio taller'],
-  ['un DJ de fiestas de amigos', 'consigue eventos pagados'], ['alguien que cose para sus amigos', 'empieza a tomar pedidos pagados'],
+  ['un barbero', 'contesta el teléfono a medio corte'], ['una panadería', 'toma pedidos de madrugada'], ['un agente inmobiliario', 'devuelve cada llamada en minutos'],
+  ['un dentista', 'llena las citas canceladas'], ['un contratista', 'cobra las facturas pendientes'], ['un negocio de una persona', 'consigue clientes nuevos para la mañana'],
+  ['un plomero', 'agenda las emergencias de las 2am'], ['un gimnasio', 'recupera a los socios que dejaron de ir'], ['un salón de uñas', 'confirma las citas de mañana'],
+  ['un mecánico', 'avisa por mensaje cuando el carro está listo'], ['una terapeuta', 'maneja los cambios de cita'], ['una organizadora de bodas', 'sigue las respuestas de los proveedores'],
+  ['un tutor', 'llena los horarios libres'], ['una estética canina', 'manda recordatorios para recoger'], ['un techador', 'da seguimiento a cada presupuesto'],
+  ['un restaurante', 'contesta reseñas de noche'], ['un estudio de yoga', 'llena las clases vacías'], ['una empresa de mudanzas', 'cotiza trabajos con fotos'],
+  ['una florería', 'toma los pedidos de bodas'], ['un tatuador', 'filtra las solicitudes de cita'], ['una agencia de autos', 'llama a cada quien que hizo prueba de manejo'],
+  ['una organización sin fines de lucro', 'agradece a cada donante por su nombre'], ['una boutique', 'les cuenta a sus clientas qué hay de nuevo'], ['una empresa de limpieza comercial', 'cubre los turnos de quien no llega'],
 ];
 
 const en = {
@@ -58,7 +31,6 @@ const en = {
   'corner.h1': 'The small-business corner.',
   'glimpse.for': (v) => `for ${v.who}`,
   glimpses: GLIMPSES_EN,
-  glimpsesYou: GLIMPSES_YOU_EN,
   'yours.future': 'Welcome to the future of your business.',
   'yours.line': 'This could be yours.',
   'yours.price': 'A $250/mo hire for your business.',
@@ -267,7 +239,6 @@ const es = {
   'lang.button': 'English',
   'glimpse.for': (v) => `para ${v.who}`,
   glimpses: GLIMPSES_ES,
-  glimpsesYou: GLIMPSES_YOU_ES,
   'yours.future': 'Bienvenido al futuro de tu negocio.',
   'yours.price': 'Un empleado de $250 al mes para tu negocio.',
   'yours.what': 'Agentes y flujos de trabajo a la medida para pequeños negocios y personas.',
