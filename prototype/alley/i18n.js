@@ -154,11 +154,22 @@ function applyPage(animate) {
   }
 }
 
+// Links into the portal and the free tools carry the language, so the app opens in the one the
+// visitor picked here.
+function carryLangToApp() {
+  for (const link of document.querySelectorAll('a[href^="/portal"], a[href^="/tools"]')) {
+    const url = new URL(link.getAttribute('href'), location.origin);
+    url.searchParams.set('lang', lang);
+    link.setAttribute('href', url.pathname + url.search + url.hash);
+  }
+}
+
 export function setLang(next) {
   if (next === lang || !STRINGS[next]) return;
   lang = next;
   document.documentElement.lang = lang;
   applyPage(true);
+  carryLangToApp();
   for (const listener of listeners) listener(lang);
   window.bcTrack?.('language', lang);
 }
@@ -169,6 +180,7 @@ export function startLanguage() {
   readPageEnglish();
   document.documentElement.lang = lang;
   if (lang !== 'en') applyPage(false);
+  carryLangToApp();
   const button = document.createElement('button');
   button.id = 'lang';
   button.type = 'button';
