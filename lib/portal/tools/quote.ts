@@ -65,7 +65,28 @@ export interface QuoteFrom {
   email: string;
 }
 
-export const LIMITS = { name: 80, business: 80, phone: 30, email: 120, description: 160, notes: 1000, amount: 14 } as const;
+/**
+ * How the owner's quotes look, set once and carried by every quote (saved ones too).
+ * Fine-tune fields left out mean "whatever the template does".
+ */
+export interface QuoteLook {
+  /** A template id; one this page doesn't know (a newer link on an older page) falls back to the default. */
+  template?: string;
+  /** "#rrggbb" */
+  accent?: string;
+  align?: 'start' | 'center';
+  /** Where the phone/license/address line sits. */
+  details?: 'top' | 'bottom';
+  /** A small data URL. Stays on this device and in the printout; too big to ride in a link. */
+  logo?: string;
+  phone?: string;
+  license?: string;
+  address?: string;
+  website?: string;
+}
+
+export const LIMITS = { name: 80, business: 80, phone: 30, email: 120, description: 160, notes: 1000, amount: 14, license: 40, address: 120, website: 80 } as const;
+export const isAccent = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 export const DEFAULT_VALID_DAYS = 30;
 /** Past this a text gets split or cut off by some phones; email and PDF have no such limit. */
 export const LONG_TEXT = 1500;
@@ -263,6 +284,15 @@ export const discountLabel = (t: Totals, lang: Lang = getLang()) => {
   const word = pick(lang, 'Discount', 'Descuento');
   return t.discountPct === null ? word : `${word} (${percentLabel(t.discountPct, lang)})`;
 };
+
+/** "(555) 010-0000" for a US number in any format; anything else as typed. */
+export function displayPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  const local = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
+  const international = raw.trim().startsWith('+') && !digits.startsWith('1');
+  if (local.length !== 10 || international) return raw.trim();
+  return `(${local.slice(0, 3)}) ${local.slice(3, 6)}-${local.slice(6)}`;
+}
 
 /** The "reply YES" line, naming the owner when there's a name to call. */
 export function bookLine(from: QuoteFrom, lang: Lang = getLang()): string {

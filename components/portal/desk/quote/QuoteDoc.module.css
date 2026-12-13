@@ -1,0 +1,164 @@
+/* The quote document: a shared skeleton, then one section per template.
+   Each template sets its own type, spacing and shape; --accent (and --on-accent for text on it) come from the template or fine-tuning. */
+
+/* ---------- Skeleton ---------- */
+.doc {
+  --ink: #17181c; --ink-2: #5d6068; --rule: #e6e7ea; --paper: #fff;
+  --accent-ink: color-mix(in srgb, var(--accent) 82%, #000);
+  --tint: color-mix(in srgb, var(--accent) 9%, var(--paper));
+  --pad-x: 20px;
+  position: relative; overflow: hidden; display: grid; gap: 18px; padding: 26px var(--pad-x) 22px;
+  border-radius: var(--p-radius-l); background: var(--paper); color: var(--ink);
+  font-family: var(--p-font); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere;
+  box-shadow: 0 22px 60px -28px var(--p-orange-glow);
+  animation: doc-in var(--p-slow) var(--p-spring) both;
+}
+@keyframes doc-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+.doc p { margin: 0; }
+
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brandText { min-width: 0; }
+.logo { display: block; flex-shrink: 0; width: auto; height: auto; max-width: 112px; max-height: 48px; object-fit: contain; }
+.business { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+.sender { margin-top: 4px !important; font-size: 13px; color: var(--ink-2); }
+.details { display: flex; flex-wrap: wrap; column-gap: 10px; margin-top: 4px !important; font-size: 12.5px; color: var(--ink-2); }
+.details span + span::before { content: "·"; margin-right: 10px; opacity: 0.6; }
+.number { display: grid; justify-items: end; gap: 4px; flex-shrink: 0; text-align: right; }
+.number strong { font: 700 15px/1 var(--p-mono); }
+.label { display: block; font: 700 10px/1.4 var(--p-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-ink); }
+
+.meta { display: grid; grid-template-columns: 1fr auto; gap: 16px; color: var(--ink-2); }
+.meta .label { margin-bottom: 3px; }
+.strong { color: var(--ink); font-weight: 650; font-size: 15px; }
+.dates { text-align: right; }
+.dates .label:not(:first-child) { margin-top: 8px; }
+
+.items { display: grid; }
+.itemsHead, .item { display: grid; grid-template-columns: 1fr auto; gap: 14px; }
+.itemsHead { font: 700 10px/1.4 var(--p-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+.item small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-2); }
+.amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.totals { display: grid; gap: 6px; margin: 0; justify-self: end; min-width: min(62%, 300px); }
+.totals div { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; color: var(--ink-2); }
+.totals dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--ink); }
+.total dt, .total dd { color: inherit; }
+.deposit dt, .deposit dd { color: var(--accent-ink) !important; font-weight: 600; }
+
+.small { font-size: 12.5px; color: var(--ink-2); }
+.notes p { margin-top: 4px !important; white-space: pre-wrap; color: var(--ink-2); }
+.foot { display: grid; gap: 6px; }
+
+/* Fine-tune: header centered. */
+.doc[data-align="center"] .head { flex-direction: column; align-items: center; text-align: center; }
+.doc[data-align="center"] .brand { flex-direction: column; gap: 10px; }
+.doc[data-align="center"] .details { justify-content: center; }
+.doc[data-align="center"] .number { justify-items: center; text-align: center; }
+
+/* ---------- Clean: Swiss minimal. One typeface, lots of air, a single accent tick. ---------- */
+.clean {
+  --pad-x: 24px; --rule: #ececef;
+  gap: 26px; padding-block: 34px 28px;
+  font-family: var(--font-space-grotesk), var(--p-font);
+}
+.clean::before { content: ""; position: absolute; top: 0; left: var(--pad-x); width: 28px; height: 4px; background: var(--accent); }
+.clean[data-align="center"]::before { left: calc(50% - 14px); }
+.clean .business { font-size: 22px; font-weight: 500; letter-spacing: -0.035em; }
+.clean .label, .clean .itemsHead {
+  font: 500 10.5px/1.4 var(--font-space-grotesk), var(--p-font); letter-spacing: 0.14em; color: var(--ink-2);
+}
+.clean .number strong { font: 400 17px/1 var(--font-space-grotesk), var(--p-font); letter-spacing: -0.01em; }
+.clean .strong { font-weight: 500; }
+.clean .itemsHead { padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
+.clean .item { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.clean .totals { gap: 8px; }
+.clean .total { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--ink); color: var(--ink); }
+.clean .total dt { font-size: 13px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; }
+.clean .total dd { font-size: 28px; font-weight: 400; letter-spacing: -0.03em; line-height: 1; }
+.clean .foot { padding-top: 16px; border-top: 1px solid var(--rule); }
+
+/* ---------- Bold: poster. A full-bleed color band, heavy type, black blocks. ---------- */
+.bold {
+  --pad-x: 20px; --rule: #dedfe3;
+  padding: 0 0 24px; border-radius: 8px; gap: 20px;
+  font-family: var(--font-space-grotesk), var(--p-font);
+}
+.bold > :not(.head) { margin-inline: var(--pad-x); }
+.bold .head { padding: 26px var(--pad-x) 22px; background: var(--accent); color: var(--on-accent); align-items: flex-end; }
+.bold .business { font-size: 30px; font-weight: 700; line-height: 0.95; letter-spacing: -0.02em; text-transform: uppercase; }
+.bold .sender, .bold .details { color: inherit; opacity: 0.85; }
+.bold .head .label { color: inherit; opacity: 0.85; }
+.bold .number strong { font: 700 20px/1 var(--font-space-mono), var(--p-mono); }
+.bold .logo { padding: 6px; border-radius: 6px; background: #fff; }
+.bold .label { font-family: var(--font-space-mono), var(--p-mono); color: var(--ink); }
+.bold .strong { font-size: 17px; font-weight: 700; }
+.bold .itemsHead { padding: 9px 12px; background: var(--ink); color: #fff; font-family: var(--font-space-mono), var(--p-mono); }
+.bold .item { padding: 13px 12px; border-bottom: 1px solid var(--rule); font-weight: 600; }
+.bold .item small { font-weight: 400; }
+.bold .item:last-child { border-bottom: 2px solid var(--ink); }
+.bold .totals { min-width: min(70%, 320px); }
+.bold .total { margin-top: 6px; padding: 14px 14px; background: var(--ink); color: #fff; }
+.bold .total dt { font: 700 11px/1 var(--font-space-mono), var(--p-mono); letter-spacing: 0.14em; text-transform: uppercase; }
+.bold .total dd { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: #fff; }
+.bold .deposit { padding: 9px 12px; border: 2px solid var(--accent); }
+
+/* ---------- Classic: a letterhead. Serif, cream stock, ruled ledger, double rules. ---------- */
+.classic {
+  --pad-x: 26px; --paper: #fbf8f1; --ink: #1d1b18; --ink-2: #5e5a52; --rule: #e3ddd0;
+  gap: 20px; padding-block: 32px 28px; border-radius: 6px;
+  font-family: var(--font-fraunces), Georgia, serif; font-size: 14.5px;
+}
+.classic .head { padding-bottom: 18px; border-bottom: 3px double var(--accent); }
+.classic .business { font-size: 19px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-ink); }
+.classic .sender { font-style: italic; }
+.classic .details { font-size: 12px; letter-spacing: 0.02em; }
+.classic .label { font: italic 400 13px/1.4 var(--font-fraunces), Georgia, serif; letter-spacing: 0; text-transform: none; color: var(--accent-ink); }
+.classic .number { display: flex; align-items: baseline; gap: 8px; }
+.classic .number .label { font-style: normal; font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); }
+.classic .number strong { font: 600 15px/1 var(--font-fraunces), Georgia, serif; letter-spacing: 0.04em; }
+.classic .strong { font-weight: 600; font-size: 16px; }
+.classic .itemsHead {
+  padding: 7px 0; border-block: 1px solid var(--ink);
+  font: 600 10.5px/1.4 var(--font-fraunces), Georgia, serif; letter-spacing: 0.16em; color: var(--ink);
+}
+.classic .item { padding: 11px 0; border-bottom: 1px dotted #bdb5a3; }
+.classic .item small { font-style: italic; }
+.classic .total { margin-top: 4px; padding: 8px 0 6px; border-top: 1px solid var(--ink); border-bottom: 3px double var(--ink); color: var(--ink); }
+.classic .total dt { font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; }
+.classic .total dd { font-size: 19px; font-weight: 600; }
+.classic .deposit dt, .classic .deposit dd { font-style: italic; font-weight: 400; }
+.classic .foot { padding-top: 14px; border-top: 1px solid var(--rule); text-align: center; }
+.classic .foot .details { justify-content: center; }
+.classic .small { font-style: italic; }
+
+/* ---------- Warm: friendly. Soft rounded panels, a serif name, the total in a pill. ---------- */
+.warm {
+  --pad-x: 16px; --ink-2: #66605b;
+  gap: 16px; padding-block: 16px 22px; border-radius: 28px;
+  font-family: var(--font-space-grotesk), var(--p-font);
+}
+.warm .head { padding: 18px 16px; border-radius: 20px; background: var(--tint); align-items: center; }
+.warm .business { font: 600 23px/1.1 var(--font-fraunces), Georgia, serif; letter-spacing: -0.01em; color: var(--accent-ink); }
+.warm .logo { max-height: 52px; padding: 6px; border-radius: 14px; background: #fff; }
+.warm .label { font: 600 11.5px/1.4 var(--font-space-grotesk), var(--p-font); letter-spacing: 0.02em; text-transform: none; color: var(--accent-ink); }
+.warm .number strong { font: 600 16px/1 var(--font-space-grotesk), var(--p-font); }
+.warm .meta { padding: 4px 4px 0; }
+.warm .strong { font: 600 18px/1.25 var(--font-fraunces), Georgia, serif; }
+.warm .itemsHead { padding: 0 12px 8px; font: 600 11.5px/1.4 var(--font-space-grotesk), var(--p-font); letter-spacing: 0.02em; text-transform: none; }
+.warm .item { padding: 12px; border-radius: 14px; }
+.warm .item:nth-child(odd) { background: #f7f5f2; }
+.warm .totals { gap: 8px; padding-right: 4px; }
+.warm .total { margin-top: 4px; padding: 11px 18px; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
+.warm .total dd { font-size: 19px; font-weight: 700; color: inherit; }
+.warm .deposit { padding: 9px 18px; border-radius: 999px; background: var(--tint); }
+.warm .notes { padding: 14px 16px; border-radius: 18px; background: #f7f5f2; }
+.warm .foot { padding: 4px 4px 0; }
+
+@media print {
+  .doc {
+    max-width: 720px; margin: 0 auto; box-shadow: none; animation: none;
+    font-size: 12pt; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+  .item { break-inside: avoid; }
+}

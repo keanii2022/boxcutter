@@ -164,6 +164,7 @@ export interface PortalState {
     quoteItems?: import('./tools/quote').SavedItem[];
     /** The owner's number, so a customer opening a quote link can tap Yes to text it back. */
     quotePhone?: string;
+    quoteLook?: import('./tools/quote').QuoteLook;
     reviewCard?: import('./tools/reviewCard').ReviewCard;
     idea?: import('./tools/idea').IdeaPlan;
     replies?: import('./replies').ReplyDraft;

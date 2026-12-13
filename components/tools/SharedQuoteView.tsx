@@ -44,7 +44,7 @@ export function SharedQuoteView() {
     );
   }
 
-  const { quote, from, column, phone } = opened.shared;
+  const { quote, from, column, phone, look } = opened.shared;
   const lang = quoteLang(quote);
   const say = (en: string, es: string) => (lang === 'es' ? es : en);
   const title = docTitle(quote, lang).toLowerCase();
@@ -65,7 +65,7 @@ export function SharedQuoteView() {
           ? say(`${sender} sent you ${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title}`, `${sender} te mandó ${article} ${title}`)
           : say(`You got ${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title}`, `Te llegó ${article} ${title}`)}
       </p>
-      <QuoteDoc quote={quote} from={from} column={column} />
+      <QuoteDoc quote={quote} from={from} column={column} look={look} />
       <div className={s.actions}>
         {yesHref ? (
           <a className={s.yes} href={yesHref}>{say('Yes, book it', 'Sí, agendar')}</a>

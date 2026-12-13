@@ -1,15 +1,17 @@
+import type { CSSProperties } from 'react';
 import { useLang } from '@/lib/portal/lang';
 import {
-  bookLine, discountLabel, docTitle, estimateLine, filledItems, formatDate, formatMoney, percentLabel, priceLine, quoteLang, replyYesOn,
-  totalsOf, validUntil, type Quote, type QuoteFrom,
+  bookLine, discountLabel, displayPhone, docTitle, estimateLine, filledItems, formatDate, formatMoney, percentLabel, priceLine, quoteLang,
+  replyYesOn, totalsOf, validUntil, type Quote, type QuoteFrom, type QuoteLook,
 } from '@/lib/portal/tools/quote';
-import s from './Quote.module.css';
+import { inkOn, templateOf } from './templates';
+import s from './QuoteDoc.module.css';
 
 /**
- * The quote as the customer sees it: paper-white on screen, and the only thing on the page when printed.
+ * The quote as the customer sees it, in the owner's template, and the only thing on the page when printed.
  * Always in the language the quote was made in, whatever the owner's screen is set to.
  */
-export function QuoteDoc({ quote, from, column }: { quote: Quote; from: QuoteFrom; column: string }) {
+export function QuoteDoc({ quote, from, column, look = {} }: { quote: Quote; from: QuoteFrom; column: string; look?: QuoteLook }) {
   // Subscribes to switches, so an older quote with no saved language follows the screen.
   useLang();
   const lang = quoteLang(quote);
@@ -20,71 +22,103 @@ export function QuoteDoc({ quote, from, column }: { quote: Quote; from: QuoteFro
   const heading = from.business || from.owner;
   const sender = [from.business ? from.owner : '', from.email].filter(Boolean).join(' · ');
 
+  const template = templateOf(look.template);
+  const accent = look.accent ?? template.accent;
+  const align = look.align ?? template.align;
+  const detailsAt = look.details ?? template.details;
+  const license = look.license?.trim() ?? '';
+  const details = [
+    look.phone?.trim() ? displayPhone(look.phone) : '',
+    // Owners type "Lic. 1234", "CSLB #1234" or just "1234"; only a bare number needs the word.
+    license && (/^\W*\d/.test(license) ? `Lic. ${license}` : license),
+    look.address?.trim() ?? '',
+    look.website?.trim() ?? '',
+  ].filter(Boolean);
+  const detailLine = details.length > 0 && (
+    <p className={s.details}>{details.map((d) => <span key={d}>{d}</span>)}</p>
+  );
+
   return (
-    <article className={s.doc} aria-label={`${title} ${quote.number}`}>
-      <header className={s.docHead}>
-        <div>
-          {heading && <h2 className={s.docBusiness}>{heading}</h2>}
-          {sender && <p className={s.docSender}>{sender}</p>}
+    <article
+      className={`${s.doc} ${template.className}`}
+      data-align={align}
+      style={{ '--accent': accent, '--on-accent': inkOn(accent) } as CSSProperties}
+      aria-label={`${title} ${quote.number}`}
+    >
+      <header className={s.head}>
+        <div className={s.brand}>
+          {/* A data URL the owner uploaded; next/image has nothing to optimize here. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {look.logo && <img className={s.logo} src={look.logo} alt="" />}
+          <div className={s.brandText}>
+            {heading && <h2 className={s.business}>{heading}</h2>}
+            {sender && <p className={s.sender}>{sender}</p>}
+            {detailsAt === 'top' && detailLine}
+          </div>
         </div>
-        <div className={s.docNumber}>
-          <span className={s.docLabel}>{title}</span>
+        <div className={s.number}>
+          <span className={s.label}>{title}</span>
           <strong>{quote.number || say('Draft', 'Borrador')}</strong>
         </div>
       </header>
 
-      <div className={s.docMeta}>
+      <div className={s.meta}>
         <div>
-          <span className={s.docLabel}>{say('For', 'Para')}</span>
-          <p className={s.docStrong}>{name.trim()}</p>
+          <span className={s.label}>{say('For', 'Para')}</span>
+          <p className={s.strong}>{name.trim()}</p>
           {phone.trim() && <p>{phone.trim()}</p>}
           {email.trim() && <p>{email.trim()}</p>}
         </div>
-        <div className={s.docDates}>
-          <span className={s.docLabel}>{say('Date', 'Fecha')}</span>
+        <div className={s.dates}>
+          <span className={s.label}>{say('Date', 'Fecha')}</span>
           <p>{formatDate(quote.updatedAt, lang)}</p>
-          <span className={s.docLabel}>{say('Good until', 'Vigente hasta')}</span>
+          <span className={s.label}>{say('Good until', 'Vigente hasta')}</span>
           <p>{formatDate(validUntil(quote), lang)}</p>
         </div>
       </div>
 
-      <div className={s.docItems} role="table" aria-label={say(`${title} lines`, `${title}: líneas`)}>
-        <div className={s.docItemsHead} role="row">
+      <div className={s.items} role="table" aria-label={say(`${title} lines`, `${title}: líneas`)}>
+        <div className={s.itemsHead} role="row">
           <span role="columnheader">{column}</span>
           <span role="columnheader">{say('Amount', 'Importe')}</span>
         </div>
         {filledItems(quote).map((item) => {
           const { each, amount } = priceLine(item, lang);
           return (
-            <div key={item.id} className={s.docItem} role="row">
+            <div key={item.id} className={s.item} role="row">
               <span role="cell">
                 {item.description.trim()}
                 {each && <small>{each}</small>}
               </span>
-              <span role="cell" className={s.docAmount}>{amount}</span>
+              <span role="cell" className={s.amount}>{amount}</span>
             </div>
           );
         })}
       </div>
 
-      <dl className={s.docTotals}>
+      <dl className={s.totals}>
         {(t.tax > 0 || t.discount > 0) && <div><dt>Subtotal</dt><dd>{formatMoney(t.subtotal)}</dd></div>}
         {t.discount > 0 && <div><dt>{discountLabel(t, lang)}</dt><dd>−{formatMoney(t.discount)}</dd></div>}
         {t.tax > 0 && <div><dt>{say('Tax', 'Impuesto')} ({percentLabel(t.taxPct, lang)})</dt><dd>{formatMoney(t.tax)}</dd></div>}
-        <div className={s.docTotal}><dt>Total</dt><dd>{formatMoney(t.total)}</dd></div>
-        {t.deposit > 0 && <div className={s.docDeposit}><dt>{say('Deposit due', 'Depósito a pagar')}</dt><dd>{formatMoney(t.deposit)}</dd></div>}
+        <div className={s.total}><dt>Total</dt><dd>{formatMoney(t.total)}</dd></div>
+        {t.deposit > 0 && <div className={s.deposit}><dt>{say('Deposit due', 'Depósito a pagar')}</dt><dd>{formatMoney(t.deposit)}</dd></div>}
       </dl>
 
-      {quote.docType === 'estimate' && <p className={s.docSmall}>{estimateLine(lang)}</p>}
+      {quote.docType === 'estimate' && <p className={s.small}>{estimateLine(lang)}</p>}
 
       {quote.notes.trim() && (
-        <div className={s.docNotes}>
-          <span className={s.docLabel}>{say('Notes', 'Notas')}</span>
+        <div className={s.notes}>
+          <span className={s.label}>{say('Notes', 'Notas')}</span>
           <p>{quote.notes.trim()}</p>
         </div>
       )}
 
-      {replyYesOn(quote) && <p className={`${s.docSmall} ${s.docBook}`}>{bookLine(from, lang)}</p>}
+      {(replyYesOn(quote) || (detailsAt === 'bottom' && detailLine)) && (
+        <footer className={s.foot}>
+          {replyYesOn(quote) && <p className={s.small}>{bookLine(from, lang)}</p>}
+          {detailsAt === 'bottom' && detailLine}
+        </footer>
+      )}
     </article>
   );
 }
