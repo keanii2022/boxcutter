@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/portal/Icon';
 import { Button, Chip, haptic, Row, useToast } from '@/components/portal/ui';
-import { isHealthKind, isSoloKind, kindByLabel, kindName, kindNames, kindOf, type Kind } from '@/lib/portal/kinds';
+import { ANY_KIND, hasOwnKind, isHealthKind, isSoloKind, kindByLabel, kindName, kindNames, kindOf, type Kind } from '@/lib/portal/kinds';
 import {
   CATEGORIES, detailProblem, fieldOf, fieldsFor, hintFor, matchSituations, MAX_SAVED, readDraft, situationById, situationsIn, situationTitle, tones, writeReply,
   type CategoryId, type Channel, type Context, type Details, type FieldId, type ReplyDraft, type SavedReply, type Situation, type Tone, type WordPair,
@@ -18,7 +18,7 @@ import { shortBusiness } from '@/lib/portal/trades';
 import type { IconName } from '@/lib/portal/types';
 import { KindSheet } from './KindSheet';
 import s from './Replies.module.css';
-import { useDeskHref } from '@/components/portal/desk/DeskBase';
+import { useDeskHref, useIsPublicTools } from '@/components/portal/desk/DeskBase';
 
 const STEPS = ['pick', 'category', 'else', 'details', 'message', 'saved'] as const;
 type Step = (typeof STEPS)[number];
@@ -77,7 +77,8 @@ export function Replies() {
 
   // On the sample desk the free tool still writes as them, not as the made-up groomer.
   const me = state.planRequest?.user ?? state.user;
-  const kind = localKind ?? kindOf(me);
+  const isPublic = useIsPublicTools();
+  const kind = localKind ?? (isPublic && !hasOwnKind(me) ? ANY_KIND : kindOf(me));
   // Someone who does several kinds of work can tap which one a price change is for. Only kinds named for
   // the work itself ("Deep cleaning", "Dog walking", "Tutoring") fit "my price for ___"; "Hair salon" or
   // "Handyman" don't, so those owners type the service or leave it blank for their prices in general.

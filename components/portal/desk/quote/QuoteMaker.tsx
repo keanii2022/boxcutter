@@ -23,7 +23,7 @@ import {
 import type { PortalState } from '@/lib/portal/types';
 import { QuoteDoc } from './QuoteDoc';
 import s from './Quote.module.css';
-import { useDeskHref } from '@/components/portal/desk/DeskBase';
+import { useDeskHref, useIsPublicTools } from '@/components/portal/desk/DeskBase';
 import { quoteLink } from '@/lib/portal/tools/quoteLink';
 
 type Step = 'list' | 'customer' | 'items' | 'extras' | 'preview';
@@ -516,6 +516,7 @@ function CustomerStep({ quote, kind, eyebrow, askFrom, fromName, onFromName, onC
   quote: Quote; kind: Kind; eyebrow: string; askFrom: boolean; fromName: string; onFromName: (v: string) => void;
   onChange: (q: Quote) => void; onDone: () => void;
 }) {
+  const isPublic = useIsPublicTools();
   const { tx } = useLang();
   const set = (field: keyof Quote['customer'], value: string) => onChange({ ...quote, customer: { ...quote.customer, [field]: value } });
   return (
@@ -536,7 +537,11 @@ function CustomerStep({ quote, kind, eyebrow, askFrom, fromName, onFromName, onC
               max={LIMITS.business}
               autoCapitalize="words"
             />
-            <span className={s.hint}>{tx('Your business or your name. Asked once, saved to your account.', 'Tu negocio o tu nombre. Se pregunta una vez y se guarda en tu cuenta.')}</span>
+            <span className={s.hint}>
+              {isPublic
+                ? tx('Your business or your name. Asked once, saved on this device.', 'Tu negocio o tu nombre. Se pregunta una vez y se guarda en este dispositivo.')
+                : tx('Your business or your name. Asked once, saved to your account.', 'Tu negocio o tu nombre. Se pregunta una vez y se guarda en tu cuenta.')}
+            </span>
           </div>
         )}
         <TextField

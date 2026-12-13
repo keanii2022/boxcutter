@@ -128,7 +128,7 @@
 .docItem small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-2); }
 .docAmount { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.docTotals { display: grid; gap: 6px; margin: 0; justify-self: end; min-width: 62%; }
+.docTotals { display: grid; gap: 6px; margin: 0; justify-self: end; min-width: min(62%, 300px); }
 .docTotals div { display: flex; justify-content: space-between; gap: 18px; color: var(--ink-2); }
 .docTotals dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--ink); }
 .docTotal { padding-top: 6px; font-size: 17px; font-weight: 700; }

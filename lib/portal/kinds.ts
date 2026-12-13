@@ -245,6 +245,7 @@ const SPANISH: Record<string, string> = {
   'Property management': 'Administración de propiedades',
   'Travel agent': 'Agente de viajes',
   'Just an idea for now': 'Por ahora solo es una idea',
+  'Any kind of work': 'Cualquier tipo de trabajo',
   'No business, just me': 'Sin negocio, solo yo',
   'Personal': 'Personal',
   'Commercial cleaning': 'Limpieza comercial',
@@ -273,6 +274,12 @@ export const POPULAR = ['House cleaning', 'Handyman', 'Hair salon', 'Landscaping
 
 /** For someone who hasn't started yet: the picker's "Just an idea for now". */
 export const IDEA_KIND: Kind = { label: 'Just an idea for now', group: 'Idea', trade: 'handyman', visit: 'job', person: 'customer' };
+
+/** A /tools visitor who skipped the picker: neutral words instead of a guessed trade. */
+export const ANY_KIND: Kind = { label: 'Any kind of work', group: 'Other', trade: 'handyman', visit: 'job', person: 'customer' };
+
+/** True once they've said what they do (picked, typed, or a known trade). */
+export const hasOwnKind = (user: PortalUser | null | undefined) => Boolean(user?.kinds?.length || user?.kind || user?.trade);
 
 /** For someone using the tools for themselves, with no business behind it. */
 export const PERSONAL_KIND: Kind = { label: 'No business, just me', group: 'Personal', trade: 'handyman', visit: 'appointment', person: 'client' };

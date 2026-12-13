@@ -3,8 +3,11 @@
   background: #f3f1ec; color: #17181c; display: grid; align-content: start; justify-items: stretch; gap: 16px;
 }
 .page > * { width: 100%; max-width: 560px; margin-inline: auto; }
+/* The browser's default 8px body margin showed the dark site background as a frame around this light page. */
+:global(body):has(.page) { margin: 0; }
+:global(html):has(.page) { background: #f3f1ec; }
 .page :global(article) { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 18px 40px -18px rgba(23, 24, 28, 0.25); }
-.lede { margin: 0; font: 600 15px/1.35 var(--p-font); color: #5d6068; text-align: center; }
+.lede { margin-block: 0; font: 600 15px/1.35 var(--p-font); color: #5d6068; text-align: center; }
 
 .actions { display: grid; gap: 10px; }
 .yes, .pdf {
@@ -14,9 +17,9 @@
 .yes { background: #17181c; color: #fff; }
 .yes:active { transform: scale(0.98); }
 .pdf { background: transparent; color: #17181c; border: 1.5px solid #d6d7db; }
-.reply { margin: 4px 0; padding: 14px 16px; border-radius: 16px; background: #fff; font-size: 15px; line-height: 1.45; text-align: center; }
-.small { margin: 0; font-size: 13px; color: #5d6068; text-align: center; }
-.made { margin: 8px 0 0; font-size: 12.5px; color: #8a8d94; text-align: center; }
+.reply { margin-block: 4px; padding: 14px 16px; border-radius: 16px; background: #fff; font-size: 15px; line-height: 1.45; text-align: center; }
+.small { margin-block: 0; font-size: 13px; color: #5d6068; text-align: center; }
+.made { margin-block: 8px 0; font-size: 12.5px; color: #8a8d94; text-align: center; }
 .made a { color: #b35400; font-weight: 600; text-decoration: none; }
 
 .broken { margin-top: 18vh; text-align: center; }
