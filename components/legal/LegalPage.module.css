@@ -1,0 +1,88 @@
+.page {
+  min-height: 100dvh;
+  background: #08090b;
+  color: rgba(255, 255, 255, 0.82);
+  font: 400 16px/1.65 var(--font-space-grotesk), -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  padding: calc(28px + env(safe-area-inset-top)) 20px calc(56px + env(safe-area-inset-bottom));
+}
+
+.inner {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.brand span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: #ff9a3c;
+  color: #08090b;
+  font-size: 13px;
+}
+
+.title {
+  margin: 44px 0 6px;
+  color: #fff;
+  font: 400 clamp(34px, 7vw, 46px)/1.1 var(--font-fraunces), Georgia, serif;
+}
+
+.updated {
+  margin: 0 0 32px;
+  color: rgba(255, 255, 255, 0.5);
+  font: 400 12.5px/1.4 var(--font-space-mono), ui-monospace, monospace;
+}
+
+.page h2 {
+  margin: 36px 0 8px;
+  color: #ffd9a8;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.page p,
+.page ul {
+  margin: 0 0 12px;
+}
+
+.page ul {
+  padding-left: 20px;
+}
+
+.page li {
+  margin-bottom: 6px;
+}
+
+.page a {
+  color: #ffb468;
+}
+
+.page strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font: 400 12.5px/1.4 var(--font-space-mono), ui-monospace, monospace;
+}
+
+.page .foot a {
+  color: rgba(255, 255, 255, 0.6);
+  text-decoration: none;
+}
