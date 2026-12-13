@@ -212,6 +212,7 @@ const es = {
   'logo.name': 'cortacajas', 'logo.first': 'corta', 'logo.second': 'cajas',
   'corner.brand': 'CortaCajas',
   'foot.else': 'Qué más hago →',
+  'foot.tools': 'Herramientas gratis',
   'top.portal': 'Entrar', 'top.portalLabel': 'Acceso para clientes',
   // The small-business corner
   'corner.back': 'Volver',

@@ -3807,6 +3807,46 @@ body:has(#corner.open) #else-link {
   display: none;
 }
 
+/* The free tools, one tap from every screen after the entrance: the portal button's amber pill,
+   stacked just above "What else I do" so it never sits on the box, Jack or the chat. */
+#tools-link {
+  position: fixed;
+  left: calc(16px + env(safe-area-inset-left));
+  bottom: calc(50px + env(safe-area-inset-bottom));
+  z-index: 35;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 11px;
+  border: 1px solid rgba(240, 166, 64, 0.4);
+  border-radius: 13px;
+  background: rgba(240, 166, 64, 0.1);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #ffd9a8;
+  font: 400 11px/1 "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.3s ease, color 0.3s ease;
+}
+
+#tools-link:focus-visible {
+  border-color: rgba(240, 166, 64, 0.8);
+  color: #fff;
+}
+
+@media (hover: hover) {
+  #tools-link:hover { border-color: rgba(240, 166, 64, 0.8); color: #fff; }
+}
+
+body.plain #tools-link,
+body.chatting #tools-link,
+body:has(#corner.open) #tools-link {
+  display: none;
+}
+
 /* The corner takes focus when it opens so keyboards land inside it; the ring around the whole screen helps nobody. */
 #corner:focus,
 #corner:focus-visible {
@@ -3850,7 +3890,7 @@ body:has(#corner.open) #else-link {
     radial-gradient(ellipse 70% 55% at var(--box-origin, 50% 42%), transparent 0%, rgba(5, 6, 10, 0.55) 55%, rgba(5, 6, 10, 0.92) 100%);
 }
 
-body.entering :is(#intro, #yours-line, #yours, #else-link, #cue, #sound, #now-playing, #ghost, #portal-link) {
+body.entering :is(#intro, #yours-line, #yours, #else-link, #tools-link, #cue, #sound, #now-playing, #ghost, #portal-link) {
   visibility: hidden;
 }
 
