@@ -1,0 +1,38 @@
+.screen { display: grid; align-content: start; }
+.title { margin-top: 12px; font: 700 clamp(28px, 6.4vw, 40px)/1.06 var(--p-font); letter-spacing: -0.03em; }
+.lede { margin-top: 10px; font-size: 16px; line-height: 1.5; color: var(--p-text-2); }
+
+.choices { margin-top: 24px; display: grid; gap: 12px; }
+.jack, .me {
+  display: grid; gap: 6px; text-align: left; padding: 18px 18px 17px; border-radius: var(--p-radius-l);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s, background 0.2s;
+}
+.jack:active, .me:active { transform: scale(0.985); }
+.jack:focus-visible, .me:focus-visible { outline: 2px solid var(--p-orange); outline-offset: 2px; }
+.choiceName { display: flex; align-items: center; justify-content: space-between; gap: 10px; font: 650 18px/1.25 var(--p-font); letter-spacing: -0.01em; }
+.choiceLine { font-size: 14.5px; line-height: 1.45; }
+
+.jack {
+  color: #160b00; background: var(--p-orange);
+  box-shadow: 0 14px 36px -12px var(--p-orange-glow);
+}
+.jack .choiceLine { color: rgba(22, 11, 0, 0.72); }
+.jack svg { transition: transform 0.25s; }
+.jack:hover svg { transform: translateX(3px); }
+
+.me { color: var(--p-text-2); background: var(--p-surface-2); border: 1px solid var(--p-hairline); }
+.me .choiceName { font-weight: 600; }
+.me .choiceLine { color: var(--p-text-3); }
+.me:hover { border-color: var(--p-hairline-strong); }
+
+/* The tool's own screen pads for the fixed header; the way back sits in a strip just under it. */
+.withTool { position: relative; padding-top: 30px; }
+.backBar {
+  position: absolute; z-index: 2; left: 0; right: 0; top: calc(var(--p-safe-top) + var(--p-header-h) + 4px);
+  max-width: 560px; margin: 0 auto; padding: 0 var(--p-pad); display: flex; justify-content: flex-end;
+}
+.back {
+  font-size: 13px; color: var(--p-text-3); padding: 4px 2px; text-decoration: underline;
+  text-decoration-color: var(--p-hairline-strong); text-underline-offset: 3px;
+}
+.back:hover { color: var(--p-text-2); }
