@@ -17,6 +17,21 @@ const GRID_TOP = GRID_BOTTOM + ROWS * CARD_H;
 const MARK_GAP = 6;
 const MARK_LEN = 14;
 const NOTE = 'Business cards, 2 x 3.5 in. Print at 100% (actual size) on cardstock, then cut on the marks.';
+const NOTE_Y = PAGE_H - 24;
+const GRID_RIGHT = GRID_LEFT + COLS * CARD_W;
+// The credit sits in the sheet margin, opposite the note, so it's cut away with the trim and the cards stay clean.
+const CREDIT_SIZE = 7;
+const CREDIT_URL = 'https://boxcuttersf.com';
+const credit = (lang: CardLang) => `${lang === 'es' ? 'Hecho con Boxcutter' : 'Made with Boxcutter'} \u00b7 boxcuttersf.com`;
+
+// Helvetica advance widths (per 1000 em) for the credit's characters, to right-align it without a font library.
+const HELVETICA: Record<string, number> = {
+  ' ': 278, '.': 278, '\u00b7': 278, B: 667, H: 722, M: 833,
+  a: 556, b: 556, c: 500, d: 556, e: 556, f: 278, h: 556, i: 222, m: 833, n: 556, o: 556, r: 333, s: 500, t: 278, u: 556, w: 722, x: 500,
+};
+const textWidth = (text: string, size: number) => [...text].reduce((w, c) => w + (HELVETICA[c] ?? 556), 0) * size / 1000;
+// WinAnsi string literal: escape PDF specials, write the middle dot as its octal code.
+const pdfText = (text: string) => text.replace(/[()\\]/g, '\\$&').replace(/\u00b7/g, '\\267');
 
 function cropMarks() {
   const lines: string[] = [];
@@ -28,14 +43,19 @@ function cropMarks() {
   }
   for (let j = 0; j <= ROWS; j++) {
     const y = GRID_BOTTOM + j * CARD_H;
-    const right = GRID_LEFT + COLS * CARD_W;
     segment(GRID_LEFT - MARK_GAP, y, GRID_LEFT - MARK_GAP - MARK_LEN, y);
-    segment(right + MARK_GAP, y, right + MARK_GAP + MARK_LEN, y);
+    segment(GRID_RIGHT + MARK_GAP, y, GRID_RIGHT + MARK_GAP + MARK_LEN, y);
   }
   return lines.join('\n');
 }
 
-function pageContent() {
+function creditBox(lang: CardLang) {
+  const text = credit(lang);
+  const width = textWidth(text, CREDIT_SIZE);
+  return { text, x: GRID_RIGHT - width, width };
+}
+
+function pageContent(lang: CardLang) {
   const cards: string[] = [];
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
@@ -45,19 +65,22 @@ function pageContent() {
   return [
     ...cards,
     `0 G 0.5 w\n${cropMarks()}`,
-    `BT /Note 8 Tf 0.33 g ${GRID_LEFT} ${PAGE_H - 24} Td (${NOTE.replace(/[()\\]/g, '\\$&')}) Tj ET`,
+    `BT /Note 8 Tf 0.33 g ${GRID_LEFT} ${NOTE_Y} Td (${pdfText(NOTE)}) Tj ET`,
+    `BT /Note ${CREDIT_SIZE} Tf 0.45 g ${creditBox(lang).x.toFixed(2)} ${NOTE_Y} Td (${pdfText(credit(lang))}) Tj ET`,
   ].join('\n');
 }
 
 const ascii = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
 
-function buildPdf(jpeg: Uint8Array, pxW: number, pxH: number): Blob {
-  const content = pageContent();
+function buildPdf(jpeg: Uint8Array, pxW: number, pxH: number, lang: CardLang): Blob {
+  const content = pageContent(lang);
+  const { x, width } = creditBox(lang);
+  const link = `[${x.toFixed(2)} ${NOTE_Y - 2} ${(x + width).toFixed(2)} ${NOTE_Y + CREDIT_SIZE}]`;
   const objects: (string | [string, Uint8Array, string])[] = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Contents 4 0 R `
-      + '/Resources << /XObject << /Card 5 0 R >> /Font << /Note 6 0 R >> >> >>',
+      + '/Resources << /XObject << /Card 5 0 R >> /Font << /Note 6 0 R >> >> /Annots [7 0 R] >>',
     `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
     [
       `<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 `
@@ -65,7 +88,8 @@ function buildPdf(jpeg: Uint8Array, pxW: number, pxH: number): Blob {
       jpeg,
       '\nendstream',
     ],
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    `<< /Type /Annot /Subtype /Link /Rect ${link} /Border [0 0 0] /A << /S /URI /URI (${CREDIT_URL}) >> >>`,
   ];
 
   const parts: Uint8Array[] = [];
@@ -94,5 +118,5 @@ export async function cardPrintPdf(words: AskWords, link: string, qr: QrModules,
   if (!canvas) return null;
   const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.95));
   if (!jpeg) return null;
-  return buildPdf(new Uint8Array(await jpeg.arrayBuffer()), CARD_PX_WIDTH, pxH);
+  return buildPdf(new Uint8Array(await jpeg.arrayBuffer()), CARD_PX_WIDTH, pxH, lang);
 }

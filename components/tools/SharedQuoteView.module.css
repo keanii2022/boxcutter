@@ -19,8 +19,6 @@
 .pdf { background: transparent; color: #17181c; border: 1.5px solid #d6d7db; }
 .reply { margin-block: 4px; padding: 14px 16px; border-radius: 16px; background: #fff; font-size: 15px; line-height: 1.45; text-align: center; }
 .small { margin-block: 0; font-size: 13px; color: #5d6068; text-align: center; }
-.made { margin-block: 8px 0; font-size: 12.5px; color: #8a8d94; text-align: center; }
-.made a { color: #b35400; font-weight: 600; text-decoration: none; }
 
 .broken { margin-top: 18vh; text-align: center; }
 .broken h1 { margin: 0 0 10px; font: 700 24px/1.2 var(--p-font); }
@@ -28,6 +26,6 @@
 
 @media print {
   .page { min-height: 0; padding: 0; background: #fff; }
-  .lede, .actions, .made { display: none; }
+  .lede, .actions { display: none; }
   .page :global(article) { box-shadow: none; }
 }
