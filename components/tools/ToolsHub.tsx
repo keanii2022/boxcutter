@@ -208,8 +208,8 @@ export function ToolsHub() {
 
       <p className={s.footer}>
         {tx(
-          "Everything you make stays on this phone until you sign up. General info, not legal or tax advice.",
-          "Todo lo que hagas se queda en este teléfono hasta que te registres. Es información general, no asesoría legal ni de impuestos.",
+          "General info, not legal or tax advice.",
+          "Es información general, no asesoría legal ni de impuestos.",
         )}
       </p>
 
