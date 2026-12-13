@@ -105,3 +105,13 @@
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
 }
 .savedActions { display: flex; gap: 8px; margin-top: 2px; }
+
+/* Paste their message */
+.paste { min-height: 132px; resize: vertical; field-sizing: content; line-height: 1.45; }
+.pasteWrite { display: grid; gap: 12px; margin-top: 14px; }
+.unlock { margin: 14px 4px 0; font-size: 14px; line-height: 1.45; color: var(--p-text-2); }
+.unlock a { color: var(--p-orange-soft); font-weight: 600; }
+.read { display: grid; gap: 10px; margin: 0 0 14px; }
+.read div { display: grid; gap: 3px; }
+.read dt { font: 700 10.5px/1 var(--p-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--p-text-3); }
+.read dd { margin: 0; font-size: 15px; line-height: 1.4; color: var(--p-text); }
