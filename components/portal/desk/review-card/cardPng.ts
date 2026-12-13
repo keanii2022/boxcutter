@@ -16,12 +16,16 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, weight: number, si
   }
 }
 
-export function cardPng(words: AskWords, link: string, qr: QrModules, lang: CardLang = 'en'): Promise<Blob | null> {
+/**
+ * Draws the card at 1050px wide. A height taller than the 3:4 card (the business-card print file) keeps the
+ * same layout, centered, so the print file and the PNG are one design.
+ */
+export function drawCard(words: AskWords, link: string, qr: QrModules, lang: CardLang, height = H): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas');
   canvas.width = W;
-  canvas.height = H;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return Promise.resolve(null);
+  if (!ctx) return null;
   // The portal font lives in a CSS variable set by next/font, not on <body>.
   const grotesk = getComputedStyle(document.documentElement).getPropertyValue('--font-space-grotesk').trim();
   const family = grotesk ? `${grotesk}, system-ui, sans-serif` : 'system-ui, sans-serif';
@@ -30,7 +34,8 @@ export function cardPng(words: AskWords, link: string, qr: QrModules, lang: Card
   const inner = W - 140;
 
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, W, height);
+  ctx.translate(0, Math.round((height - H) / 2));
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
 
@@ -78,6 +83,13 @@ export function cardPng(words: AskWords, link: string, qr: QrModules, lang: Card
     fitText(ctx, shown, 600, 36, mono, inner);
     ctx.fillText(shown, W / 2, y);
   }
+  return canvas;
+}
 
+export const CARD_PX_WIDTH = W;
+
+export function cardPng(words: AskWords, link: string, qr: QrModules, lang: CardLang = 'en'): Promise<Blob | null> {
+  const canvas = drawCard(words, link, qr, lang);
+  if (!canvas) return Promise.resolve(null);
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
