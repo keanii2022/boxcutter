@@ -1541,6 +1541,11 @@ export function matchSituations(query: string, limit = 3): Situation[] {
     .map((x) => x.s);
 }
 
+// ---------- "Paste their message" ----------
+
+/** The closest existing card for a pasted message, shown when there's no written reply. Grows with the card set. */
+export const suggestCard = (message: string): Situation | null => matchSituations(message, 1)[0] ?? null;
+
 // ---------- Saved draft ----------
 
 /** Where they are in the helper, saved as they go so a reload or the back gesture keeps their place. */

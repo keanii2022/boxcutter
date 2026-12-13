@@ -17,10 +17,12 @@ import { usePortal } from '@/lib/portal/store';
 import { shortBusiness } from '@/lib/portal/trades';
 import type { IconName } from '@/lib/portal/types';
 import { KindSheet } from './KindSheet';
+import { PasteReply } from './PasteReply';
 import s from './Replies.module.css';
+import { Segmented } from './Segmented';
 import { useDeskHref, useIsPublicTools } from '@/components/portal/desk/DeskBase';
 
-const STEPS = ['pick', 'category', 'else', 'details', 'message', 'saved'] as const;
+const STEPS = ['pick', 'category', 'else', 'paste', 'details', 'message', 'saved'] as const;
 type Step = (typeof STEPS)[number];
 
 const isStep = (v: string | null): v is Step => STEPS.includes(v as Step);
@@ -220,6 +222,9 @@ export function Replies() {
             ))}
           </div>
           <div className={s.pickOuts}>
+            <button type="button" className={s.else} onClick={() => go('paste')}>
+              <Icon name="message" size={17} />{tx('Paste their message', 'Pega su mensaje')}
+            </button>
             <button type="button" className={s.else} onClick={() => go('else')}>
               <Icon name="search" size={17} />{tx('Something else', 'Otra cosa')}
             </button>
@@ -257,6 +262,18 @@ export function Replies() {
 
       {shown === 'else' && (
         <SomethingElse query={query} setQuery={(q) => save({ query: q })} context={context} onPick={openSituation} onBrowse={() => goUp('pick')} />
+      )}
+
+      {shown === 'paste' && (
+        <PasteReply
+          context={context}
+          kindLabel={kindName(kind)}
+          tone={tone}
+          setTone={(t) => save({ tone: t })}
+          onPick={openSituation}
+          onBrowse={() => goUp('pick')}
+          onCopy={async (text) => toast(await copyText(text) ? tx('Copied', 'Copiado') : tx('Couldn’t copy. Press and hold the message to copy it.', 'No se pudo copiar. Mantén presionado el mensaje para copiarlo.'))}
+        />
       )}
 
       {shown === 'details' && situation && (
@@ -395,18 +412,6 @@ function DetailsStep({ situation, fields, context, details, serviceChips, setDet
         <Button type="submit" block icon="pen">{tx('Write it', 'Escribirlo')}</Button>
       </form>
     </>
-  );
-}
-
-function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
-  return (
-    <div className={s.segmented} role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.id} type="button" role="radio" aria-checked={o.id === value} onClick={() => { haptic(); onChange(o.id); }}>
-          {o.label}
-        </button>
-      ))}
-    </div>
   );
 }
 
