@@ -353,6 +353,12 @@ function endWallHold() {
 let wallFilmTimer = 0;
 function openWallFilm(tile) {
   clearTimeout(wallFilmTimer);
+  // The film covers the canvas, so iOS hands the finger's let-go to the film, not the canvas. That left
+  // the finger counted as still down, and every later touch read as a second finger. Let go of it here.
+  for (const touch of touches) touch.id = -1;
+  wallHold.opened = false;
+  pointer.gesture = GESTURE_NONE;
+  pointer.present = false;
   haptic(18);
   window.bcTrack('wall_film_opened', { wall: WALL_FILMS[tile] });
   wallFilmVideo.src = wallFilmFile(tile);
@@ -1280,8 +1286,10 @@ function releasePointer(event) {
   }
   if (event.pointerType !== 'mouse' && touches[0].id === -1) pointer.present = false;
 }
-canvas.addEventListener('pointerup', releasePointer);
-canvas.addEventListener('pointercancel', releasePointer);
+// On the window: a finger can lift over something that covered the canvas mid-touch, and that let-go
+// still has to free its slot.
+window.addEventListener('pointerup', releasePointer);
+window.addEventListener('pointercancel', releasePointer);
 canvas.addEventListener('pointerleave', (event) => {
   if (event.pointerType === 'mouse' && touches[0].id === -1) pointer.present = false;
 });
@@ -2457,7 +2465,7 @@ function frame(now) {
 // side walls then angle out so that, level with the box, they reach boothWidth of the view's edges.
 // On a tall phone the back screen instead stands on the floor, phoneScreenHeight of the view tall, so
 // the box overlaps its lower half like a booth.
-const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneScreenHeight: 0.42, phoneBackGap: 1.6, phoneBoothWidth: 0.8, phoneSideScale: 1.05, phoneSideInset: 0.04, phoneSideEnd: 0.94, phoneCornerReach: 0.92, phoneBackCrop: 0.72 };
+const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneScreenHeight: 0.42, phoneBackGap: 1.6, phoneBoothWidth: 0.8, phoneSideScale: 1.05, phoneSideInset: 0.04, phoneSideEnd: 0.94, phoneCornerReach: 0.92, phoneBackCrop: 0.655 };
 // Where the captions sit in the promo, as fractions of its height from the bottom.
 const PROMO_CAPTION = { top: 0.955, bottom: 0.815 };
 const PROMO_GAP_PX = 10;
