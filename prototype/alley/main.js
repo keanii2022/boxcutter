@@ -2457,7 +2457,7 @@ function frame(now) {
 // side walls then angle out so that, level with the box, they reach boothWidth of the view's edges.
 // On a tall phone the back screen instead stands on the floor, phoneScreenHeight of the view tall, so
 // the box overlaps its lower half like a booth.
-const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneScreenHeight: 0.42, phoneBackGap: 1.6, phoneBoothWidth: 0.8, phoneSideScale: 1.05, phoneSideInset: 0.04, phoneSideEnd: 0.94, phoneCornerReach: 0.92 };
+const PROMO_ROOM = { screenHeight: 0.46, backGap: 2.8, boothWidth: 0.94, backMaxWidth: 0.32, phoneScreenHeight: 0.42, phoneBackGap: 1.6, phoneBoothWidth: 0.8, phoneSideScale: 1.05, phoneSideInset: 0.04, phoneSideEnd: 0.94, phoneCornerReach: 0.92, phoneBackCrop: 0.72 };
 // Where the captions sit in the promo, as fractions of its height from the bottom.
 const PROMO_CAPTION = { top: 0.955, bottom: 0.815 };
 const PROMO_GAP_PX = 10;
@@ -2518,7 +2518,8 @@ function placePromo(dt) {
     : Math.min(Math.max(share * 2 * depth * tanHalf, (captionY - composite.uFloorY.value) / captionMid), (maxWidth * 16) / 9);
   const bottom = phone ? composite.uFloorY.value : captionY - height * captionMid;
   const width = (height * 9) / 16;
-  const boothHalf = width / 2;
+  // On a phone the back wall hugs the phone in its film; the film keeps its size and its dark sides fall past the corners.
+  const boothHalf = (width / 2) * (phone ? PROMO_ROOM.phoneBackCrop : 1);
   const viewHalfAtBox = BOX_DISTANCE * tanHalf * camera.aspect;
   // A tall phone's view is so narrow that walls reaching its edges would sit almost edge-on, so there
   // they open wider, turning the side screens toward you.
