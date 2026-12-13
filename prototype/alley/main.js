@@ -2467,7 +2467,10 @@ function measurePromoGap(now, boxTopPx) {
 }
 function placePromo(dt) {
   const shown = boxShown() ? 1 - ease(between(pourP, [0, 0.3])) : 0;
-  const goal = promoReady ? shown : 0;
+  // Before the tap the booth stays dark: shrunk behind the way-in screen, its back screen read as a lone phone
+  // floating behind the box. It comes up with the dive instead.
+  const waitingAtDoor = entry.open && !canvas.classList.contains('diving');
+  const goal = promoReady && !waitingAtDoor ? shown : 0;
   const on = promoUniforms.uVideoOn;
   on.value += (goal - on.value) * Math.min(1, dt * 2);
   if (goal === 0 && on.value < 0.003) on.value = 0;
