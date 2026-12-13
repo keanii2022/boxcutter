@@ -139,6 +139,8 @@ export interface PortalUser {
   trade?: Trade;
   /** Their kind of work in their own words, from the sign-up picker (a KINDS label, "Just an idea for now", or typed). */
   kind?: string;
+  /** Every kind of work they picked, first one first; `kind` keeps the first for older readers. */
+  kinds?: string[];
   /** Founding client number, if they are one. */
   founding?: number;
 }

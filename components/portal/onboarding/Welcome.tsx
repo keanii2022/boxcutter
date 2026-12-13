@@ -6,7 +6,7 @@ import { Button } from '../ui';
 import { Icon } from '../Icon';
 import { usePortal } from '@/lib/portal/store';
 import { guessTrade } from '@/lib/portal/trades';
-import { IDEA_KIND, kindByLabel, customKind, type Kind } from '@/lib/portal/kinds';
+import { kindByLabel, customKind, isSoloKind, PERSONAL_KIND, type Kind } from '@/lib/portal/kinds';
 import { tr, useLang } from '@/lib/portal/lang';
 import type { IconName } from '@/lib/portal/types';
 import { KindPicker } from './KindPicker';
@@ -27,19 +27,22 @@ export function Welcome({ next, firstName, gift }: StepProps) {
   const [askDetails] = useState(() => !state.user?.firstName || !state.user?.business);
   const [name, setName] = useState(state.user?.firstName ?? '');
   const [business, setBusiness] = useState(state.user?.business ?? '');
-  const [kind, setKind] = useState<Kind | undefined>(() => {
-    const saved = state.user?.kind;
-    return saved ? kindByLabel(saved) ?? customKind(saved) : undefined;
+  const [kinds, setKinds] = useState<Kind[]>(() => {
+    const saved = state.user?.kinds ?? (state.user?.kind ? [state.user.kind] : []);
+    return saved.map((label) => kindByLabel(label) ?? customKind(label));
   });
-  const idea = kind === IDEA_KIND;
-  // No pick yet: the sample wording follows the business name instead.
-  const trade = kind && kind.group !== 'Other' ? kind.trade : guessTrade(business);
+  // "Just an idea" or "no business, just me": nothing to name yet, so the business name is optional.
+  const idea = kinds.some(isSoloKind);
+  const personal = kinds[0]?.label === PERSONAL_KIND.label;
+  // The sample wording follows their first listed pick, else the business name.
+  const listed = kinds.find((k) => k.group !== 'Other');
+  const trade = listed ? listed.trade : guessTrade(business);
   const ready = !askDetails || (name.trim() !== '' && (idea || business.trim() !== ''));
 
   const go = () => {
     if (!ready) return;
     if (askDetails) {
-      const details = { firstName: name.trim(), business: business.trim() || tx(`${name.trim()}'s idea`, `La idea de ${name.trim()}`), trade, kind: kind?.label };
+      const details = { firstName: name.trim(), business: personal ? name.trim() : business.trim() || tx(`${name.trim()}'s idea`, `La idea de ${name.trim()}`), trade, kind: kinds[0]?.label, kinds: kinds.map((k) => k.label) };
       update((s) => ({ ...s, user: s.user ? { ...s.user, ...details } : { ...details, email: '' } }));
     }
     next();
@@ -80,8 +83,8 @@ export function Welcome({ next, firstName, gift }: StepProps) {
               enterKeyHint="next"
             />
           </label>
-          <KindPicker value={kind} onChange={setKind} />
-          <label className={styles.field}>
+          <KindPicker value={kinds} onChange={setKinds} />
+          {!personal && <label className={styles.field}>
             <span className={styles.fieldLabel}>{idea ? tx('A working name, if you have one', 'Un nombre provisional, si ya tienes uno') : tx('Your business name', 'El nombre de tu negocio')}</span>
             <input
               className="p-field"
@@ -92,7 +95,7 @@ export function Welcome({ next, firstName, gift }: StepProps) {
               enterKeyHint="go"
               onKeyDown={(e) => { if (e.key === 'Enter') go(); }}
             />
-          </label>
+          </label>}
         </div>
       )}
 

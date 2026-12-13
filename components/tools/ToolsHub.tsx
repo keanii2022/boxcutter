@@ -5,9 +5,9 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/portal/Icon";
-import { haptic } from "@/components/portal/ui";
-import { KindSheet } from "@/components/portal/desk/replies/KindSheet";
-import { kindName, kindOf, type Kind } from "@/lib/portal/kinds";
+import { Button, haptic, Sheet } from "@/components/portal/ui";
+import { KindPicker } from "@/components/portal/onboarding/KindPicker";
+import { customKind, isSoloKind, kindByLabel, kindName, kindOf, type Kind } from "@/lib/portal/kinds";
 import { useLang } from "@/lib/portal/lang";
 import { personWord, visitWord } from "@/lib/portal/replies";
 import { usePortal } from "@/lib/portal/store";
@@ -25,6 +25,7 @@ export function ToolsHub() {
   const [homeTip] = useState(() => /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches);
   const user = state.user;
   const picked = Boolean(user?.kind);
+  const pickedKinds = (user?.kinds ?? (user?.kind ? [user.kind] : [])).map((label) => kindByLabel(label) ?? customKind(label));
   const kind = kindOf(user);
   const business = user?.business ?? "";
   const shownBusiness = business.trim() || tx("Your business", "Tu negocio");
@@ -36,9 +37,10 @@ export function ToolsHub() {
       ...st,
       user: { firstName: "", email: "", business: "", ...st.user, ...patch },
     }));
-  const pickKind = (k: Kind) => {
-    setUser({ kind: k.label, trade: k.trade });
-    setKindOpen(false);
+  const pickKinds = (kinds: Kind[]) => {
+    // The first listed pick sets the sample wording; typed-in words keep whatever wording was there.
+    const listed = kinds.find((k) => k.group !== "Other");
+    setUser({ kind: kinds[0]?.label, kinds: kinds.map((k) => k.label), ...(listed && { trade: listed.trade }) });
   };
 
   const tools = state.freeTools;
@@ -83,7 +85,7 @@ export function ToolsHub() {
         >
           <span className={s.kindLabel}>{tx("What do you do?", "¿A qué te dedicas?")}</span>
           <span className={s.kindValue} data-empty={picked ? undefined : ""}>
-            {picked ? kindName(kind) : tx("Pick your kind of work", "Elige tu tipo de trabajo")}
+            {picked ? pickedKinds.map(kindName).join(", ") : tx("Pick your kind of work", "Elige tu tipo de trabajo")}
           </span>
           <Icon name="chevronDown" size={18} />
         </button>
@@ -138,7 +140,7 @@ export function ToolsHub() {
         >
           <QuotePreview
             business={shownBusiness}
-            service={picked ? kindName(kind) : tx("Deep clean, 3 bedrooms", "Limpieza profunda, 3 recámaras")}
+            service={picked && !isSoloKind(kind) ? kindName(kind) : tx("Deep clean, 3 bedrooms", "Limpieza profunda, 3 recámaras")}
             visit={visit}
           />
         </Tile>
@@ -215,12 +217,10 @@ export function ToolsHub() {
         )}
       </p>
 
-      <KindSheet
-        open={kindOpen}
-        current={picked ? kindName(kind) : ""}
-        onClose={() => setKindOpen(false)}
-        onPick={pickKind}
-      />
+      <Sheet open={kindOpen} onClose={() => setKindOpen(false)} title={tx("What do you do?", "¿A qué te dedicas?")}>
+        <KindPicker value={pickedKinds} onChange={pickKinds} />
+        <Button block onClick={() => setKindOpen(false)}>{tx("Done", "Listo")}</Button>
+      </Sheet>
     </main>
   );
 }

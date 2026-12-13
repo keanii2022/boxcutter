@@ -32,6 +32,8 @@ const GROUPS: [group: string, trade: Trade, rows: Row[]][] = [
     ['House cleaning', 'appointment', 'client'], ['Office cleaning', 'job', 'client'], ['Move-out cleaning', 'job', 'client'],
     ['Carpet cleaning', 'job', 'customer'], ['Window cleaning', 'job', 'customer'], ['Airbnb turnover', 'job', 'client'],
     ['Laundry and ironing', 'order', 'customer'], ['Car detailing', 'appointment', 'customer'], ['Organizing', 'session', 'client'],
+    ['Commercial cleaning', 'job', 'client'], ['Deep cleaning', 'job', 'client'], ['Janitorial', 'job', 'client'],
+    ['Post-construction cleaning', 'job', 'client'],
   ]],
   ['Outdoor', 'landscaper', [
     ['Landscaping', 'job', 'customer'], ['Lawn care', 'job', 'customer'], ['Tree service', 'job', 'customer'],
@@ -79,7 +81,9 @@ const GROUPS: [group: string, trade: Trade, rows: Row[]][] = [
     ['Photographer', 'booking', 'client'], ['Videographer', 'booking', 'client'], ['DJ', 'booking', 'client'],
     ['Event planner', 'project', 'client'], ['Wedding planner', 'project', 'client'], ['Party rentals', 'booking', 'customer'],
     ['Musician', 'booking', 'client'], ['Graphic design', 'project', 'client'], ['Web design', 'project', 'client'],
-    ['Interior design', 'project', 'client'],
+    ['Interior design', 'project', 'client'], ['Rapper', 'booking', 'client'], ['Singer', 'booking', 'client'],
+    ['Band', 'booking', 'client'], ['Music producer', 'session', 'client'], ['Content creator', 'project', 'client'],
+    ['Podcaster', 'project', 'client'], ['Comedian', 'booking', 'client'], ['Artist', 'project', 'client'],
   ]],
   ['Lessons and care', 'handyman', [
     ['Tutoring', 'session', 'student'], ['Music lessons', 'class', 'student'], ['Driving school', 'class', 'student'],
@@ -90,6 +94,7 @@ const GROUPS: [group: string, trade: Trade, rows: Row[]][] = [
     ['Bookkeeping', 'project', 'client'], ['Tax prep', 'appointment', 'client'], ['Real estate', 'appointment', 'client'],
     ['Insurance', 'appointment', 'client'], ['Notary', 'appointment', 'client'], ['Consulting', 'project', 'client'],
     ['Lawyer', 'appointment', 'client'], ['Property management', 'job', 'client'], ['Travel agent', 'booking', 'client'],
+    ['Freelancer', 'project', 'client'],
   ]],
 ];
 
@@ -240,10 +245,27 @@ const SPANISH: Record<string, string> = {
   'Property management': 'Administración de propiedades',
   'Travel agent': 'Agente de viajes',
   'Just an idea for now': 'Por ahora solo es una idea',
+  'No business, just me': 'Sin negocio, solo yo',
+  'Personal': 'Personal',
+  'Commercial cleaning': 'Limpieza comercial',
+  'Deep cleaning': 'Limpieza profunda',
+  'Janitorial': 'Conserjería',
+  'Post-construction cleaning': 'Limpieza post-construcción',
+  'Rapper': 'Rapero',
+  'Singer': 'Cantante',
+  'Band': 'Banda',
+  'Music producer': 'Productor musical',
+  'Content creator': 'Creador de contenido',
+  'Podcaster': 'Podcaster',
+  'Comedian': 'Comediante',
+  'Artist': 'Artista',
+  'Freelancer': 'Freelancer',
 };
 
 /** A kind's name in the current language; typed-in kinds show as typed. */
 export const kindName = (kind: Kind) => tr(kind.label, SPANISH[kind.label] ?? kind.label);
+/** The kind's name in English and Spanish, whatever language the app is in. */
+export const kindNames = (kind: Kind): [en: string, es: string] => [kind.label, SPANISH[kind.label] ?? kind.label];
 export const groupName = (group: string) => tr(group, SPANISH[group] ?? group);
 
 /** The handful shown before they type anything. */
@@ -252,8 +274,17 @@ export const POPULAR = ['House cleaning', 'Handyman', 'Hair salon', 'Landscaping
 /** For someone who hasn't started yet: the picker's "Just an idea for now". */
 export const IDEA_KIND: Kind = { label: 'Just an idea for now', group: 'Idea', trade: 'handyman', visit: 'job', person: 'customer' };
 
+/** For someone using the tools for themselves, with no business behind it. */
+export const PERSONAL_KIND: Kind = { label: 'No business, just me', group: 'Personal', trade: 'handyman', visit: 'appointment', person: 'client' };
+
+/** Picks that stand alone: choosing one clears the others, since "no business" can't sit beside "Plumbing". */
+export const isSoloKind = (kind: Kind) => kind.label === IDEA_KIND.label || kind.label === PERSONAL_KIND.label;
+
+/** How many kinds of work one owner can pick at sign-up. */
+export const MAX_KINDS = 6;
+
 export const kindByLabel = (label: string | undefined): Kind | undefined =>
-  label === IDEA_KIND.label ? IDEA_KIND : KINDS.find((k) => k.label === label);
+  label === IDEA_KIND.label ? IDEA_KIND : label === PERSONAL_KIND.label ? PERSONAL_KIND : KINDS.find((k) => k.label === label);
 
 /** Their own words when nothing in the list fits; the sample wording falls back to general. */
 export const customKind = (label: string): Kind => ({ label, group: 'Other', trade: 'handyman', visit: 'job', person: 'customer' });
@@ -281,7 +312,10 @@ const TRADE_KIND: Record<Trade, string> = { groomer: 'Pet grooming', cleaner: 'H
 
 /** The words a tool should use for this owner: their picked kind of work, else their guessed trade. */
 export function kindOf(user: PortalUser | null): Kind {
-  if (user?.kind) return kindByLabel(user.kind) ?? customKind(user.kind);
+  const labels = user?.kinds?.length ? user.kinds : user?.kind ? [user.kind] : [];
+  const picked = labels.map((label) => kindByLabel(label) ?? customKind(label));
+  // Several picks: any health kind wins, so a public reply never confirms someone was seen there.
+  if (picked.length) return picked.find((k) => isHealthKind(k)) ?? picked[0];
   return kindByLabel(TRADE_KIND[tradeOf(user)]) ?? customKind('General');
 }
 

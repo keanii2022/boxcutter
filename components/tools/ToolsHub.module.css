@@ -1,6 +1,6 @@
 .hub { padding-bottom: calc(var(--p-safe-bottom) + 48px); max-width: 980px; }
 .glow {
-  position: absolute; inset: -80px -20% auto; height: 520px; z-index: -1; pointer-events: none;
+  position: absolute; inset: -80px 0 auto; height: 520px; z-index: -1; pointer-events: none;
   background: radial-gradient(60% 55% at 50% 0%, var(--p-orange-glow), transparent 70%);
   opacity: 0.55; filter: blur(10px);
 }
