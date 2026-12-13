@@ -54,8 +54,15 @@ export default function PrivacyPage() {
       <h2>The free tools</h2>
       <p>
         The free tools at <a href="/tools">/tools</a> (quotes, review cards, replies, idea pricing) need no sign-up.
-        What you make is saved <strong>only in your browser, on this device</strong>. We don&apos;t receive it.
+        What you make is saved <strong>only in your browser, on this device</strong>. We don&apos;t receive it, except for the two extras below.
         Clearing your browser data, using a private window, or switching devices or browsers erases it.
+      </p>
+      <p>
+        Two extras need a free account: the idea starter&apos;s full plan and the reply helper&apos;s read of a
+        customer&apos;s message. When you use them, what you type (your idea, or the message you paste) is sent to{' '}
+        <strong>Anthropic</strong> to write the result, and we keep a count of how often your account and internet
+        address use them, so they stay free. A quick bot check from <strong>Cloudflare</strong> (Turnstile) runs
+        first to keep automated abuse out.
       </p>
       <p>
         If you send a quote link to a customer, the quote&apos;s details are packed into the link itself, so anyone
@@ -76,7 +83,7 @@ export default function PrivacyPage() {
 
       <h2>Who we share it with</h2>
       <p>
-        Only the services above (Supabase, Resend, Anthropic, Vercel, and Google if you choose Google sign-in), and
+        Only the services above (Supabase, Resend, Anthropic, Cloudflare, Vercel, and Google if you choose Google sign-in), and
         only to run the site. We&apos;d share info if the law requires it. We never sell it.
       </p>
 
