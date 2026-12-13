@@ -313,7 +313,8 @@ function wallScreenAt(clientX, clientY) {
   if (rd.y > 0 && (side.w - ro.y) / rd.y < t) return -1;
   const sideW = w * side.x;
   const view = promoUniforms.uSideView.value;
-  let along = tile === 1 ? (px - room.x) / w + 0.5
+  const backH = Math.max(panel.y, (side.w - panel.x) / 0.97);
+  let along = tile === 1 ? (px - room.x) / (w * backH / panel.y) + 0.5
     : tile === 0 ? 1 - ((-(px - leftX) * s + (pz - room.y) * c) / sideW - side.y)
     : ((px - rightX) * s + (pz - room.y) * c) / sideW - side.y;
   if (tile !== 1 && view.w > 0) {
@@ -321,7 +322,7 @@ function wallScreenAt(clientX, clientY) {
     along = (fromCorner - view.x) / (view.y - view.x);
     if (tile === 0) along = 1 - along;
   }
-  const v = tile === 1 ? (py - panel.x) / panel.y : (py - side.z) / (panel.y * side.x) + 0.5;
+  const v = tile === 1 ? (py - panel.x) / backH : (py - side.z) / (panel.y * side.x) + 0.5;
   const margin = 0.12;
   return along > -margin && along < 1 + margin && v > -margin && v < 1 + margin ? tile : -1;
 }

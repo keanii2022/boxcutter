@@ -135,14 +135,18 @@ vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
                    : tile == 2.0 ? dot(p - rightCorner, vec3(s, 0.0, c))
                    : min(p.x - leftCorner.x, rightCorner.x - p.x);
   float sideW = w * uSideScreen.x;
-  float along = tile == 1.0 ? (p.x - uRoom.x) / w + 0.5
+  // On a phone the hallway ceiling sits above the back screen's top, which left a dark band over the film.
+  // The back film grows to reach it (its top few percent are empty, so they tuck past the seam), and its
+  // dark sides crop off evenly instead.
+  float backH = max(uWallPanel.y, (ceilingY - uWallPanel.x) / 0.97);
+  float along = tile == 1.0 ? (p.x - uRoom.x) / (w * backH / uWallPanel.y) + 0.5
               : tile == 0.0 ? 1.0 - (fromCorner / sideW - uSideScreen.y)
               : fromCorner / sideW - uSideScreen.y;
   if (tile != 1.0 && uSideView.w > 0.0) {
     along = (fromCorner - uSideView.x) / (uSideView.y - uSideView.x);
     if (tile == 0.0) along = 1.0 - along;
   }
-  float up = tile == 1.0 ? (p.y - uWallPanel.x) / uWallPanel.y
+  float up = tile == 1.0 ? (p.y - uWallPanel.x) / backH
            : (p.y - uSideScreen.z) / (uWallPanel.y * uSideScreen.x) + 0.5;
   vec3 col = wallScreen(tile, vec2(along, up), bias);
   if (tile == uWallHold.x) col *= 1.0 + uWallHold.y * 1.4;
