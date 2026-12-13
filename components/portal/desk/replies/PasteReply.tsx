@@ -16,6 +16,7 @@ import { PASTE_MAX, type PastedReply } from '@/lib/portal/pastedReply';
 import { situationTitle, suggestCard, tones, type Context, type Situation, type Tone } from '@/lib/portal/replies';
 import s from './Replies.module.css';
 import { Segmented } from './Segmented';
+import { focusWithoutScroll } from './focusWithoutScroll';
 
 // Same header name the server guard reads (lib/server/guard is server-only, so it can't be imported here).
 const BOT_CHECK_HEADER = 'x-bot-check';
@@ -150,7 +151,7 @@ export function PasteReply({ context, kindLabel, tone, setTone, onPick, onBrowse
         rows={5}
         placeholder={tx('Hi! Any chance you could come Thursday instead? And is it still $80?', '¡Hola! ¿Podrías venir el jueves mejor? ¿Y sigue costando $80?')}
         aria-label={tx('Their message', 'Su mensaje')}
-        autoFocus
+        ref={focusWithoutScroll}
       />
       {healthNote}
 

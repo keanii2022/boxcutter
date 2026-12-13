@@ -3,8 +3,8 @@
 // The frame around the four tabs: header (brand, Jack's status, 24/7 help) and the tab bar.
 // Help and Pause are on every screen so stopping Jack is never more than one tap away.
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { useState, type ReactNode } from 'react';
 import { usePortal } from '@/lib/portal/store';
 import { useLang } from '@/lib/portal/lang';
 import { Icon } from './Icon';
@@ -25,10 +25,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { tx } = useLang();
   const path = usePathname();
   const [helpOpen, setHelpOpen] = useState(false);
-  const router = useRouter();
-  useEffect(() => {
-    if (state.signedOut) router.replace('/portal/sign-in');
-  }, [state.signedOut, router]);
   const waiting = state.drafts.filter((d) => d.status === 'waiting').length + state.desk.missedCalls.filter((c) => !c.textedBack).length;
 
   // Nothing he can read yet means nothing to work on, so the pill shouldn't claim he's working.

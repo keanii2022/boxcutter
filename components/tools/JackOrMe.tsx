@@ -98,8 +98,8 @@ export function JackOrMe({ tool, children }: { tool: FreeTool; children: ReactNo
         {tx('Either way works. You can always do it by hand.', 'Cualquiera de las dos funciona. Siempre puedes hacerlo a mano.')}
       </p>
       <div className={s.choices}>
-        {/* The home page is plain HTML outside the Next app, so a Link would prefetch it and log a 404. */}
-        <a href="/#point" className={s.jack} onClick={() => haptic()}>
+        {/* Signing in leads into the setup questions and the plan page, which is where Jack gets hired. */}
+        <a href="/portal/sign-in" className={s.jack} onClick={() => haptic()}>
           <span className={s.choiceName}>
             {tx('Let Jack do this for you', 'Deja que Jack lo haga por ti')}
             <Icon name="arrowRight" size={18} stroke={2.2} />

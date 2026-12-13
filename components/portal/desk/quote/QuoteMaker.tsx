@@ -25,7 +25,7 @@ import { QuoteDoc } from './QuoteDoc';
 import { Counter, TextField } from './QuoteFields';
 import { BusinessInfo, TemplatePicker } from './QuoteLookPicker';
 import s from './Quote.module.css';
-import { useDeskHref, useIsPublicTools } from '@/components/portal/desk/DeskBase';
+import { useDeskHref, useDeskLabel, useIsPublicTools } from '@/components/portal/desk/DeskBase';
 import { quoteLink } from '@/lib/portal/tools/quoteLink';
 
 type Step = 'list' | 'customer' | 'items' | 'extras' | 'preview';
@@ -73,6 +73,7 @@ const withQuotes = (st: PortalState, change: (quotes: Quote[]) => Quote[]): Port
 
 export function QuoteMaker() {
   const deskHref = useDeskHref();
+  const deskLabel = useDeskLabel();
   const { state, update } = usePortal();
   const toast = useToast();
   const { tx } = useLang();
@@ -326,7 +327,7 @@ export function QuoteMaker() {
     <main className={`p-screen ${s.screen}`}>
       {step === 'list' ? (
         <Link href={deskHref()} className="p-back" onClick={() => haptic()}>
-          <Icon name="arrowLeft" size={18} />{tx('Desk', 'Escritorio')}
+          <Icon name="arrowLeft" size={18} />{deskLabel}
         </Link>
       ) : (
         <button type="button" className="p-back" onClick={() => back(backTo[step].step)}>

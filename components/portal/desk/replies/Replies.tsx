@@ -16,11 +16,12 @@ import { useLang, type Lang } from '@/lib/portal/lang';
 import { usePortal } from '@/lib/portal/store';
 import { shortBusiness } from '@/lib/portal/trades';
 import type { IconName } from '@/lib/portal/types';
+import { focusWithoutScroll } from './focusWithoutScroll';
 import { KindSheet } from './KindSheet';
 import { PasteReply } from './PasteReply';
 import s from './Replies.module.css';
 import { Segmented } from './Segmented';
-import { useDeskHref, useIsPublicTools } from '@/components/portal/desk/DeskBase';
+import { useDeskHref, useDeskLabel, useIsPublicTools } from '@/components/portal/desk/DeskBase';
 
 const STEPS = ['pick', 'category', 'else', 'paste', 'details', 'message', 'saved'] as const;
 type Step = (typeof STEPS)[number];
@@ -52,6 +53,7 @@ async function copyText(text: string) {
 
 export function Replies() {
   const deskHref = useDeskHref();
+  const deskLabel = useDeskLabel();
   const { state, update } = usePortal();
   const toast = useToast();
   const { tx, lang } = useLang();
@@ -190,7 +192,7 @@ export function Replies() {
     <main className={`p-screen ${s.screen}`}>
       {shown === 'pick' ? (
         <Link href={deskHref()} className="p-back" onClick={() => haptic()}>
-          <Icon name="arrowLeft" size={18} />{tx('Desk', 'Escritorio')}
+          <Icon name="arrowLeft" size={18} />{deskLabel}
         </Link>
       ) : (
         <button type="button" className="p-back" onClick={() => goUp(back.to)}>
@@ -332,7 +334,7 @@ function SomethingElse({ query, setQuery, context, onPick, onBrowse }: {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         aria-label={tx('What happened', 'Qué pasó')}
-        autoFocus
+        ref={focusWithoutScroll}
       />
       {matches.length > 0 && (
         <section className="p-section">

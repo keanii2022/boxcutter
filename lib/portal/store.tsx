@@ -4,7 +4,7 @@
 // Screens read with usePortal() and change things with update(); helpers below cover the common moves
 // so every screen logs history and activity the same way.
 import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { DEMO_EMAIL, demoState } from './seed';
+import { DEMO_EMAIL, demoState, signedOutState } from './seed';
 import { both, useLang, type Txt } from './lang';
 import { demoDesk } from './desk';
 import type { Activity, HistoryEvent, PortalState } from './types';
@@ -33,8 +33,11 @@ function load(key: string, seed: () => PortalState): PortalState {
   try {
     const raw = localStorage.getItem(key);
     const parsed = raw ? (JSON.parse(raw) as PortalState) : null;
+    // Phones that opened the portal before sign-in was required were handed the sample business without
+    // asking for it; those saves carry no demo mark, so they start over signed out.
+    const unaskedSample = parsed?.user?.email === DEMO_EMAIL && !parsed.demo;
     // States saved before the desk existed get the demo desk.
-    if (parsed?.version === 1) loaded = { ...parsed, desk: parsed.desk ?? demoDesk() };
+    if (parsed?.version === 1 && !unaskedSample) loaded = { ...parsed, desk: parsed.desk ?? demoDesk() };
   } catch {}
   if (new URLSearchParams(location.search).get('invite') === 'founding-gift') loaded = { ...loaded, invite: 'founding-gift' };
   return loaded;
@@ -72,7 +75,7 @@ function storeFor(key: string, seed: () => PortalState): Store {
 // The server has no saved state, so it renders the blank boot frame and the browser fills it in.
 const getServerSnapshot = () => null;
 
-export function PortalProvider({ children, storageKey = STORAGE_KEY, seed = demoState }: {
+export function PortalProvider({ children, storageKey = STORAGE_KEY, seed = signedOutState }: {
   children: ReactNode;
   storageKey?: string;
   seed?: () => PortalState;
@@ -87,8 +90,8 @@ export function PortalProvider({ children, storageKey = STORAGE_KEY, seed = demo
   useEffect(() => {
     if (seededLang.current === lang) return;
     seededLang.current = lang;
-    if (getSnapshot().user?.email === DEMO_EMAIL) commit(() => seed());
-  }, [lang, getSnapshot, commit, seed]);
+    if (getSnapshot().user?.email === DEMO_EMAIL) commit((s) => ({ ...demoState(), planRequest: s.planRequest }));
+  }, [lang, getSnapshot, commit]);
 
   const api = useMemo<PortalApi | null>(() => {
     if (!state) return null;
@@ -104,9 +107,9 @@ export function PortalProvider({ children, storageKey = STORAGE_KEY, seed = demo
           activity: [{ id: newId(), at: nowIso(), kind: 'paused', text: paused ? both('You paused Jack. Nothing goes out until you resume.', 'Pausaste a Jack. No sale nada hasta que lo reanudes.') : both('You resumed Jack.', 'Reanudaste a Jack.') }, ...s.activity],
           history: [{ id: newId(), at: nowIso(), who: 'you', text: paused ? both('Paused Jack', 'Pausó a Jack') : both('Resumed Jack', 'Reanudó a Jack') }, ...s.history],
         })),
-      resetDemo: () => commit(() => seed()),
+      resetDemo: () => commit((s) => ({ ...demoState(), planRequest: s.planRequest })),
     };
-  }, [state, commit, seed]);
+  }, [state, commit]);
 
   // A blank first frame instead of a flash of demo data the visitor's saved state would replace.
   if (!api) return <div className="p-boot" aria-hidden="true" />;

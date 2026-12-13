@@ -161,6 +161,8 @@ export interface PortalState {
   user: PortalUser | null;
   /** Signed out keeps everything saved, so signing back in with the same email picks up where they left off. */
   signedOut?: boolean;
+  /** Set only on the sample business someone chose to open (?demo or the sample-desk button). */
+  demo?: true;
   /** Set from an invite link; the founding gift crosses the real prices out to $0. */
   invite: 'founding-gift' | null;
   /** Set when someone without an invite finished sign-up and sent their plan to Keani; they get the sample desk meanwhile. */

@@ -20,7 +20,7 @@ import {
 
 import type { IconName } from '@/lib/portal/types';
 import s from './IdeaStarter.module.css';
-import { useDeskHref } from '@/components/portal/desk/DeskBase';
+import { useDeskHref, useDeskLabel } from '@/components/portal/desk/DeskBase';
 import { LimitNote } from '@/components/portal/desk/LimitNote';
 import { BuildStep, ContextStep, PitchStep, UnlockLine, useBuildAccess, type BuildAccess, type BuildEnd } from './IdeaBuild';
 import { BuiltPlanView } from './BuiltPlanView';
@@ -61,6 +61,7 @@ async function copyText(text: string) {
 
 export function IdeaStarter() {
   const deskHref = useDeskHref();
+  const deskLabel = useDeskLabel();
   const { state, update } = usePortal();
   const toast = useToast();
   const { tx } = useLang();
@@ -188,7 +189,7 @@ export function IdeaStarter() {
     <main className={`p-screen ${s.screen}`}>
       {step === 'overview' ? (
         <Link href={deskHref()} className="p-back" onClick={() => haptic()}>
-          <Icon name="arrowLeft" size={18} />{tx('Desk', 'Escritorio')}
+          <Icon name="arrowLeft" size={18} />{deskLabel}
         </Link>
       ) : (
         <button type="button" className="p-back" onClick={() => goUp(backOf(step, product).to)}>

@@ -42,6 +42,27 @@ export function Home() {
     : '';
   const name = state.user?.firstName;
 
+  // A real owner has nothing for Jack to show until Keani sets them up; the sample business never reaches here.
+  if (!state.demo && !state.plan) {
+    return (
+      <main className={`p-screen ${styles.home}`}>
+        <header className={`p-page-header ${styles.rise}`} style={rise(0)}>
+          <h1 className="p-title">{greeting(now.getHours())}{name ? `, ${name}` : ''}</h1>
+          <p className="p-body-2">{tx('Keani is setting you up.', 'Keani te está preparando.')}</p>
+        </header>
+        <p className={`${styles.sample} ${styles.rise}`} style={rise(1)} role="note">
+          {state.onboarding.done
+            ? tx('Your plan is with Keani, who’ll reach out within a day. Jack’s work shows up here once he starts.', 'Keani tiene tu plan y te contacta en menos de un día. El trabajo de Jack aparece aquí cuando empiece.')
+            : tx('A few quick questions tell Keani what you need Jack for.', 'Unas preguntas rápidas le dicen a Keani para qué necesitas a Jack.')}
+        </p>
+        <div className={`p-list ${styles.rise}`} style={rise(2)}>
+          {!state.onboarding.done && <Row title={tx('Answer the setup questions', 'Responde las preguntas')} chevron href="/portal/welcome" />}
+          <Row title={tx('Use the free tools', 'Usa las herramientas gratis')} chevron href="/portal/desk" />
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className={`p-screen ${styles.home}`}>
       <header className={`p-page-header ${styles.rise}`} style={rise(0)}>

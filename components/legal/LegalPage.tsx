@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import s from './LegalPage.module.css';
 
 export const LEGAL_UPDATED = 'December 13, 2026';
-export const CONTACT_EMAIL = 'hello@boxcuttersf.com';
+export const CONTACT_EMAIL = 'keani@boxcuttersf.com';
 
 export function LegalPage({ title, dated = true, children }: { title: string; dated?: boolean; children: ReactNode }) {
   return (

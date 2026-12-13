@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { PortalProvider } from '@/lib/portal/store';
 import { ToastProvider } from '@/components/portal/ui';
+import { SignInGate } from '@/components/portal/SignInGate';
 import './portal.css';
 
 export const metadata: Metadata = {
@@ -24,7 +25,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   return (
     <div className="p-app">
       <PortalProvider>
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider><SignInGate>{children}</SignInGate></ToastProvider>
       </PortalProvider>
     </div>
   );

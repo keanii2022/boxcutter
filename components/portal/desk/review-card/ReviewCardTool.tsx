@@ -20,7 +20,7 @@ import { CardFace } from './CardFace';
 import { cardPng } from './cardPng';
 import { cardPrintPdf } from './printPdf';
 import s from './ReviewCard.module.css';
-import { useDeskHref } from '@/components/portal/desk/DeskBase';
+import { useDeskHref, useDeskLabel } from '@/components/portal/desk/DeskBase';
 
 type Step = 'link' | 'card' | 'message';
 
@@ -56,6 +56,7 @@ const PRINT_CSS = `
 
 export function ReviewCardTool() {
   const deskHref = useDeskHref();
+  const deskLabel = useDeskLabel();
   const { state, update } = usePortal();
   const toast = useToast();
   const { tx, lang: screenLang } = useLang();
@@ -162,7 +163,7 @@ export function ReviewCardTool() {
         <Icon name="arrowLeft" size={18} />{tx('Your card', 'Tu tarjeta')}
       </button>
     ) : (
-      <Link href={deskHref()} className="p-back" onClick={() => haptic()}><Icon name="arrowLeft" size={18} />{tx('Desk', 'Escritorio')}</Link>
+      <Link href={deskHref()} className="p-back" onClick={() => haptic()}><Icon name="arrowLeft" size={18} />{deskLabel}</Link>
     );
 
   return (

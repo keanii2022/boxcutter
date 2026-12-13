@@ -45,6 +45,7 @@ export function demoState(): PortalState {
   return {
     version: 1,
     user: { firstName: 'Sam', business: 'Bright Paws Mobile Grooming', email: DEMO_EMAIL, trade: 'groomer', founding: 1 },
+    demo: true,
     invite: null,
     onboarding: {
       ...FRESH_ONBOARDING,
@@ -118,6 +119,7 @@ export function demoState(): PortalState {
 export function freshClient(email: string): PortalState {
   return {
     ...demoState(),
+    demo: undefined,
     user: { firstName: '', business: '', email },
     invite: null,
     onboarding: { ...FRESH_ONBOARDING },
@@ -135,4 +137,9 @@ export function freshClient(email: string): PortalState {
     support: [],
     desk: emptyDesk(),
   };
+}
+
+/** Someone who hasn't signed in on this phone: no business, sent to sign-in. The sample opens only from ?demo. */
+export function signedOutState(): PortalState {
+  return { ...freshClient(''), user: null, signedOut: true };
 }
