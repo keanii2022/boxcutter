@@ -196,11 +196,7 @@ export function ToolsHub() {
             </a>
           </div>
         </div>
-        <JackDay
-          business={business.trim()}
-          visit={visit}
-          person={person}
-        />
+        <JackDay />
       </section>
 
       {homeTip && (

@@ -143,7 +143,18 @@ export interface PortalUser {
   kinds?: string[];
   /** Founding client number, if they are one. */
   founding?: number;
+  /** What they sell or do, in their own words; asked before "A day with Jack" plays. */
+  sells?: string;
+  /** What they call one of it (a pair, a plate, a job), singular. */
+  oneCalled?: string;
+  /** How customers usually reach them. */
+  reachedBy?: ReachChannel;
+  /** How a sale usually goes for them; picks which day with Jack plays. */
+  shape?: SaleShape;
 }
+
+export type ReachChannel = 'text' | 'dms' | 'calls' | 'walkins';
+export type SaleShape = 'job' | 'order' | 'item' | 'appointment';
 
 export interface PortalState {
   version: 1;
