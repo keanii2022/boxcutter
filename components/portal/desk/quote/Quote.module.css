@@ -36,6 +36,11 @@
   display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px;
   font-size: 14.5px; font-weight: 600; color: var(--p-text-2); margin-left: 2px;
 }
+.ask { display: grid; gap: 12px; }
+.ask + .ask { padding-top: 16px; border-top: 1px solid var(--p-hairline); }
+.askBody { display: grid; gap: 8px; animation: askOpen 0.22s ease-out; }
+@keyframes askOpen { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .askBody { animation: none; } }
 .confirm {
   display: grid; gap: 12px; margin-bottom: 18px; padding: 14px 16px;
   border-radius: var(--p-radius); background: var(--p-surface); border: 1px solid var(--p-hairline-strong);
@@ -144,6 +149,9 @@
 .sendRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sendRow a { min-width: 0; padding-inline: 12px; gap: 6px; white-space: nowrap; }
 .status { margin-top: 22px; }
+.statusNow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.statusSet { font: 650 16px/1.2 var(--p-font); color: var(--p-text); }
+.statusUnset { font-size: 15px; color: var(--p-text-3); }
 .jackLine { margin: 16px 6px 0; font-size: 13px; color: var(--p-text-3); text-align: center; }
 .outs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
 

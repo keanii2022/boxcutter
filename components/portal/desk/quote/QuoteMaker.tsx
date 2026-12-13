@@ -4,10 +4,10 @@
 // then the finished quote to copy, text, email or print. Saved quotes live in state.freeTools.quotes; the one being
 // worked on lives in state.freeTools.quoteDraft and the screen lives in ?step=, so a reload or a back swipe keeps both.
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/portal/Icon';
-import { Button, Chip, haptic, Row, Switch, useToast } from '@/components/portal/ui';
+import { Button, Chip, haptic, Row, Sheet, Switch, useToast } from '@/components/portal/ui';
 import { kindOf, type Kind } from '@/lib/portal/kinds';
 import { getLang, tr, useLang } from '@/lib/portal/lang';
 import { personWord } from '@/lib/portal/replies';
@@ -399,7 +399,6 @@ export function QuoteMaker() {
 
 const statusLabel = (status: QuoteStatus) =>
   ({ sent: tr('Sent', 'Enviada'), accepted: tr('Accepted', 'Aceptada'), lost: tr('Lost', 'Perdida') })[status];
-const statuses = () => (['sent', 'accepted', 'lost'] as QuoteStatus[]).map((id) => ({ id, label: statusLabel(id) }));
 const showsPast = (q: Quote) => q.status !== 'accepted' && q.status !== 'lost' && pastGoodUntil(q);
 
 function QuoteList({ quotes, draft, onNew, onResume, onOpen }: {
@@ -672,17 +671,43 @@ const docTypes = (): { id: DocType; label: string }[] => [
 ];
 const VALID_CHOICES = ['14', '30', '60'];
 
+/** A yes/no question; its fields only open once they say yes, so nothing looks like it has to be filled in. */
+function Ask({ question, open, onToggle, children }: { question: string; open: boolean; onToggle: (on: boolean) => void; children: ReactNode }) {
+  return (
+    <div className={s.ask}>
+      <div className={s.toggleRow}>
+        <span>{question}</span>
+        <Switch on={open} onChange={onToggle} label={question} />
+      </div>
+      {open && <div className={s.askBody}>{children}</div>}
+    </div>
+  );
+}
+
 function ExtrasStep({ quote, hints, onChange, onDone }: { quote: Quote; hints: QuoteHints; onChange: (q: Quote) => void; onDone: () => void }) {
   const { tx } = useLang();
   const t = totalsOf(quote);
   const percent = quote.deposit.mode === 'percent';
   const discount = quote.discount ?? { mode: 'percent' as const, value: '' };
   const offPercent = discount.mode === 'percent';
+  // Each question starts open only if this quote already uses it.
+  const [asked, setAsked] = useState(() => ({
+    discount: discount.value.trim() !== '',
+    tax: quote.taxPct.trim() !== '',
+    deposit: quote.deposit.value.trim() !== '',
+    notes: quote.notes.trim() !== '',
+    days: !VALID_CHOICES.includes(quote.validDays.trim()),
+  }));
+  const ask = (key: keyof typeof asked, on: boolean, cleared: Partial<Quote>) => {
+    setAsked((a) => ({ ...a, [key]: on }));
+    // Saying no takes it back off the quote.
+    if (!on) onChange({ ...quote, ...cleared });
+  };
   return (
     <>
       <header className="p-page-header">
         <h1 className="p-title">{tx('The fine print', 'Los detalles finales')}</h1>
-        <p className="p-body-2">{tx('All optional. Skip what you don’t use.', 'Todo es opcional. Sáltate lo que no uses.')}</p>
+        <p className="p-body-2">{tx('Turn on only what you need.', 'Activa solo lo que necesites.')}</p>
       </header>
       <form className={s.fields} onSubmit={(e) => { e.preventDefault(); onDone(); }}>
         <div className={s.field}>
@@ -695,8 +720,7 @@ function ExtrasStep({ quote, hints, onChange, onDone }: { quote: Quote; hints: Q
           )}
         </div>
 
-        <div className={s.field}>
-          <span className={s.fieldLabel}>{tx('Discount', 'Descuento')}</span>
+        <Ask question={tx('Giving a discount?', '¿Vas a dar un descuento?')} open={asked.discount} onToggle={(on) => ask('discount', on, { discount: { mode: discount.mode, value: '' } })}>
           <Segmented
             label={tx('Discount as', 'Descuento en')}
             options={amountModes()}
@@ -714,12 +738,13 @@ function ExtrasStep({ quote, hints, onChange, onDone }: { quote: Quote; hints: Q
           {t.discountOver && !amountProblem(discount.value, discount.mode) && (
             <span className={s.problem} role="alert">{tx(`More than the ${formatMoney(t.subtotal)} subtotal`, `Más que el subtotal de ${formatMoney(t.subtotal)}`)}</span>
           )}
-        </div>
+        </Ask>
 
-        <AmountField label={tx('Tax', 'Impuesto')} value={quote.taxPct} onChange={(v) => onChange({ ...quote, taxPct: v })} kind="percent" placeholder="0" unit="%" />
+        <Ask question={tx('Adding sales tax?', '¿Vas a cobrar impuesto?')} open={asked.tax} onToggle={(on) => ask('tax', on, { taxPct: '' })}>
+          <AmountField label={tx('Tax rate', 'Tasa de impuesto')} value={quote.taxPct} onChange={(v) => onChange({ ...quote, taxPct: v })} kind="percent" placeholder="8.625" unit="%" />
+        </Ask>
 
-        <div className={s.field}>
-          <span className={s.fieldLabel}>{tx('Deposit', 'Depósito')}</span>
+        <Ask question={tx('Asking for a deposit?', '¿Vas a pedir un depósito?')} open={asked.deposit} onToggle={(on) => ask('deposit', on, { deposit: { mode: quote.deposit.mode, value: '' } })}>
           <Segmented
             label={tx('Deposit as', 'Depósito en')}
             options={amountModes()}
@@ -747,20 +772,24 @@ function ExtrasStep({ quote, hints, onChange, onDone }: { quote: Quote; hints: Q
               )}
             </span>
           )}
-        </div>
+        </Ask>
 
         <div className={s.field}>
-          <AmountField label={tx('Good for (days)', 'Vigencia (días)')} value={quote.validDays} onChange={(v) => onChange({ ...quote, validDays: v })} kind="days" placeholder="30" />
+          <span className={s.fieldLabel}>{tx('Price is good for', 'El precio vale por')}</span>
           <span className={s.chips}>
             {VALID_CHOICES.map((d) => (
-              <Chip key={d} picked={quote.validDays.trim() === d} onClick={() => onChange({ ...quote, validDays: d })}>{tx(`${d} days`, `${d} días`)}</Chip>
+              <Chip key={d} picked={!asked.days && quote.validDays.trim() === d} onClick={() => { setAsked((a) => ({ ...a, days: false })); onChange({ ...quote, validDays: d }); }}>{tx(`${d} days`, `${d} días`)}</Chip>
             ))}
+            <Chip picked={asked.days} onClick={() => setAsked((a) => ({ ...a, days: true }))}>{tx('Other', 'Otro')}</Chip>
           </span>
+          {asked.days && (
+            <AmountField label={tx('Days', 'Días')} value={quote.validDays} onChange={(v) => onChange({ ...quote, validDays: v })} kind="days" placeholder="45" />
+          )}
         </div>
 
-        <label className={s.field}>
-          <span className={s.fieldLabel}>{tx('Notes or terms', 'Notas o condiciones')}</span>
+        <Ask question={tx('Adding notes or terms?', '¿Vas a agregar notas o condiciones?')} open={asked.notes} onToggle={(on) => ask('notes', on, { notes: '' })}>
           <textarea
+            aria-label={tx('Notes or terms', 'Notas o condiciones')}
             className={`p-field ${s.notes}`}
             value={quote.notes}
             maxLength={LIMITS.notes}
@@ -769,7 +798,7 @@ function ExtrasStep({ quote, hints, onChange, onDone }: { quote: Quote; hints: Q
             onChange={(e) => onChange({ ...quote, notes: e.target.value })}
           />
           <Counter length={quote.notes.length} max={LIMITS.notes} />
-        </label>
+        </Ask>
 
         <div className={s.toggleRow}>
           <span>{tx('Add “reply YES to book”', 'Agregar “responde SÍ para agendar”')}</span>
@@ -788,6 +817,33 @@ function ExtrasStep({ quote, hints, onChange, onDone }: { quote: Quote; hints: Q
   );
 }
 
+/** Status changes go through a sheet and a confirm, so a stray tap can't mark a quote won or lost. */
+function StatusField({ status, onStatus }: { status: QuoteStatus | undefined; onStatus: (status: QuoteStatus | undefined) => void }) {
+  const { tx } = useLang();
+  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState<QuoteStatus | 'none'>(status ?? 'none');
+  const label = (id: QuoteStatus | 'none') => (id === 'none' ? tx('Not marked', 'Sin marcar') : statusLabel(id));
+  const changed = choice !== (status ?? 'none');
+  return (
+    <>
+      <div className={s.statusNow}>
+        <span className={status ? s.statusSet : s.statusUnset}>{label(status ?? 'none')}</span>
+        <Button variant="secondary" small onClick={() => { setChoice(status ?? 'none'); setOpen(true); }}>{tx('Change', 'Cambiar')}</Button>
+      </div>
+      <Sheet open={open} onClose={() => setOpen(false)} title={tx('Where does it stand?', '¿Cómo va?')}>
+        <span className={s.chips} role="radiogroup" aria-label={tx('Where it stands', 'Cómo va')}>
+          {(['none', 'sent', 'accepted', 'lost'] as const).map((id) => (
+            <Chip key={id} picked={choice === id} onClick={() => setChoice(id)}>{label(id)}</Chip>
+          ))}
+        </span>
+        <Button block disabled={!changed} onClick={() => { onStatus(choice === 'none' ? undefined : choice); setOpen(false); }}>
+          {changed ? tx(`Mark as ${label(choice).toLowerCase()}`, `Marcar como ${label(choice).toLowerCase()}`) : tx('Pick one', 'Elige uno')}
+        </Button>
+      </Sheet>
+    </>
+  );
+}
+
 function PreviewStep({ quote, from, column, ownerPhone, onOwnerPhone, onLinkCopied, onCopied, onStatus, onEdit, onDuplicate, onDelete }: {
   quote: Quote; from: QuoteFrom; column: string;
   ownerPhone: string; onOwnerPhone: (phone: string) => void; onLinkCopied: (ok: boolean) => void;
@@ -799,8 +855,11 @@ function PreviewStep({ quote, from, column, ownerPhone, onOwnerPhone, onLinkCopi
   const long = text.length > LONG_TEXT;
   const phone = quote.customer.phone.replace(/[^\d+]/g, '');
   const sms = `sms:${phone}?&body=${encodeURIComponent(text)}`;
-  const mail = `mailto:${encodeURIComponent(quote.customer.email)}?subject=${encodeURIComponent(emailSubject(quote, from))}&body=${encodeURIComponent(text)}`;
   const [link, setLink] = useState('');
+  // A mailto link can't carry an attachment, so the email leads with a link to the live quote card
+  // and keeps the written version under it for anyone who won't tap links.
+  const mailBody = link ? text.replace('\n\n', `\n\n${quoteLang(quote) === 'es' ? 'Ve tu' : 'See your'} ${docTitle(quote, quoteLang(quote)).toLowerCase()}: ${link}\n\n`) : text;
+  const mail = `mailto:${encodeURIComponent(quote.customer.email)}?subject=${encodeURIComponent(emailSubject(quote, from))}&body=${encodeURIComponent(mailBody)}`;
 
   useEffect(() => {
     let live = true;
@@ -857,7 +916,7 @@ function PreviewStep({ quote, from, column, ownerPhone, onOwnerPhone, onLinkCopi
           {tx('Where it stands', 'Cómo va')}
           {showsPast(quote) && <span className={`p-badge p-badge--quiet ${s.rowBadge}`}>{tx('Past good-until', 'Ya venció')}</span>}
         </span>
-        <Segmented label={tx('Where it stands', 'Cómo va')} options={statuses()} value={quote.status} onChange={(v) => onStatus(v === quote.status ? undefined : v)} />
+        <StatusField status={quote.status} onStatus={onStatus} />
       </div>
 
       <p className={s.jackLine}>{tx('Jack follows up on quotes so they don’t go quiet.', 'Jack les da seguimiento a las cotizaciones para que no se queden sin respuesta.')}</p>

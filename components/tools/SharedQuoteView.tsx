@@ -62,8 +62,8 @@ export function SharedQuoteView() {
     <main className={s.page}>
       <p className={s.lede}>
         {sender
-          ? say(`${sender} sent you a ${title}`, `${sender} te mandó ${article} ${title}`)
-          : say(`You got a ${title}`, `Te llegó ${article} ${title}`)}
+          ? say(`${sender} sent you ${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title}`, `${sender} te mandó ${article} ${title}`)
+          : say(`You got ${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title}`, `Te llegó ${article} ${title}`)}
       </p>
       <QuoteDoc quote={quote} from={from} column={column} />
       <div className={s.actions}>
