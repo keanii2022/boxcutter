@@ -17,7 +17,7 @@ export default function PrivacyPage() {
         boxcuttersf.com, why, and who helps us run it. We don&apos;t sell your info, and we don&apos;t use ad trackers.
       </p>
 
-      <h2>Signing in to the portal</h2>
+      <h2>Signing into the portal</h2>
       <p>
         The client portal lets you sign in with Google or with a link sent to your email. Sign-in runs through{' '}
         <strong>Supabase</strong>, which stores your account for us.
@@ -78,7 +78,7 @@ export default function PrivacyPage() {
       <h2>Cookies and browser storage</h2>
       <p>
         No ad or tracking cookies. The site uses your browser&apos;s storage for things that make it work: keeping you
-        signed in to the portal, your free tools work, your language, and whether sound is on.
+        signed into the portal, your free tools work, your language, and whether sound is on.
       </p>
 
       <h2>Who we share it with</h2>
