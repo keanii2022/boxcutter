@@ -48,11 +48,13 @@ vec3 wallScreen(float tile, vec2 v, float bias) {
   vec2 outside = max(max(vec2(0.07, 0.03) - v, v - vec2(0.93, 0.77)), 0.0) * vec2(1.0, 0.5625);
   vec3 blur = texture2D(uVideo, atlas, bias + 7.0).rgb;
   vec3 spill = blur * exp(-length(outside) * 11.0) * 0.22;
-  // The films carry a warm halo baked in around each phone; in the room it lit the walls brown. Dim, warm
-  // pixels are that halo (the app's own darks are neutral, its orange is bright), so only they sink to black.
+  // The films carry a warm halo baked in around each phone; in the room it lit the walls brown. It fades out
+  // smoothly away from the phone (a colour test picked up the video's banding as rings), and the bright
+  // caption words above it keep their light.
+  vec2 offPhone = max(max(vec2(0.19, 0.045) - v, v - vec2(0.81, 0.785)), 0.0) * vec2(1.0, 0.5625);
   float lum = dot(screen, vec3(0.333));
-  float halo = smoothstep(0.15, 0.9, (screen.r - screen.b) / (lum + 0.03)) * (1.0 - smoothstep(0.2, 0.45, lum));
-  screen *= 1.0 - 0.85 * halo;
+  float keep = max(exp(-length(offPhone) * 60.0), smoothstep(0.18, 0.4, lum));
+  screen *= mix(0.12, 1.0, keep);
   // A real panel: a thin dark frame with a lit lip where it meets the glass, and a faint diagonal
   // reflection across the face.
   float inside = e.x * e.y;
