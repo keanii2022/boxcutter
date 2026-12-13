@@ -17,11 +17,13 @@ import {
   formatDate, formatMoney, hintsFor, LIMITS, lineProblem, LONG_TEXT, nextNumber, pastGoodUntil, quoteLang, quoteProblem, quoteText,
   rememberItems, replyYesOn, sameContent, savedItemLabel, totalsOf, unitOf,
   type AmountKind, type AmountMode, type DocType, type LineUnit, type Quote, type QuoteDraft, type QuoteFrom,
-  type QuoteHints, type QuoteItem, type QuoteStatus, type SavedItem,
+  type QuoteHints, type QuoteItem, type QuoteLook, type QuoteStatus, type SavedItem,
 } from '@/lib/portal/tools/quote';
 
 import type { PortalState } from '@/lib/portal/types';
 import { QuoteDoc } from './QuoteDoc';
+import { Counter, TextField } from './QuoteFields';
+import { BusinessInfo, TemplatePicker } from './QuoteLookPicker';
 import s from './Quote.module.css';
 import { useDeskHref, useIsPublicTools } from '@/components/portal/desk/DeskBase';
 import { quoteLink } from '@/lib/portal/tools/quoteLink';
@@ -102,6 +104,9 @@ export function QuoteMaker() {
   const column = hintsFor(kind, quoteLang(draft)).column;
   const from: QuoteFrom = { business: me?.business?.trim() ?? '', owner: me?.firstName?.trim() ?? '', email: me?.email?.trim() ?? '' };
   const askFrom = !from.business && !from.owner;
+  const ownerPhone = state.freeTools?.quotePhone ?? '';
+  const savedLook = state.freeTools?.quoteLook;
+  const look: QuoteLook = { ...savedLook, phone: ownerPhone };
 
   const needsConfirm = (to: Step) => isEditing(step) && (to === 'list' || to === 'preview') && dirty;
 
@@ -378,7 +383,9 @@ export function QuoteMaker() {
             from={from}
             column={column}
             onCopied={(ok) => toast(ok ? tx('Copied', 'Copiado') : tx('Couldn’t copy. Try Text it or Email it instead.', 'No se pudo copiar. Mejor prueba Por mensaje o Por correo.'))}
-            ownerPhone={state.freeTools?.quotePhone ?? ''}
+            look={look}
+            onLook={(next) => update((st) => ({ ...st, freeTools: { ...st.freeTools, quoteLook: { ...next, phone: undefined } } }))}
+            ownerPhone={ownerPhone}
             onOwnerPhone={(quotePhone) => update((st) => ({ ...st, freeTools: { ...st.freeTools, quotePhone } }))}
             onLinkCopied={(ok) => toast(ok ? tx('Link copied', 'Enlace copiado') : tx('Couldn’t copy the link. Try Text link instead.', 'No se pudo copiar el enlace. Mejor prueba Mandar enlace.'))}
             onStatus={setStatus}
@@ -387,7 +394,7 @@ export function QuoteMaker() {
             onDelete={remove}
           />
           {createPortal(
-            <div className="quote-print"><QuoteDoc quote={draft} from={from} column={column} /></div>,
+            <div className="quote-print"><QuoteDoc quote={draft} from={from} column={column} look={look} /></div>,
             document.body,
           )}
           <style>{PRINT_CSS}</style>
@@ -457,35 +464,6 @@ function QuoteList({ quotes, draft, onNew, onResume, onOpen }: {
 }
 
 /** Shows how close they are to a text limit once they're near it, instead of cutting them off without a word. */
-function Counter({ length, max }: { length: number; max: number }) {
-  if (length < max * 0.85) return null;
-  return <span className={s.counter} aria-live="polite">{length}/{max}</span>;
-}
-
-function TextField({ label, value, onChange, placeholder, max, type = 'text', inputMode, autoCapitalize = 'off', optional, counter }: {
-  label: string; value: string; onChange: (v: string) => void; placeholder: string; max: number;
-  type?: string; inputMode?: 'tel' | 'email' | 'text'; autoCapitalize?: string; optional?: boolean; counter?: boolean;
-}) {
-  const { tx } = useLang();
-  return (
-    <label className={s.field}>
-      <span className={s.fieldLabel}>{label}{optional && <span className={s.optional}> · {tx('optional', 'opcional')}</span>}</span>
-      <input
-        className="p-field"
-        type={type}
-        value={value}
-        placeholder={placeholder}
-        maxLength={max}
-        inputMode={inputMode}
-        autoCapitalize={autoCapitalize}
-        autoComplete="off"
-        onChange={(e) => onChange(e.target.value)}
-      />
-      {counter && <Counter length={value.length} max={max} />}
-    </label>
-  );
-}
-
 function AmountField({ label, value, onChange, kind, placeholder, unit, optional }: {
   label: string; value: string; onChange: (v: string) => void; kind: AmountKind; placeholder: string;
   unit?: '$' | '%'; optional?: boolean;
@@ -849,8 +827,8 @@ function StatusField({ status, onStatus }: { status: QuoteStatus | undefined; on
   );
 }
 
-function PreviewStep({ quote, from, column, ownerPhone, onOwnerPhone, onLinkCopied, onCopied, onStatus, onEdit, onDuplicate, onDelete }: {
-  quote: Quote; from: QuoteFrom; column: string;
+function PreviewStep({ quote, from, column, look, onLook, ownerPhone, onOwnerPhone, onLinkCopied, onCopied, onStatus, onEdit, onDuplicate, onDelete }: {
+  quote: Quote; from: QuoteFrom; column: string; look: QuoteLook; onLook: (look: QuoteLook) => void;
   ownerPhone: string; onOwnerPhone: (phone: string) => void; onLinkCopied: (ok: boolean) => void;
   onCopied: (ok: boolean) => void; onStatus: (status: QuoteStatus | undefined) => void;
   onEdit: () => void; onDuplicate: () => void; onDelete: () => void;
@@ -868,9 +846,9 @@ function PreviewStep({ quote, from, column, ownerPhone, onOwnerPhone, onLinkCopi
 
   useEffect(() => {
     let live = true;
-    quoteLink(window.location.origin, { quote, from, column, phone: ownerPhone }).then((made) => live && setLink(made), () => live && setLink(''));
+    quoteLink(window.location.origin, { quote, from, column, phone: ownerPhone, look }).then((made) => live && setLink(made), () => live && setLink(''));
     return () => { live = false; };
-  }, [quote, from, column, ownerPhone]);
+  }, [quote, from, column, ownerPhone, look]);
 
   // What the customer gets, so it's in the quote's language.
   const firstName = quote.customer.name.trim().split(/\s+/)[0];
@@ -887,7 +865,9 @@ function PreviewStep({ quote, from, column, ownerPhone, onOwnerPhone, onLinkCopi
         <h1 className="p-title-m">{tx(`Here’s your ${docTitle(quote, lang).toLowerCase()}`, `Aquí está tu ${docTitle(quote, lang).toLowerCase()}`)}</h1>
       </header>
 
-      <QuoteDoc quote={quote} from={from} column={column} />
+      <TemplatePicker quote={quote} from={from} column={column} look={look} onLook={onLook} />
+      <QuoteDoc quote={quote} from={from} column={column} look={look} />
+      <BusinessInfo look={look} phone={ownerPhone} onLook={onLook} onPhone={onOwnerPhone} />
 
       <div className={s.actions}>
         <Button block icon="copy" onClick={async () => onCopied(await copyText(text))}>{tx('Copy', 'Copiar')}</Button>

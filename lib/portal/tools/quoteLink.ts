@@ -1,7 +1,7 @@
 // A quote packed into a link, so a customer can open it on their phone with no account and no server.
 // The data rides in the URL hash: browsers never send the hash to the server, so the quote stays between the two of them.
 
-import { LIMITS, type AmountMode, type LineUnit, type Quote, type QuoteFrom } from './quote';
+import { isAccent, LIMITS, type AmountMode, type LineUnit, type Quote, type QuoteFrom, type QuoteLook } from './quote';
 
 export interface SharedQuote {
   quote: Quote;
@@ -9,6 +9,8 @@ export interface SharedQuote {
   column: string;
   /** Digits only; empty means the customer page shows the reply line instead of a Yes button. */
   phone: string;
+  /** Template, fine-tune and business info. Never the logo: a data URL would make the link too long to text. */
+  look: QuoteLook;
 }
 
 export const LINK_PATH = '/q';
@@ -53,6 +55,12 @@ function pack(shared: SharedQuote): unknown[] {
   const items = quote.items
     .filter((item) => item.description.trim())
     .map((item) => trimTail([item.description.trim(), item.price.trim(), item.unit === 'flat' ? '' : UNIT_CODE[item.unit ?? 'each'], item.qty.trim() === '1' ? '' : item.qty.trim()]));
+  const { look } = shared;
+  const packedLook = trimTail([
+    look.template ?? '', look.accent?.slice(1) ?? '', look.align === 'center' ? 'c' : look.align === 'start' ? 's' : '',
+    look.details === 'top' ? 't' : look.details === 'bottom' ? 'b' : '',
+    look.license?.trim() ?? '', look.address?.trim() ?? '', look.website?.trim() ?? '',
+  ]);
   const flags = (quote.docType === 'estimate' ? 1 : 0) + (quote.replyYes === false ? 2 : 0);
   return trimTail([
     quote.number,
@@ -69,6 +77,7 @@ function pack(shared: SharedQuote): unknown[] {
     shared.column,
     phoneDigits(shared.phone),
     Math.floor(Date.parse(quote.updatedAt) / 60000).toString(36),
+    packedLook.length ? packedLook : '',
   ]);
 }
 
@@ -79,6 +88,7 @@ function unpack(list: unknown[]): unknown {
   const customer = arr(at(1));
   const from = arr(at(10));
   const minutes = parseInt(typeof at(13) === 'string' ? (at(13) as string) : '', 36);
+  const look = arr(at(14));
   const flags = typeof at(8) === 'number' ? (at(8) as number) : 0;
   return {
     quote: {
@@ -97,6 +107,12 @@ function unpack(list: unknown[]): unknown {
     from: { business: from[0], owner: from[1], email: from[2] },
     column: at(11),
     phone: at(12),
+    look: {
+      template: look[0], accent: look[1] ? `#${look[1]}` : undefined,
+      align: look[2] === 'c' ? 'center' : look[2] === 's' ? 'start' : undefined,
+      details: look[3] === 't' ? 'top' : look[3] === 'b' ? 'bottom' : undefined,
+      license: look[4], address: look[5], website: look[6],
+    },
   };
 }
 
@@ -126,6 +142,8 @@ function readShared(raw: unknown): SharedQuote | null {
   const from = record(top.from);
   const discount = record(q.discount);
   const deposit = record(q.deposit);
+  const look = record(top.look);
+  const phone = phoneDigits(str(top.phone, 30));
   const when = str(q.updatedAt, 40);
   const dated = when && !Number.isNaN(Date.parse(when)) ? when : new Date().toISOString();
   return {
@@ -141,7 +159,15 @@ function readShared(raw: unknown): SharedQuote | null {
     },
     from: { business: str(from.business, LIMITS.business), owner: str(from.owner, LIMITS.name), email: str(from.email, LIMITS.email) },
     column: str(top.column, 30) || (q.lang === 'es' ? 'Artículo' : 'Item'),
-    phone: phoneDigits(str(top.phone, 30)),
+    phone,
+    // Links made before templates carry no look, so they open in the default one.
+    look: {
+      template: /^[a-z0-9-]{1,24}$/.test(str(look.template, 24)) ? str(look.template, 24) : undefined,
+      accent: isAccent(look.accent) ? look.accent : undefined,
+      align: look.align === 'center' || look.align === 'start' ? look.align : undefined,
+      details: look.details === 'top' || look.details === 'bottom' ? look.details : undefined,
+      phone, license: str(look.license, LIMITS.license), address: str(look.address, LIMITS.address), website: str(look.website, LIMITS.website),
+    },
   };
 }
 
