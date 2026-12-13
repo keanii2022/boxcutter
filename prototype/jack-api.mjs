@@ -8,7 +8,7 @@ import { estimate } from './alley/jack/estimate.js';
 import { MESSAGE_CAP, LONG_CHAT_LINE, STARTER_MESSAGE_CAP, STARTER_LONG_LINE, MAX_MESSAGE_CHARS } from './alley/jack/facts.js';
 import { createLeadMail } from './lead-mail.mjs';
 
-const MODEL = 'claude-haiku-5-5';
+const MODEL = 'claude-sonnet-5-5';
 // Short chat replies; thinking shares this budget, so leave it room.
 const MAX_TOKENS = 2000;
 const MAX_TOOL_ROUNDS = 3;
