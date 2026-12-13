@@ -80,7 +80,8 @@
   background: none; border: 0; outline: none; color: var(--p-text);
   font-size: 17px; line-height: 1.5; white-space: pre-wrap;
 }
-.editHint { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--p-text-3); }
+.editHint { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 1.45; color: var(--p-text-3); }
+.editHint svg { flex: none; margin-top: 2px; }
 .publicNote { margin: 10px 4px 0; }
 
 .actions { display: grid; gap: 10px; margin-top: 16px; }
@@ -90,3 +91,17 @@
 .jackLine { margin: 16px 6px 0; font-size: 13px; color: var(--p-text-3); text-align: center; }
 
 .outs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+
+.pickOuts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; }
+.count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--p-surface-2); color: var(--p-text); font-size: 12px; text-align: center; }
+
+.savedList { display: grid; gap: 12px; margin: 18px 0 0; padding: 0; list-style: none; }
+.savedItem { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--p-hairline); border-radius: 18px; background: var(--p-surface); }
+.savedTop { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0; font-weight: 600; font-size: 14px; }
+.savedTag { flex: none; font-size: 11px; font-weight: 550; letter-spacing: 0.04em; color: var(--p-text-3); }
+.savedSubject { margin: 0; font-size: 13px; color: var(--p-text-2); }
+.savedBody {
+  margin: 0; font-size: 14px; line-height: 1.5; color: var(--p-text-2); white-space: pre-line;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.savedActions { display: flex; gap: 8px; margin-top: 2px; }

@@ -3,7 +3,7 @@
 // Templates speak in the owner's words through `visit` (appointment, job, order...) and `person` (client, customer...).
 // Public repo: every example name is invented.
 import type { Person, Visit } from './kinds';
-import { getLang, tr } from './lang';
+import { getLang, tr, type Lang } from './lang';
 import { readNumber } from './tools/idea';
 
 export type Tone = 'friendly' | 'firm' | 'short';
@@ -11,7 +11,7 @@ export type Channel = 'text' | 'email';
 export type CategoryId = 'money' | 'schedule' | 'upset' | 'thanks' | 'no' | 'winback';
 export type FieldId =
   | 'name' | 'amount' | 'payBy' | 'when' | 'late' | 'newTime' | 'opening' | 'offer'
-  | 'price' | 'starting' | 'what' | 'request' | 'friend' | 'item';
+  | 'price' | 'starting' | 'service' | 'what' | 'request' | 'friend' | 'item';
 
 const TONE_IDS: Tone[] = ['friendly', 'firm', 'short'];
 
@@ -53,6 +53,7 @@ const FIELDS: Record<FieldId, Field> = {
   offer: { label: 'What you can offer', placeholder: 'Like 10%, $20, or free. Blank keeps your price', chips: ['10%', '15%', '$20 off', 'free'] },
   price: { label: 'New price', placeholder: '65', money: true },
   starting: { label: 'Starting', placeholder: 'March 1', chips: ['next week', 'next month', 'the first of the month'] },
+  service: { label: 'What’s going up', placeholder: 'Blank means all your prices' },
   what: { label: 'What it was about', placeholder: 'the bathroom grout' },
   request: { label: 'What they asked for', placeholder: 'an extra room' },
   friend: { label: 'Who they sent your way', placeholder: 'Jordan' },
@@ -70,6 +71,7 @@ const FIELDS_ES: Record<FieldId, Field> = {
   offer: { label: 'Lo que puedes ofrecer', placeholder: 'Como 10%, $20 o gratis. Vacío deja tu precio', chips: ['10%', '15%', '$20 menos', 'gratis'] },
   price: { label: 'Precio nuevo', placeholder: '65', money: true },
   starting: { label: 'A partir de', placeholder: 'el 1 de marzo', chips: ['la próxima semana', 'el próximo mes', 'el primero del mes'] },
+  service: { label: 'Qué sube', placeholder: 'Vacío es para todos tus precios' },
   what: { label: 'De qué se trataba', placeholder: 'la lechada del baño' },
   request: { label: 'Lo que te pidieron', placeholder: 'un cuarto extra' },
   friend: { label: 'A quién te recomendó', placeholder: 'Jordan' },
@@ -91,6 +93,8 @@ interface W {
   offer: string;
   price: string;
   starting: string;
+  /** What the new price is for, like "deep cleaning". Blank means their price in general. */
+  service: string;
   what: string;
   request: string;
   friend: string;
@@ -253,10 +257,10 @@ function readOffer(raw: string): Offer | { problem: string } | null {
 }
 
 /** Finishes "I can do ___ this time": "10% off", "$20 off", "it for free" (in Spanish "Puedo ___ esta vez"). */
-export function formatOffer(raw: string | undefined): string {
+export function formatOffer(raw: string | undefined, lang: Lang = getLang()): string {
   const o = readOffer(raw ?? '');
   if (!o || 'problem' in o) return '';
-  if (getLang() === 'es') {
+  if (lang === 'es') {
     if ('free' in o) return 'dejártelo gratis';
     return 'percent' in o ? `hacerte un ${o.percent}% de descuento` : `hacerte ${dollars(o.off)} de descuento`;
   }
@@ -276,8 +280,8 @@ export function detailProblem(id: FieldId, raw: string | undefined): string | nu
   return 'problem' in a ? a.problem : null;
 }
 
-function words(d: Details, c: Context): W {
-  const es = getLang() === 'es';
+function words(d: Details, c: Context, lang: Lang): W {
+  const es = lang === 'es';
   const vw = es ? VISIT_WORDS_ES[c.visit] : VISIT_WORDS[c.visit];
   const english = {
     v: c.visit, p: c.person, ps: `${c.person}s`,
@@ -294,9 +298,10 @@ function words(d: Details, c: Context): W {
     late: clean(d.late),
     newTime: clean(d.newTime),
     opening: clean(d.opening),
-    offer: formatOffer(d.offer),
+    offer: formatOffer(d.offer, lang),
     price: formatMoney(d.price),
     starting: clean(d.starting),
+    service: lowerStart(clean(d.service)),
     what: lowerStart(clean(d.what)),
     request: lowerStart(clean(d.request)),
     friend: cap(clean(d.friend)),
@@ -746,20 +751,20 @@ export const SITUATIONS: Situation[] = [
 
   // ---------- Saying no or changing prices ----------
   {
-    id: 'price-up', category: 'no', title: () => 'Your prices are going up', fields: ['name', 'price', 'starting'], tones: ALL,
+    id: 'price-up', category: 'no', title: () => 'Your prices are going up', fields: ['name', 'service', 'price', 'starting'], tones: ALL,
     keywords: ['price', 'prices', 'increase', 'raise', 'raising', 'rates', 'expensive'],
     subject: () => 'A heads up on pricing',
     write: {
       friendly: (w) => [
         'I wanted to give you a heads up before anything changes.',
-        `Starting ${w.starting || 'next month'}, my price for ${w.each} goes up${w.price ? ` to ${w.price}` : ' a little'}.`,
+        `Starting ${w.starting || 'next month'}, ${w.service ? `my price for ${w.service}` : 'your price'} goes up${w.price ? ` to ${w.price}` : ' a little'}.`,
         'Costs have gone up on my end, and this lets me keep doing the work right. Thanks for sticking with me, it means a lot.',
       ],
       firm: (w) => [
-        `Starting ${w.starting || 'next month'}, my prices are going up${w.price ? ` and ${w.each} will be ${w.price}` : ''}.`,
+        `Starting ${w.starting || 'next month'}, ${w.service ? `my price for ${w.service} is going up` : 'my prices are going up'}${w.price ? ` to ${w.price}` : ''}.`,
         `This applies to all my ${w.ps}. Let me know if you have any questions.`,
       ],
-      short: (w) => [`Heads up, starting ${w.starting || 'next month'} ${w.each} will be ${w.price || 'a little more'}. Thanks for understanding!`],
+      short: (w) => [`Heads up, starting ${w.starting || 'next month'} ${w.service || 'your price'} will be ${w.price || 'a little more'}. Thanks for understanding!`],
     },
   },
   {
@@ -1293,14 +1298,14 @@ const ES: Record<string, SituationEs> = {
     write: {
       friendly: (w) => [
         'Quería avisarte antes de que cambie algo.',
-        `A partir de ${w.starting || 'el próximo mes'}, mi precio por ${w.each} sube${w.price ? ` a ${w.price}` : ' un poco'}.`,
+        `A partir de ${w.starting || 'el próximo mes'}, ${w.service ? `mi precio por ${w.service}` : 'tu precio'} sube${w.price ? ` a ${w.price}` : ' un poco'}.`,
         'Mis costos han subido, y esto me permite seguir haciendo bien el trabajo. Gracias por seguir conmigo, significa mucho.',
       ],
       firm: (w) => [
-        `A partir de ${w.starting || 'el próximo mes'}, mis precios suben${w.price ? ` y ${w.each} costará ${w.price}` : ''}.`,
+        `A partir de ${w.starting || 'el próximo mes'}, ${w.service ? `mi precio por ${w.service} sube` : 'mis precios suben'}${w.price ? ` a ${w.price}` : ''}.`,
         `Esto aplica a todos mis ${w.ps}. Avísame si tienes alguna pregunta.`,
       ],
-      short: (w) => [`Un aviso: a partir de ${w.starting || 'el próximo mes'}, ${w.each} costará ${w.price || 'un poco más'}. ¡Gracias por entender!`],
+      short: (w) => [`Un aviso: a partir de ${w.starting || 'el próximo mes'}, ${w.service || 'tu precio'} ${w.service ? 'costará' : 'será'} ${w.price || 'un poco más'}. ¡Gracias por entender!`],
     },
   },
   'not-a-fit': {
@@ -1425,7 +1430,7 @@ const ES: Record<string, SituationEs> = {
   },
 };
 
-const spanish = (situation: Situation) => (getLang() === 'es' ? ES[situation.id] : undefined);
+const spanish = (situation: Situation, lang: Lang = getLang()) => (lang === 'es' ? ES[situation.id] : undefined);
 
 /** The moment's name in the current language. */
 export const situationTitle = (situation: Situation, c: Context) => (spanish(situation) ?? situation).title(c);
@@ -1455,9 +1460,29 @@ export interface Reply {
   body: string;
 }
 
-export function writeReply(situation: Situation, details: Details, context: Context, tone: Tone, channel: Channel): Reply {
-  const w = words(details, context);
-  const es = spanish(situation);
+/** An English/Spanish pair a detail can be swapped between, like a tapped chip or a kind of work. */
+export type WordPair = [en: string, es: string];
+
+/** Tapped chips (and the extra pairs given) switch to the language the message goes out in; typed words stay as typed. */
+function inLanguage(details: Details, lang: Lang, extra: WordPair[]): Details {
+  const out: Details = { ...details };
+  for (const [key, value] of Object.entries(details) as [FieldId, string][]) {
+    const enChips = FIELDS[key].chips ?? [];
+    const esChips = FIELDS_ES[key].chips ?? [];
+    const pairs: WordPair[] = [...enChips.map((en, i): WordPair => [en, esChips[i] ?? en]), ...extra];
+    const typed = value.trim().toLowerCase();
+    const hit = pairs.find(([en, es]) => en.toLowerCase() === typed || es.toLowerCase() === typed);
+    if (hit) out[key] = lang === 'es' ? hit[1] : hit[0];
+  }
+  return out;
+}
+
+export function writeReply(
+  situation: Situation, details: Details, context: Context, tone: Tone, channel: Channel,
+  lang: Lang = getLang(), pairs: WordPair[] = [],
+): Reply {
+  const w = words(inLanguage(details, lang, pairs), context, lang);
+  const es = spanish(situation, lang);
   const use = situation.tones.includes(tone) ? tone : situation.tones[0];
   const clean = es ? tidyEs : tidy;
   const paragraphs = ((es ?? situation).write[use]!(w).filter(Boolean) as string[]).map(clean);
@@ -1528,9 +1553,34 @@ export interface ReplyDraft {
   /** Their own edit of the message, or null to show the written one. */
   edited: string | null;
   query: string;
+  /** The language the message goes out in; unset means the language the app is in. */
+  sendIn?: Lang;
+  /** Finished messages kept on this phone to copy again, newest first. */
+  saved: SavedReply[];
 }
 
-export const BLANK_DRAFT: ReplyDraft = { category: 'money', situationId: '', details: {}, tone: 'friendly', channel: 'text', edited: null, query: '' };
+export interface SavedReply {
+  id: string;
+  /** The moment it was written for, like "Your prices are going up". */
+  title: string;
+  lang: Lang;
+  channel: Channel;
+  subject: string;
+  body: string;
+  /** Epoch ms. */
+  at: number;
+}
+
+export const MAX_SAVED = 50;
+
+export const BLANK_DRAFT: ReplyDraft = { category: 'money', situationId: '', details: {}, tone: 'friendly', channel: 'text', edited: null, query: '', saved: [] };
+
+const readSaved = (v: unknown): SavedReply[] =>
+  (Array.isArray(v) ? v : [])
+    .filter((x): x is SavedReply => !!x && typeof x === 'object'
+      && isString(x.id) && isString(x.title) && isString(x.subject) && isString(x.body) && typeof x.at === 'number')
+    .map((x) => ({ ...x, lang: x.lang === 'es' ? 'es' : 'en', channel: x.channel === 'email' ? 'email' : 'text' } as SavedReply))
+    .slice(0, MAX_SAVED);
 
 const isString = (v: unknown): v is string => typeof v === 'string';
 
@@ -1550,5 +1600,7 @@ export function readDraft(saved: unknown): ReplyDraft {
     channel: d.channel === 'email' ? 'email' : 'text',
     edited: isString(d.edited) ? d.edited : null,
     query: isString(d.query) ? d.query : '',
+    sendIn: d.sendIn === 'en' || d.sendIn === 'es' ? d.sendIn : undefined,
+    saved: readSaved(d.saved),
   };
 }

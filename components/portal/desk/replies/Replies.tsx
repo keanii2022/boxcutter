@@ -7,12 +7,12 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/portal/Icon';
 import { Button, Chip, haptic, Row, useToast } from '@/components/portal/ui';
-import { isHealthKind, kindName, kindOf, type Kind } from '@/lib/portal/kinds';
+import { isHealthKind, isSoloKind, kindByLabel, kindName, kindNames, kindOf, type Kind } from '@/lib/portal/kinds';
 import {
-  CATEGORIES, detailProblem, fieldOf, fieldsFor, hintFor, matchSituations, readDraft, situationById, situationsIn, situationTitle, tones, writeReply,
-  type CategoryId, type Channel, type Context, type Details, type FieldId, type ReplyDraft, type Situation, type Tone,
+  CATEGORIES, detailProblem, fieldOf, fieldsFor, hintFor, matchSituations, MAX_SAVED, readDraft, situationById, situationsIn, situationTitle, tones, writeReply,
+  type CategoryId, type Channel, type Context, type Details, type FieldId, type ReplyDraft, type SavedReply, type Situation, type Tone, type WordPair,
 } from '@/lib/portal/replies';
-import { useLang } from '@/lib/portal/lang';
+import { useLang, type Lang } from '@/lib/portal/lang';
 import { usePortal } from '@/lib/portal/store';
 import { shortBusiness } from '@/lib/portal/trades';
 import type { IconName } from '@/lib/portal/types';
@@ -20,7 +20,7 @@ import { KindSheet } from './KindSheet';
 import s from './Replies.module.css';
 import { useDeskHref } from '@/components/portal/desk/DeskBase';
 
-const STEPS = ['pick', 'category', 'else', 'details', 'message'] as const;
+const STEPS = ['pick', 'category', 'else', 'details', 'message', 'saved'] as const;
 type Step = (typeof STEPS)[number];
 
 const isStep = (v: string | null): v is Step => STEPS.includes(v as Step);
@@ -32,6 +32,11 @@ const urlStep = (): Step => {
 
 const CATEGORY_ICONS: Record<CategoryId, IconName> = {
   money: 'dollar', schedule: 'calendar', upset: 'alert', thanks: 'star', no: 'shield', winback: 'repeat',
+};
+
+const stamp = () => {
+  const at = Date.now();
+  return { id: `r${at.toString(36)}`, at };
 };
 
 async function copyText(text: string) {
@@ -47,8 +52,8 @@ export function Replies() {
   const deskHref = useDeskHref();
   const { state, update } = usePortal();
   const toast = useToast();
-  const { tx } = useLang();
-  const { category, situationId, details, tone, channel, edited, query } = readDraft(state.freeTools?.replies);
+  const { tx, lang } = useLang();
+  const { category, situationId, details, tone, channel, edited, query, sendIn, saved } = readDraft(state.freeTools?.replies);
   // The portal only renders in the browser (the store has nothing on the server), so the URL is readable here.
   const [step, setStep] = useState<Step>(urlStep);
   // Steps this visit came through, so the on-screen back can pop history instead of stacking a new entry.
@@ -73,6 +78,15 @@ export function Replies() {
   // On the sample desk the free tool still writes as them, not as the made-up groomer.
   const me = state.planRequest?.user ?? state.user;
   const kind = localKind ?? kindOf(me);
+  // Someone who does several kinds of work can tap which one a price change is for. Only kinds named for
+  // the work itself ("Deep cleaning", "Dog walking", "Tutoring") fit "my price for ___"; "Hair salon" or
+  // "Handyman" don't, so those owners type the service or leave it blank for their prices in general.
+  const serviceKinds = [...new Set([kind, ...(me?.kinds ?? []).map(kindByLabel)])]
+    .filter((k): k is Kind => !!k && !isSoloKind(k) && /ing$/i.test(k.label));
+  const lowerFirst = (name: string) => name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+  const serviceChips = [...new Set(serviceKinds.map((k) => lowerFirst(kindName(k))))];
+  // A tapped kind of work reads right in either language, so "deep cleaning" becomes "limpieza profunda" in Spanish.
+  const servicePairs: WordPair[] = serviceKinds.map((k) => kindNames(k).map(lowerFirst) as WordPair);
   const context: Context = {
     visit: kind.visit,
     person: kind.person,
@@ -86,7 +100,8 @@ export function Replies() {
   const shown: Step = (step === 'details' || step === 'message') && !situation ? 'pick' : step;
   const categoryLabel = CATEGORIES.find((c) => c.id === category)!.label(context);
   const back: { to: Step; label: string } =
-    shown === 'message' && fields.length > 0 ? { to: 'details', label: tx('Details', 'Detalles') }
+    shown === 'saved' ? { to: 'pick', label: tx('What’s going on', 'Qué está pasando') }
+      : shown === 'message' && fields.length > 0 ? { to: 'details', label: tx('Details', 'Detalles') }
       : shown === 'message' || shown === 'details' ? { to: 'category', label: categoryLabel }
         : { to: 'pick', label: tx('What’s going on', 'Qué está pasando') };
 
@@ -146,6 +161,17 @@ export function Replies() {
     go('pick');
   };
 
+  const keep = (entry: Omit<SavedReply, 'id' | 'at'>) => {
+    save({ saved: [{ ...entry, ...stamp() }, ...saved].slice(0, MAX_SAVED) });
+    toast(tx('Saved. It’s under Saved messages.', 'Guardado. Está en Mensajes guardados.'));
+  };
+
+  const forget = (id: string) => {
+    const before = saved;
+    save({ saved: saved.filter((r) => r.id !== id) });
+    toast(tx('Deleted', 'Borrado'), { label: tx('Undo', 'Deshacer'), run: () => save({ saved: before }) });
+  };
+
   const writeAnother = () => {
     save({ details: {}, edited: null });
     go(fields.length ? 'details' : 'message');
@@ -192,10 +218,26 @@ export function Replies() {
               </button>
             ))}
           </div>
-          <button type="button" className={s.else} onClick={() => go('else')}>
-            <Icon name="search" size={17} />{tx('Something else', 'Otra cosa')}
-          </button>
+          <div className={s.pickOuts}>
+            <button type="button" className={s.else} onClick={() => go('else')}>
+              <Icon name="search" size={17} />{tx('Something else', 'Otra cosa')}
+            </button>
+            {saved.length > 0 && (
+              <button type="button" className={s.else} onClick={() => go('saved')}>
+                <Icon name="inbox" size={17} />{tx('Saved messages', 'Mensajes guardados')} <span className={s.count}>{saved.length}</span>
+              </button>
+            )}
+          </div>
         </>
+      )}
+
+      {shown === 'saved' && (
+        <SavedList
+          saved={saved}
+          onCopied={(ok) => toast(ok ? tx('Copied', 'Copiado') : tx('Couldn’t copy. Press and hold the message to copy it.', 'No se pudo copiar. Mantén presionado el mensaje para copiarlo.'))}
+          onDelete={forget}
+          onBrowse={() => goUp('pick')}
+        />
       )}
 
       {shown === 'category' && (
@@ -222,6 +264,7 @@ export function Replies() {
           fields={fields}
           context={context}
           details={details}
+          serviceChips={serviceChips}
           setDetails={(d) => save({ details: d })}
           onDone={() => { save({ edited: null }); go('message'); }}
         />
@@ -235,6 +278,10 @@ export function Replies() {
           tone={tone}
           channel={channel}
           edited={edited}
+          sendIn={sendIn ?? lang}
+          pairs={servicePairs}
+          savedBodies={saved.map((r) => r.body)}
+          onSave={keep}
           onRestyle={(change) => save(change)}
           kindLine={kindLine}
           onCopied={(ok) => toast(ok ? tx('Copied', 'Copiado') : tx('Couldn’t copy. Press and hold the message to copy it.', 'No se pudo copiar. Mantén presionado el mensaje para copiarlo.'))}
@@ -289,8 +336,8 @@ function SomethingElse({ query, setQuery, context, onPick, onBrowse }: {
   );
 }
 
-function DetailsStep({ situation, fields, context, details, setDetails, onDone }: {
-  situation: Situation; fields: FieldId[]; context: Context; details: Details; setDetails: (d: Details) => void; onDone: () => void;
+function DetailsStep({ situation, fields, context, details, serviceChips, setDetails, onDone }: {
+  situation: Situation; fields: FieldId[]; context: Context; details: Details; serviceChips: string[]; setDetails: (d: Details) => void; onDone: () => void;
 }) {
   const { tx } = useLang();
   const set = (id: FieldId, value: string) => setDetails({ ...details, [id]: value });
@@ -315,7 +362,7 @@ function DetailsStep({ situation, fields, context, details, setDetails, onDone }
         }}
       >
         {fields.map((id) => {
-          const field = fieldOf(id);
+          const field = id === 'service' && serviceChips.length ? { ...fieldOf(id), chips: serviceChips } : fieldOf(id);
           const value = details[id] ?? '';
           const problem = detailProblem(id, value);
           return (
@@ -363,10 +410,11 @@ function Segmented<T extends string>({ label, options, value, onChange }: { labe
 }
 
 function MessageStep({
-  situation, context, details, tone, channel, edited, onRestyle, kindLine, onCopied, onRewrite, onAnother, onStartOver,
+  situation, context, details, tone, channel, edited, sendIn, pairs, savedBodies, onSave, onRestyle, kindLine, onCopied, onRewrite, onAnother, onStartOver,
 }: {
   situation: Situation; context: Context; details: Details; tone: Tone; channel: Channel; edited: string | null;
-  onRestyle: (change: { tone?: Tone; channel?: Channel; edited: string | null }) => void; kindLine: React.ReactNode;
+  sendIn: Lang; pairs: WordPair[]; savedBodies: string[]; onSave: (entry: Omit<SavedReply, 'id' | 'at'>) => void;
+  onRestyle: (change: { tone?: Tone; channel?: Channel; sendIn?: Lang; edited: string | null }) => void; kindLine: React.ReactNode;
   onCopied: (ok: boolean) => void; onRewrite: (undo: () => void) => void; onAnother: () => void; onStartOver: () => void;
 }) {
   const { tx } = useLang();
@@ -376,11 +424,12 @@ function MessageStep({
   ];
   const shownTone = situation.tones.includes(tone) ? tone : situation.tones[0];
   const shownChannel: Channel = situation.public ? 'text' : channel;
-  const reply = writeReply(situation, details, context, shownTone, shownChannel);
+  const reply = writeReply(situation, details, context, shownTone, shownChannel, sendIn, pairs);
+  const languages: { id: Lang; label: string }[] = [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }];
   const text = edited ?? reply.body;
   const isEmail = shownChannel === 'email';
 
-  const restyle = (next: { tone?: Tone; channel?: Channel }) => {
+  const restyle = (next: { tone?: Tone; channel?: Channel; sendIn?: Lang }) => {
     const before = { tone, channel, edited };
     onRestyle({ ...next, edited: null });
     if (before.edited !== null) onRewrite(() => onRestyle(before));
@@ -402,12 +451,13 @@ function MessageStep({
           <Segmented label={tx('Tone', 'Tono')} options={tones().filter((t) => situation.tones.includes(t.id))} value={shownTone} onChange={(t) => restyle({ tone: t })} />
         )}
         {!situation.public && <Segmented label={tx('Send by', 'Enviar por')} options={channels} value={shownChannel} onChange={(c) => restyle({ channel: c })} />}
+        <Segmented label={tx('Write it in', 'Escribirlo en')} options={languages} value={sendIn} onChange={(l) => restyle({ sendIn: l })} />
       </div>
 
       <div className={s.card} data-email={isEmail ? '' : undefined}>
         {isEmail && <p className={s.subject}><span>{tx('Subject', 'Asunto')}</span> {reply.subject}</p>}
         <textarea
-          key={`${situation.id}-${shownTone}-${shownChannel}`}
+          key={`${situation.id}-${shownTone}-${shownChannel}-${sendIn}`}
           className={s.message}
           value={text}
           onChange={(e) => onRestyle({ edited: e.target.value })}
@@ -415,7 +465,7 @@ function MessageStep({
           rows={Math.max(4, text.split('\n').length + Math.ceil(text.length / 34))}
           spellCheck
         />
-        <span className={s.editHint}><Icon name="edit" size={13} />{edited === null ? tx('Tap the message to edit it', 'Toca el mensaje para editarlo') : tx('Edited', 'Editado')}</span>
+        <span className={s.editHint}><Icon name="edit" size={13} />{edited === null ? tx('A starting point written to fit most businesses. Tap it to make it sound like you.', 'Un punto de partida que sirve para casi cualquier negocio. Tócalo para que suene a ti.') : tx('Edited', 'Editado')}</span>
       </div>
 
       {situation.public && <p className={`p-small ${s.publicNote}`}>{tx('Paste this as your reply under their review.', 'Pega esto como tu respuesta debajo de su reseña.')}</p>}
@@ -441,9 +491,55 @@ function MessageStep({
       <p className={s.jackLine}>{tx('Jack sends these for you, and follows up if they don’t answer.', 'Jack los manda por ti, y les da seguimiento si no contestan.')}</p>
 
       <div className={s.outs}>
+        <Button
+          variant="secondary"
+          small
+          icon={savedBodies.includes(text) ? 'check' : 'star'}
+          disabled={savedBodies.includes(text)}
+          onClick={() => onSave({ title: situationTitle(situation, context), lang: sendIn, channel: shownChannel, subject: reply.subject, body: text })}
+        >
+          {savedBodies.includes(text) ? tx('Saved', 'Guardado') : tx('Save', 'Guardar')}
+        </Button>
         <Button variant="secondary" small icon="repeat" onClick={onAnother}>{tx('Write another', 'Escribir otro')}</Button>
         <Button variant="ghost" small icon="undo" onClick={onStartOver}>{tx('Start over', 'Empezar de nuevo')}</Button>
       </div>
+    </>
+  );
+}
+
+function SavedList({ saved, onCopied, onDelete, onBrowse }: {
+  saved: SavedReply[]; onCopied: (ok: boolean) => void; onDelete: (id: string) => void; onBrowse: () => void;
+}) {
+  const { tx } = useLang();
+  return (
+    <>
+      <header className="p-page-header">
+        <h1 className="p-title">{tx('Saved messages', 'Mensajes guardados')}</h1>
+        <p className="p-body-2">{tx('Kept on this phone, ready to copy again.', 'Guardados en este teléfono, listos para copiar otra vez.')}</p>
+      </header>
+      {saved.length === 0 ? (
+        <div className={s.nothing}>
+          <p className="p-body-2">{tx('Nothing saved yet. Tap Save under a message to keep it here.', 'Nada guardado todavía. Toca Guardar debajo de un mensaje para tenerlo aquí.')}</p>
+          <Button variant="secondary" small onClick={onBrowse}>{tx('Write one', 'Escribir uno')}</Button>
+        </div>
+      ) : (
+        <ul className={s.savedList}>
+          {saved.map((r) => (
+            <li key={r.id} className={s.savedItem}>
+              <p className={s.savedTop}>
+                <span>{r.title}</span>
+                <span className={s.savedTag}>{r.lang === 'es' ? 'ES' : 'EN'} · {r.channel === 'email' ? tx('Email', 'Correo') : tx('Text', 'Mensaje')}</span>
+              </p>
+              {r.channel === 'email' && <p className={s.savedSubject}>{r.subject}</p>}
+              <p className={s.savedBody}>{r.body}</p>
+              <div className={s.savedActions}>
+                <Button small icon="copy" onClick={async () => onCopied(await copyText(r.body))}>{tx('Copy', 'Copiar')}</Button>
+                <Button variant="ghost" small icon="trash" onClick={() => onDelete(r.id)}>{tx('Delete', 'Borrar')}</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
