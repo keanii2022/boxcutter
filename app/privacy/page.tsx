@@ -33,6 +33,13 @@ export default function PrivacyPage() {
         including the Limited Use requirements.
       </p>
 
+      <h2>Emails from us</h2>
+      <p>
+        When you make an account, we send three emails and then stop: a welcome right away, one tip three days later,
+        and a short check-in from Keani about ten days in. They go out through Resend. Every one has a link to stop the
+        rest, and replying reaches a real person. Sign-in codes you ask for still come either way.
+      </p>
+
       <h2>Talking to Jack</h2>
       <p>
         Jack is the chat on the home page. What you type to Jack is sent to <strong>Anthropic</strong>, the company

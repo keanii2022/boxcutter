@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { usePortal } from '@/lib/portal/store';
 import { both, tr, useLang } from '@/lib/portal/lang';
-import { auth, realSignIn, signedInAs } from '@/lib/portal/auth';
+import { auth, realSignIn, signedInAs, startSignupEmails } from '@/lib/portal/auth';
 import { demoState, freshClient } from '@/lib/portal/seed';
 import { carryToolsInto } from '@/lib/portal/tools/publicTools';
 import { Icon } from '../Icon';
@@ -75,6 +75,7 @@ export function SignIn() {
   // A returning owner picks up where they were; anyone new starts the welcome steps.
   // The sign-in is the same either way, so there is no separate "sign up".
   const enter = (signedInEmail: string, firstName = '') => {
+    if (realSignIn) void startSignupEmails();
     const same = state.user?.email.toLowerCase() === signedInEmail.toLowerCase();
     if (same) {
       update((s) => ({ ...s, signedOut: false }));

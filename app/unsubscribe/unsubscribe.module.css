@@ -1,0 +1,85 @@
+.panel {
+  max-width: 520px;
+  margin-top: 22px;
+  padding: 26px 24px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* Two classes deep so these beat LegalPage's `.page p` and `.page a`. */
+.panel .lead {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.panel .note {
+  margin: 18px 0 0;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.form {
+  margin-top: 24px;
+}
+
+.button,
+.panel .back {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #08090b;
+  background: #ff9a3c;
+  border: 0;
+  border-radius: 999px;
+  padding: 14px 24px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.panel .back {
+  margin-top: 24px;
+}
+
+.button:hover,
+.panel .back:hover {
+  background: #ffad5f;
+}
+
+.button:active,
+.panel .back:active {
+  transform: scale(0.98);
+}
+
+.button:focus-visible,
+.panel .back:focus-visible {
+  outline: 2px solid #ffd9a8;
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .panel {
+    padding: 22px 18px 18px;
+  }
+
+  .button,
+  .panel .back {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .panel .back {
+    transition: none;
+  }
+}
