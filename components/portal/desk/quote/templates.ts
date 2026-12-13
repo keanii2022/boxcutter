@@ -17,6 +17,10 @@ export interface QuoteTemplate {
 
 export const QUOTE_TEMPLATES: QuoteTemplate[] = [
   {
+    id: 'shipping', name: ['Label', 'Etiqueta'], className: s.shipping, align: 'start', details: 'top',
+    accent: '#c4410c', swatches: ['#1c1a17', '#1f4fd1', '#0a7c55', '#b4233c', '#5b3cc4'],
+  },
+  {
     id: 'clean', name: ['Clean', 'Limpia'], className: s.clean, align: 'start', details: 'top',
     accent: '#2b59c3', swatches: ['#17181c', '#0f766e', '#b4233c', '#6d3fd1', '#a1520b'],
   },
@@ -34,7 +38,7 @@ export const QUOTE_TEMPLATES: QuoteTemplate[] = [
   },
 ];
 
-export const DEFAULT_TEMPLATE_ID = 'clean';
+export const DEFAULT_TEMPLATE_ID = 'shipping';
 
 export const templateOf = (id: string | undefined): QuoteTemplate =>
   QUOTE_TEMPLATES.find((t) => t.id === id) ?? QUOTE_TEMPLATES.find((t) => t.id === DEFAULT_TEMPLATE_ID) ?? QUOTE_TEMPLATES[0];

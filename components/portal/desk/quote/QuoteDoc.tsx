@@ -23,6 +23,8 @@ export function QuoteDoc({ quote, from, column, look = {} }: { quote: Quote; fro
   const sender = [from.business ? from.owner : '', from.email].filter(Boolean).join(' · ');
 
   const template = templateOf(look.template);
+  // The shipping label names its blocks like a parcel: From, To, Inside.
+  const parcel = template.id === 'shipping';
   const accent = look.accent ?? template.accent;
   const align = look.align ?? template.align;
   const detailsAt = look.details ?? template.details;
@@ -47,6 +49,7 @@ export function QuoteDoc({ quote, from, column, look = {} }: { quote: Quote; fro
     >
       <header className={s.head}>
         <div className={s.brand}>
+          {parcel && <span className={s.label}>{say('From', 'De')}</span>}
           {/* A data URL the owner uploaded; next/image has nothing to optimize here. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {look.logo && <img className={s.logo} src={look.logo} alt="" />}
@@ -64,7 +67,7 @@ export function QuoteDoc({ quote, from, column, look = {} }: { quote: Quote; fro
 
       <div className={s.meta}>
         <div>
-          <span className={s.label}>{say('For', 'Para')}</span>
+          <span className={s.label}>{parcel ? say('To', 'Para') : say('For', 'Para')}</span>
           <p className={s.strong}>{name.trim()}</p>
           {phone.trim() && <p>{phone.trim()}</p>}
           {email.trim() && <p>{email.trim()}</p>}
@@ -79,7 +82,7 @@ export function QuoteDoc({ quote, from, column, look = {} }: { quote: Quote; fro
 
       <div className={s.items} role="table" aria-label={say(`${title} lines`, `${title}: líneas`)}>
         <div className={s.itemsHead} role="row">
-          <span role="columnheader">{column}</span>
+          <span role="columnheader">{parcel ? say('Inside', 'Contenido') : column}</span>
           <span role="columnheader">{say('Amount', 'Importe')}</span>
         </div>
         {filledItems(quote).map((item) => {

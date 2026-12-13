@@ -155,10 +155,87 @@
 .warm .notes { padding: 14px 16px; border-radius: 18px; background: #f7f5f2; }
 .warm .foot { padding: 4px 4px 0; }
 
+/* ---------- Shipping label: Boxcutter's own. The job ships like a parcel on warm paper stock:
+   ruled cells for From / To / the numbers, an orange cut line where the tape was sliced, the contents
+   listed underneath and the total in a perforated postage stamp. Head and meta melt into one cell grid. ---------- */
+.shipping {
+  --pad-x: 20px; --paper: #f7f2e8; --ink: #1c1a17; --ink-2: #5f584d; --rule: #ddd3c1;
+  --cut: #ff9a3c; /* Boxcutter orange, fixed: the tape is ours whatever the accent */
+  grid-template-columns: minmax(0, 1fr) auto; gap: 0; padding: 0 0 22px; border-radius: 8px;
+  box-shadow: inset 0 0 0 1px rgba(28, 26, 23, 0.07), 0 22px 60px -28px var(--p-orange-glow);
+  font-family: var(--font-space-grotesk), var(--p-font);
+}
+.shipping > * { grid-column: 1 / -1; }
+.shipping .head, .shipping .meta { display: contents; }
+.shipping .label, .shipping .itemsHead {
+  font: 700 9.5px/1.4 var(--font-space-mono), var(--p-mono); letter-spacing: 0.14em; color: var(--ink-2);
+}
+
+/* From: the whole top row. */
+.shipping .brand { grid-column: 1 / -1; grid-row: 1; flex-wrap: wrap; column-gap: 14px; row-gap: 8px; padding: 18px var(--pad-x) 16px; border-bottom: 2px solid var(--ink); }
+.shipping .brand > .label { flex-basis: 100%; }
+.shipping .business { font-size: 22px; font-weight: 600; letter-spacing: -0.025em; }
+
+/* To on the left; the number and dates stacked in a narrow column on the right. */
+.shipping .meta > :first-child { grid-column: 1; grid-row: 2 / span 2; padding: 14px 14px 16px var(--pad-x); border-right: 1px solid var(--rule); color: var(--ink-2); }
+.shipping .strong { margin-top: 2px !important; font-size: 19px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+.shipping .number, .shipping .dates { grid-column: 2; justify-items: start; text-align: left; padding: 12px var(--pad-x) 12px 14px; }
+.shipping .number { grid-row: 2; border-bottom: 1px solid var(--rule); }
+.shipping .number strong { font: 700 15px/1.1 var(--font-space-mono), var(--p-mono); letter-spacing: 0.02em; }
+.shipping .dates { grid-row: 3; display: grid; align-content: start; color: var(--ink); font: 400 12.5px/1.45 var(--font-space-mono), var(--p-mono); }
+.shipping .dates .label:not(:first-child) { margin-top: 7px; }
+
+/* The cut: a hairline of orange edge to edge, opening the box onto what's inside. */
+.shipping .items { position: relative; margin-top: 18px; padding: 0 var(--pad-x); counter-reset: line; }
+.shipping .items::before {
+  content: ""; position: absolute; top: -18px; left: 0; right: 0; height: 2px; background: var(--cut);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--cut) 35%, transparent);
+}
+.shipping .itemsHead, .shipping .item { grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 10px; }
+.shipping .itemsHead::before { content: ""; }
+.shipping .itemsHead { padding: 4px 0 8px; border-bottom: 1px solid var(--ink); }
+.shipping .item { padding: 12px 0; border-bottom: 1px dashed var(--rule); font-weight: 500; }
+.shipping .item::before {
+  counter-increment: line; content: counter(line, decimal-leading-zero);
+  padding-top: 2px; font: 400 11px/1.4 var(--font-space-mono), var(--p-mono); color: var(--ink-2);
+}
+.shipping .item:last-child { border-bottom: 1px solid var(--ink); }
+.shipping .item small { font-weight: 400; }
+.shipping .amount { font: 400 13.5px/1.45 var(--font-space-mono), var(--p-mono); }
+
+/* Postage: the total in a perforated stamp. The mask is a solid core plus a ring of dots, so the edge scallops. */
+.shipping .totals { gap: 7px; margin: 16px var(--pad-x) 0; min-width: min(64%, 260px); font-size: 13.5px; }
+.shipping .totals dd { font-family: var(--font-space-mono), var(--p-mono); font-size: 13px; }
+.shipping .total {
+  position: relative; display: grid !important; gap: 6px; justify-items: start;
+  margin-top: 8px; padding: 16px 20px 15px; background: var(--accent); color: var(--on-accent) !important;
+  --perf: 10px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) 50% 50% / calc(100% - var(--perf)) calc(100% - var(--perf)) no-repeat,
+    radial-gradient(farthest-side, #000 96%, transparent) 0 0 / var(--perf) var(--perf) round;
+  mask:
+    linear-gradient(#000 0 0) 50% 50% / calc(100% - var(--perf)) calc(100% - var(--perf)) no-repeat,
+    radial-gradient(farthest-side, #000 96%, transparent) 0 0 / var(--perf) var(--perf) round;
+}
+.shipping .total::before { content: ""; position: absolute; inset: 9px; border: 1px solid currentColor; opacity: 0.35; pointer-events: none; }
+.shipping .total dt { font: 700 10px/1 var(--font-space-mono), var(--p-mono); letter-spacing: 0.16em; text-transform: uppercase; }
+.shipping .total dd { font: 700 26px/1 var(--font-space-mono), var(--p-mono); letter-spacing: -0.03em; color: inherit; }
+.shipping .deposit { padding-top: 2px; }
+
+.shipping > .small, .shipping .notes, .shipping .foot { margin: 16px var(--pad-x) 0; }
+.shipping .notes { padding-top: 14px; border-top: 1px solid var(--rule); }
+/* Room below the foot is where the "Made with Boxcutter" line lands later. */
+.shipping .foot { padding-top: 14px; border-top: 2px solid var(--ink); }
+
+.shipping[data-align="center"] .brand > .label { text-align: center; }
+.shipping[data-align="center"] .number { justify-items: start; text-align: left; }
+
 @media print {
   .doc {
     max-width: 720px; margin: 0 auto; box-shadow: none; animation: none;
     font-size: 12pt; print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
   .item { break-inside: avoid; }
+  .shipping { gap: 0; padding-bottom: 18px; border-radius: 0; box-shadow: inset 0 0 0 1px var(--rule); }
+  .shipping .total { break-inside: avoid; }
 }
