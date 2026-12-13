@@ -2,12 +2,14 @@
 
 import { useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { haptic } from '../ui';
+import { useLang } from '@/lib/portal/lang';
 import styles from './CodeInput.module.css';
 
 export const CODE_LENGTH = 6;
 
 /** Six one-digit boxes. Typing moves forward, Backspace moves back, pasting fills them all. */
 export function CodeInput({ digits, onChange, invalid }: { digits: string[]; onChange: (digits: string[]) => void; invalid?: boolean }) {
+  const { tx } = useLang();
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   const focusBox = (i: number) => boxes.current[Math.max(0, Math.min(CODE_LENGTH - 1, i))]?.focus();
 
@@ -57,7 +59,7 @@ export function CodeInput({ digits, onChange, invalid }: { digits: string[]; onC
   };
 
   return (
-    <div className={styles.row} data-invalid={invalid || undefined} role="group" aria-label="6-digit code">
+    <div className={styles.row} data-invalid={invalid || undefined} role="group" aria-label={tx('6-digit code', 'Código de 6 dígitos')}>
       {digits.map((digit, i) => (
         <input
           key={i}
@@ -69,7 +71,7 @@ export function CodeInput({ digits, onChange, invalid }: { digits: string[]; onC
           pattern="[0-9]*"
           autoComplete={i === 0 ? 'one-time-code' : 'off'}
           autoFocus={i === 0}
-          aria-label={`Digit ${i + 1} of ${CODE_LENGTH}`}
+          aria-label={tx(`Digit ${i + 1} of ${CODE_LENGTH}`, `Dígito ${i + 1} de ${CODE_LENGTH}`)}
           onFocus={(e) => e.target.select()}
           onChange={(e) => onInput(i, e.target.value)}
           onKeyDown={(e) => onKeyDown(i, e)}

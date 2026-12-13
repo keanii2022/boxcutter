@@ -1,9 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../Icon';
-import { Button, PageHeader, Row, Section, haptic, useToast } from '../ui';
+import { Button, PageHeader, Row, Section, Switch, haptic, useToast } from '../ui';
+import { ambientOn, setAmbientOn, setSoundOn, soundOn } from '../desk/shelf/sfx';
 import { usePortal } from '@/lib/portal/store';
 import { cyclePrice, money, planPrice } from '@/lib/portal/pricing';
 import type { Cycle, PlanId } from '@/lib/portal/types';
@@ -11,9 +12,10 @@ import { BillingSheet } from './BillingSheet';
 import { Checklist } from './Checklist';
 import { MorningSheet, NotificationsSheet, morningLabel } from './SettingsSheets';
 import { freeUntil, longDate } from './dates';
-import { LEVELS } from '@/lib/portal/levels';
+import { levels } from '@/lib/portal/levels';
 import { DEMO_EMAIL } from '@/lib/portal/seed';
 import { auth, realSignIn } from '@/lib/portal/auth';
+import { useLang } from '@/lib/portal/lang';
 import styles from './Account.module.css';
 
 type OpenSheet = 'morning' | 'billing' | 'notifications' | null;
@@ -22,6 +24,7 @@ export function Account() {
   const { state, update, resetDemo } = usePortal();
   const toast = useToast();
   const router = useRouter();
+  const { lang, setLang, tx } = useLang();
   const [sheet, setSheet] = useState<OpenSheet>(null);
   // Stable so open sheets don't re-run their focus effect on every store change.
   const close = useCallback(() => setSheet(null), []);
@@ -30,13 +33,20 @@ export function Account() {
   // Only the sample business gets a wipe button; a real owner never sees it.
   const isDemo = user?.email === DEMO_EMAIL;
   const [confirmReset, setConfirmReset] = useState(false);
+  const [sounds, setSounds] = useState(true);
+  const [music, setMusic] = useState(true);
+  useEffect(() => {
+    // Saved on this phone only, so read after mount; the server renders the defaults.
+    const id = window.requestAnimationFrame(() => { setSounds(soundOn()); setMusic(ambientOn()); });
+    return () => window.cancelAnimationFrame(id);
+  }, []);
   const owner = state.onboarding.signedName ?? user?.firstName ?? '';
-  const business = user?.business ?? 'Your business';
+  const business = user?.business ?? tx('Your business', 'Tu negocio');
   const connected = state.connections.filter((c) => c.status === 'connected').length;
 
   return (
     <main className="p-screen">
-      <PageHeader title="Account" />
+      <PageHeader title={tx('Account', 'Cuenta')} />
 
       <header className={styles.profile}>
         <span className={styles.avatar} aria-hidden="true">{business.charAt(0)}</span>
@@ -47,7 +57,7 @@ export function Account() {
           {user?.founding && (
             <span className={styles.founding}>
               <Icon name="gift" size={14} />
-              Founding client #{user.founding}
+              {tx('Founding client', 'Cliente fundador')} #{user.founding}
             </span>
           )}
         </div>
@@ -57,13 +67,24 @@ export function Account() {
 
       <Checklist onMorning={() => setSheet('morning')} />
 
-      <Section title="Settings">
+      <Section title={tx('Settings', 'Ajustes')}>
         <div className="p-list">
-          <Row icon="shield" title="What Jack can do" sub={`Level ${state.level} · ${LEVELS[state.level - 1].name}`} href="/portal/permissions" />
-          <Row icon="plug" title="Connected accounts" href="/portal/connect" end={state.connections.length ? `${connected} of ${state.connections.length}` : 'None yet'} />
-          <Row icon="sun" title="Morning check-in" onClick={() => setSheet('morning')} end={morningLabel(state.onboarding.morningAt)} chevron />
-          <Row icon="card" title="Billing" onClick={() => setSheet('billing')} chevron />
-          <Row icon="bell" title="Notifications" onClick={() => setSheet('notifications')} chevron />
+          <Row icon="shield" title={tx('What Jack can do', 'Lo que Jack puede hacer')} sub={`${tx('Level', 'Nivel')} ${state.level} · ${levels()[state.level - 1].name}`} href="/portal/permissions" />
+          <Row icon="plug" title={tx('Connected accounts', 'Cuentas conectadas')} href="/portal/connect" end={state.connections.length ? tx(`${connected} of ${state.connections.length}`, `${connected} de ${state.connections.length}`) : tx('None yet', 'Ninguna aún')} />
+          <Row icon="sun" title={tx('Morning check-in', 'Resumen de la mañana')} onClick={() => setSheet('morning')} end={morningLabel(state.onboarding.morningAt)} chevron />
+          <Row icon="card" title={tx('Billing', 'Facturación')} onClick={() => setSheet('billing')} chevron />
+          <Row icon="bell" title={tx('Notifications', 'Notificaciones')} onClick={() => setSheet('notifications')} chevron />
+          <Row
+            icon="globe"
+            title={tx('Language', 'Idioma')}
+            onClick={() => { haptic(); setLang(lang === 'es' ? 'en' : 'es'); }}
+            end={lang === 'es' ? 'Español' : 'English'}
+            chevron
+          />
+          <Row icon="bell" title={tx('Sounds', 'Sonidos')} end={<Switch on={sounds} label={tx('Sounds', 'Sonidos')} onChange={(on) => { setSounds(on); setSoundOn(on); }} />} />
+          {sounds && (
+            <Row icon="sparkle" title={tx('Background music', 'Música de fondo')} sub={tx('A soft tune while you work', 'Una melodía suave mientras trabajas')} end={<Switch on={music} label={tx('Background music', 'Música de fondo')} onChange={(on) => { setMusic(on); setAmbientOn(on); }} />} />
+          )}
         </div>
       </Section>
 
@@ -77,14 +98,14 @@ export function Account() {
               if (!confirmReset) { haptic(); setConfirmReset(true); return; }
               setConfirmReset(false);
               resetDemo();
-              toast('Demo reset. Fresh start.');
+              toast(tx('Demo reset. Fresh start.', 'Demo reiniciada. Empiezas de cero.'));
             }}
           >
-            {confirmReset ? 'Tap again to wipe the demo' : 'Reset demo'}
+            {confirmReset ? tx('Tap again to wipe the demo', 'Toca otra vez para borrar la demo') : tx('Reset demo', 'Reiniciar demo')}
           </Button>
         )}
         <Button variant="ghost" block icon="logout" onClick={() => { if (realSignIn) void auth().signOut(); update((s) => ({ ...s, signedOut: true })); router.push('/portal/sign-in'); }}>
-          Sign out
+          {tx('Sign out', 'Cerrar sesión')}
         </Button>
       </div>
 
@@ -96,13 +117,14 @@ export function Account() {
 }
 
 function PlanCard({ planId, cycle, since, founding }: { planId: PlanId; cycle: Cycle; since: string; founding: boolean }) {
+  const { tx } = useLang();
   const price = planPrice(planId);
   const billed = cyclePrice(price.monthly, cycle);
-  const per = billed.months === 12 ? 'a year' : billed.months === 3 ? 'a quarter' : 'a month';
+  const per = billed.months === 12 ? tx('a year', 'al año') : billed.months === 3 ? tx('a quarter', 'al trimestre') : tx('a month', 'al mes');
 
   return (
-    <section className={`p-card ${styles.plan}`} aria-label="Your plan">
-      <span className="p-eyebrow">Your plan</span>
+    <section className={`p-card ${styles.plan}`} aria-label={tx('Your plan', 'Tu plan')}>
+      <span className="p-eyebrow">{tx('Your plan', 'Tu plan')}</span>
       <div className={styles.planName}>
         <span className="p-title-m">{price.name}</span>
         <span className="p-body-2">{price.role} · {price.does}</span>
@@ -112,15 +134,15 @@ function PlanCard({ planId, cycle, since, founding }: { planId: PlanId; cycle: C
         <>
           <dl className={styles.prices}>
             <div><dt>{billed.label}</dt><dd><s>{money(billed.charge)} {per}</s> <strong>$0</strong></dd></div>
-            <div><dt>Setup</dt><dd><s>{money(price.setup)}</s> <strong>$0</strong></dd></div>
+            <div><dt>{tx('Setup', 'Instalación')}</dt><dd><s>{money(price.setup)}</s> <strong>$0</strong></dd></div>
           </dl>
-          <p className={styles.freeUntil}>Free for your first year, until {longDate(freeUntil(since))}</p>
-          <p className="p-small">No card needed during your free year. Nothing renews on its own.</p>
+          <p className={styles.freeUntil}>{tx('Free for your first year, until', 'Gratis tu primer año, hasta el')} {longDate(freeUntil(since))}</p>
+          <p className="p-small">{tx('No card needed during your free year. Nothing renews on its own.', 'No necesitas tarjeta durante tu año gratis. Nada se renueva solo.')}</p>
         </>
       ) : (
         <dl className={styles.prices}>
           <div><dt>{billed.label}</dt><dd><strong>{money(billed.charge)}</strong> {per}</dd></div>
-          {billed.months > 1 && <div><dt>Works out to</dt><dd>{money(billed.perMonth)} a month · {billed.note}</dd></div>}
+          {billed.months > 1 && <div><dt>{tx('Works out to', 'Te sale a')}</dt><dd>{money(billed.perMonth)} {tx('a month', 'al mes')} · {billed.note}</dd></div>}
         </dl>
       )}
     </section>

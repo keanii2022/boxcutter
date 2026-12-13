@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { accountInfo } from '@/lib/portal/catalog';
+import { getLang, useLang, type Lang } from '@/lib/portal/lang';
 import type { Draft, DraftKind, IconName } from '@/lib/portal/types';
 import { Icon } from '../Icon';
 import { haptic } from '../ui';
@@ -9,9 +10,12 @@ import styles from './DraftCard.module.css';
 
 export type DraftAction = 'approve' | 'skip';
 
-export const KIND_LABEL: Record<DraftKind, string> = {
-  email: 'Email', text: 'Text', post: 'Post', 'review-reply': 'Review reply', 'follow-up': 'Follow-up', dm: 'Message',
+const KIND_LABEL: Record<DraftKind, [en: string, es: string]> = {
+  email: ['Email', 'Correo'], text: ['Text', 'Texto'], post: ['Post', 'Publicación'],
+  'review-reply': ['Review reply', 'Respuesta a reseña'], 'follow-up': ['Follow-up', 'Seguimiento'], dm: ['Message', 'Mensaje'],
 };
+
+export const kindLabel = (kind: DraftKind, lang: Lang = getLang()) => KIND_LABEL[kind][lang === 'es' ? 1 : 0];
 const KIND_ICON: Record<DraftKind, IconName> = {
   email: 'mail', text: 'message', post: 'megaphone', 'review-reply': 'star', 'follow-up': 'repeat', dm: 'instagram',
 };
@@ -32,6 +36,7 @@ export function DraftCard({ draft, leaving, onAct, onEdit }: {
   const bodyRef = useRef<HTMLParagraphElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; dx: number; on: boolean; past: boolean; dead: boolean } | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const { tx, lang } = useLang();
   const [clamped, setClamped] = useState(false);
 
   // Only offer "Show all" when the text really runs past four lines.
@@ -102,18 +107,19 @@ export function DraftCard({ draft, leaving, onAct, onEdit }: {
   };
 
   const channel = accountInfo(draft.channel).label;
+  const kind = kindLabel(draft.kind, lang);
 
   return (
     <div ref={slotRef} className={styles.slot} data-leaving={leaving ?? 'false'}>
       <div className={styles.slotInner}>
         <div className={styles.reveal} aria-hidden="true">
-          <span className={styles.revealApprove}><Icon name="check" size={22} stroke={2.4} />Approve</span>
-          <span className={styles.revealSkip}>Skip<Icon name="x" size={22} stroke={2.2} /></span>
+          <span className={styles.revealApprove}><Icon name="check" size={22} stroke={2.4} />{tx('Approve', 'Aprobar')}</span>
+          <span className={styles.revealSkip}>{tx('Skip', 'Omitir')}<Icon name="x" size={22} stroke={2.2} /></span>
         </div>
         <article
           ref={cardRef}
           className={styles.card}
-          aria-label={`${KIND_LABEL[draft.kind]} to ${draft.to}`}
+          aria-label={tx(`${kind} to ${draft.to}`, `${kind} para ${draft.to}`)}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -123,11 +129,11 @@ export function DraftCard({ draft, leaving, onAct, onEdit }: {
             <span className={styles.kindIcon}><Icon name={KIND_ICON[draft.kind]} size={19} /></span>
             <span className={styles.who}>
               <span className={styles.to}>{draft.to}</span>
-              <span className={styles.channel}>{KIND_LABEL[draft.kind]} · {channel}</span>
+              <span className={styles.channel}>{kind} · {channel}</span>
             </span>
           </header>
 
-          {draft.cold && <span className={`p-badge ${styles.cold}`}>First time messaging them, so it waits for you</span>}
+          {draft.cold && <span className={`p-badge ${styles.cold}`}>{tx('First time messaging them, so it waits for you', 'Es la primera vez que les escribes, así que espera por ti')}</span>}
 
           <p className={styles.why}>{draft.why}</p>
 
@@ -136,19 +142,19 @@ export function DraftCard({ draft, leaving, onAct, onEdit }: {
             <p ref={bodyRef} className={styles.body} data-expanded={expanded}>{draft.body}</p>
             {(clamped || expanded) && (
               <button type="button" className={styles.more} onClick={() => { haptic(); setExpanded(!expanded); }}>
-                {expanded ? 'Show less' : 'Show all'}
+                {expanded ? tx('Show less', 'Ver menos') : tx('Show all', 'Ver todo')}
               </button>
             )}
           </div>
 
           <div className={styles.actions}>
-            <button type="button" className="p-btn p-btn--secondary" onClick={() => { haptic(); onAct('skip'); }}>Skip</button>
+            <button type="button" className="p-btn p-btn--secondary" onClick={() => { haptic(); onAct('skip'); }}>{tx('Skip', 'Omitir')}</button>
             <button type="button" className="p-btn p-btn--primary" onClick={() => { haptic(10); onAct('approve'); }}>
-              <Icon name="check" size={19} stroke={2.2} />Approve
+              <Icon name="check" size={19} stroke={2.2} />{tx('Approve', 'Aprobar')}
             </button>
           </div>
           <button type="button" className={styles.edit} onClick={() => { haptic(); onEdit(); }}>
-            <Icon name="edit" size={16} />Edit
+            <Icon name="edit" size={16} />{tx('Edit', 'Editar')}
           </button>
         </article>
       </div>

@@ -2,9 +2,10 @@
 import type { AccountInfo } from '@/lib/portal/catalog';
 import type { ChecklistTask, PortalState } from '@/lib/portal/types';
 
-export const isMorningTask = (t: ChecklistTask) => /morning/i.test(t.title);
+// Titles can be in English or Spanish (the sample business is seeded in the portal's language).
+export const isMorningTask = (t: ChecklistTask) => /morning|mañana/i.test(t.title);
 export const isConnectTask = (account: AccountInfo) => (t: ChecklistTask) =>
-  t.title.toLowerCase() === `connect ${account.label.toLowerCase()}`;
+  [`connect ${account.label.toLowerCase()}`, `conecta ${account.label.toLowerCase()}`].includes(t.title.toLowerCase());
 
 export function tickChecklist(s: PortalState, matches: (t: ChecklistTask) => boolean): PortalState {
   if (!s.checklist.some((t) => !t.done && matches(t))) return s;

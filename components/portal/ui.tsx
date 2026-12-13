@@ -6,6 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import type { IconName } from '@/lib/portal/types';
+import { localeOf } from '@/lib/portal/lang';
+import { uiSfx } from './desk/shelf/sfx';
 
 /** A short buzz on phones that support it (Android); iPhone Safari ignores it. */
 export function haptic(ms = 8) {
@@ -116,7 +118,14 @@ export function Sheet({ open, onClose, title, children, label }: { open: boolean
   const mounted = shown;
   const closing = shown && !open;
   const sheetRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
   const drag = useRef<{ y: number; dy: number } | null>(null);
+
+  useEffect(() => {
+    if (open) uiSfx.sheetUp();
+    else if (wasOpenRef.current) uiSfx.sheetDown();
+    wasOpenRef.current = open;
+  }, [open]);
 
   useEffect(() => {
     if (!closing) return;
@@ -189,6 +198,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((text: string, action?: Toast['action']) => {
     clearTimeout(timer.current);
     setToast({ id: Date.now(), text, action });
+    uiSfx.done();
     timer.current = setTimeout(() => setToast(null), action ? 4500 : 2600);
   }, []);
   return (
@@ -213,7 +223,8 @@ export const useToast = () => useContext(ToastContext);
 export function timeLabel(iso: string) {
   const d = new Date(iso);
   const now = new Date();
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  if (now.getTime() - d.getTime() < 6 * 86_400_000) return d.toLocaleDateString('en-US', { weekday: 'short' });
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const locale = localeOf();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+  if (now.getTime() - d.getTime() < 6 * 86_400_000) return d.toLocaleDateString(locale, { weekday: 'short' });
+  return d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }

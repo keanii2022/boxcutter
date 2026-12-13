@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { StepProps } from './steps';
 import type { AccountId } from '@/lib/portal/types';
-import { ACCOUNTS, accountInfo } from '@/lib/portal/catalog';
+import { accountInfo, accounts } from '@/lib/portal/catalog';
+import { useLang } from '@/lib/portal/lang';
 import { Button, PageHeader, PickTile, haptic } from '../ui';
 import { Icon } from '../Icon';
 import styles from './Accounts.module.css';
@@ -12,6 +13,7 @@ import styles from './Accounts.module.css';
 const CHIP_EXIT_MS = 200;
 
 export function Accounts({ ob, set, next }: StepProps) {
+  const { tx } = useLang();
   const [pulse, setPulse] = useState<{ id: AccountId; n: number } | null>(null);
   const [leaving, setLeaving] = useState<AccountId[]>([]);
   const trayRef = useRef<HTMLUListElement>(null);
@@ -50,13 +52,13 @@ export function Accounts({ ob, set, next }: StepProps) {
   return (
     <div>
       <PageHeader
-        eyebrow="Your accounts"
-        title="Which accounts do you use?"
-        sub="Tap the ones Jack should work in. They drop into your box."
+        eyebrow={tx('Your accounts', 'Tus cuentas')}
+        title={tx('Which accounts do you use?', '¿Qué cuentas usas?')}
+        sub={tx('Tap the ones Jack should work in. They drop into your box.', 'Toca las que Jack debe usar. Caen en tu caja.')}
       />
 
       <div className={`p-pick-grid ${styles.grid}`}>
-        {ACCOUNTS.map((a) => {
+        {accounts().map((a) => {
           const on = picked.includes(a.id);
           return (
             <div key={a.id} className={styles.tile}>
@@ -69,19 +71,19 @@ export function Accounts({ ob, set, next }: StepProps) {
 
       <p className={styles.reassure}>
         <Icon name="lock" size={16} />
-        <span>You’ll connect these later on each company’s own page. Keani never sees your passwords.</span>
+        <span>{tx('You’ll connect these later on each company’s own page. Keani never sees your passwords.', 'Las conectas después en la página de cada compañía. Keani nunca ve tus contraseñas.')}</span>
       </p>
 
       <div className="p-step-footer">
-        <section className={styles.tray} aria-label="Apps Jack can read">
+        <section className={styles.tray} aria-label={tx('Apps Jack can read', 'Apps que Jack puede leer')}>
           <div className={styles.trayHead}>
-            <span className={styles.trayTitle}><Icon name="box" size={16} />Apps Jack can read</span>
+            <span className={styles.trayTitle}><Icon name="box" size={16} />{tx('Apps Jack can read', 'Apps que Jack puede leer')}</span>
             <span key={count} className={styles.count} data-empty={count === 0} aria-live="polite">
-              {count === 0 ? 'Empty' : `${count} ${count === 1 ? 'account' : 'accounts'}`}
+              {count === 0 ? tx('Empty', 'Vacía') : tx(`${count} ${count === 1 ? 'account' : 'accounts'}`, `${count} ${count === 1 ? 'cuenta' : 'cuentas'}`)}
             </span>
           </div>
           {ob.accounts.length === 0 ? (
-            <p className={styles.trayEmpty}>Nothing yet. None of these is fine too.</p>
+            <p className={styles.trayEmpty}>{tx('Nothing yet. None of these is fine too.', 'Nada todavía. Ninguna también está bien.')}</p>
           ) : (
             <ul ref={trayRef} className={styles.chips}>
               {ob.accounts.map((id) => {
@@ -93,7 +95,7 @@ export function Accounts({ ob, set, next }: StepProps) {
                     <button
                       type="button"
                       className={styles.chipX}
-                      aria-label={`Take ${a.label} out`}
+                      aria-label={tx(`Take ${a.label} out`, `Sacar ${a.label}`)}
                       onClick={() => { haptic(); remove(id); }}
                     >
                       <Icon name="x" size={13} stroke={2.2} />
@@ -105,7 +107,7 @@ export function Accounts({ ob, set, next }: StepProps) {
           )}
         </section>
         <Button block variant={count === 0 ? 'secondary' : 'primary'} onClick={next}>
-          {count === 0 ? 'Skip for now' : 'Continue'}
+          {count === 0 ? tx('Skip for now', 'Saltar por ahora') : tx('Continue', 'Seguir')}
         </Button>
       </div>
     </div>

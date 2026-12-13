@@ -7,14 +7,15 @@ import { Button, haptic } from '@/components/portal/ui';
 import type { Sweep } from '@/lib/portal/types';
 import { SORT_SECONDS, countAt, type FoundKey, type SweepScript } from './script';
 import type { SweepClock } from './SweepCanvas';
+import { useLang } from '@/lib/portal/lang';
 import s from './sweep.module.css';
 
-const COUNTERS: { key: FoundKey; label: string }[] = [
-  { key: 'clients', label: 'clients' },
-  { key: 'regulars', label: 'regulars' },
-  { key: 'quotes', label: 'quotes' },
-  { key: 'unpaid', label: 'owe you' },
-  { key: 'reviews', label: 'reviews' },
+const COUNTERS: { key: FoundKey; en: string; es: string }[] = [
+  { key: 'clients', en: 'clients', es: 'clientes' },
+  { key: 'regulars', en: 'regulars', es: 'fijos' },
+  { key: 'quotes', en: 'quotes', es: 'cotizaciones' },
+  { key: 'unpaid', en: 'owe you', es: 'te deben' },
+  { key: 'reviews', en: 'reviews', es: 'reseñas' },
 ];
 
 function setClockPaused(clock: React.RefObject<SweepClock>, paused: boolean) {
@@ -34,6 +35,7 @@ interface Props {
 }
 
 export function Sorting({ script, found, clock, reduced, onFinish, onStop }: Props) {
+  const { tx, locale } = useLang();
   const [paused, setPaused] = useState(false);
   const [line, setLine] = useState(0);
   const [finished, setFinished] = useState(false);
@@ -60,7 +62,7 @@ export function Sorting({ script, found, clock, reduced, onFinish, onStop }: Pro
         shown.current[key] = counts[key];
         const el = nums.current[i];
         if (!el) return;
-        el.textContent = counts[key].toLocaleString('en-US');
+        el.textContent = counts[key].toLocaleString(locale);
         if (!reduced) el.animate([{ transform: 'scale(1.16)', color: 'var(--p-orange-soft)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
       });
 
@@ -74,7 +76,7 @@ export function Sorting({ script, found, clock, reduced, onFinish, onStop }: Pro
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [script, found, clock, reduced]);
+  }, [script, found, clock, reduced, locale]);
 
   const togglePause = () => {
     const next = !paused;
@@ -83,22 +85,24 @@ export function Sorting({ script, found, clock, reduced, onFinish, onStop }: Pro
   };
 
   const status = finished
-    ? `Done. ${found.clients.toLocaleString('en-US')} clients, all sorted.`
-    : paused ? 'Paused. Nothing moves until you say.' : script.lines[line]?.text ?? 'Opening up...';
+    ? tx(`Done. ${found.clients.toLocaleString(locale)} clients, all sorted.`, `Listo. ${found.clients.toLocaleString(locale)} clientes, todo en orden.`)
+    : paused
+      ? tx('Paused. Nothing moves until you say.', 'En pausa. Nada se mueve hasta que digas.')
+      : script.lines[line]?.text ?? tx('Opening up...', 'Abriendo...');
 
   return (
     <div className={s.sorting} data-reduced={reduced}>
-      <ol className={s.counters} aria-label="What I’ve found so far">
-        {COUNTERS.map(({ key, label }, i) => (
+      <ol className={s.counters} aria-label={tx('What I’ve found so far', 'Lo que llevo encontrado')}>
+        {COUNTERS.map(({ key, en, es }, i) => (
           <li key={key} className={s.counter}>
             <span className={s.counterNum} ref={(el) => { nums.current[i] = el; }}>0</span>
-            <span className={s.counterLabel}>{label}</span>
+            <span className={s.counterLabel}>{tx(en, es)}</span>
           </li>
         ))}
       </ol>
 
       <div className={s.stageGap} aria-hidden="true">
-        {reduced && <span className={s.reducedNote}>I’m reading quietly. Numbers update as I go.</span>}
+        {reduced && <span className={s.reducedNote}>{tx('I’m reading quietly. Numbers update as I go.', 'Estoy leyendo en silencio. Los números suben mientras avanzo.')}</span>}
       </div>
 
       <div className={s.sortFoot}>
@@ -106,9 +110,9 @@ export function Sorting({ script, found, clock, reduced, onFinish, onStop }: Pro
           <span key={status} className={s.statusText}><span className={s.statusDot} data-paused={paused} />{status}</span>
         </p>
         <div className={s.sortButtons} data-hidden={finished}>
-          <Button variant="secondary" small icon={paused ? 'play' : 'pause'} onClick={togglePause}>{paused ? 'Keep going' : 'Pause'}</Button>
+          <Button variant="secondary" small icon={paused ? 'play' : 'pause'} onClick={togglePause}>{paused ? tx('Keep going', 'Seguir') : tx('Pause', 'Pausar')}</Button>
           <button type="button" className={s.stopBtn} onClick={() => { haptic(12); onStop(); }}>
-            <Icon name="x" size={16} />Stop
+            <Icon name="x" size={16} />{tx('Stop', 'Parar')}
           </button>
         </div>
       </div>

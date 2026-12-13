@@ -1,5 +1,6 @@
 // Grouping, day labels and photo prep for the posts tool.
 import { dayFromToday, dayKey, postGroupId } from '@/lib/portal/desk/posts';
+import { getLang, localeOf, type Lang } from '@/lib/portal/lang';
 import type { Post } from '@/lib/portal/types';
 import type { Channel } from './captions';
 
@@ -35,15 +36,19 @@ const asDate = (key: string) => {
   const [y, m, d] = key.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
-export const weekdayShort = (key: string) => asDate(key).toLocaleDateString('en-US', { weekday: 'short' });
+export const weekdayShort = (key: string) => asDate(key).toLocaleDateString(localeOf(), { weekday: 'short' });
 export const dayNumber = (key: string) => asDate(key).getDate();
-/** "today", "tomorrow", or "Friday". */
-export function dayWord(key: string) {
-  if (key === todayKey()) return 'today';
-  if (key === dayFromToday(1)) return 'tomorrow';
-  if (key === dayFromToday(-1)) return 'yesterday';
-  return asDate(key).toLocaleDateString('en-US', { weekday: 'long' });
+/** "today", "tomorrow", or "Friday"; in Spanish "hoy", "mañana", or "el viernes". */
+export function dayWord(key: string, lang: Lang = getLang()) {
+  const es = lang === 'es';
+  if (key === todayKey()) return es ? 'hoy' : 'today';
+  if (key === dayFromToday(1)) return es ? 'mañana' : 'tomorrow';
+  if (key === dayFromToday(-1)) return es ? 'ayer' : 'yesterday';
+  const weekday = asDate(key).toLocaleDateString(localeOf(lang), { weekday: 'long' });
+  return es ? `el ${weekday}` : weekday;
 }
+/** Spanish "de" + dayWord, so "de el viernes" reads "del viernes". */
+export const ofDayEs = (key: string) => `de ${dayWord(key, 'es')}`.replace(/^de el /, 'del ');
 
 export const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 

@@ -6,18 +6,21 @@ import { usePortal, newId, nowIso } from '@/lib/portal/store';
 import { LEAD_CAPS, LEAD_KINDS, sampleLeads, type LeadKind } from '@/lib/portal/desk/leads';
 import { tradeOf, wordsFor } from '@/lib/portal/trades';
 import type { Draft, IconName, Lead, LeadStatus, PortalState } from '@/lib/portal/types';
+import { both, localeOf, tr, type Lang } from '@/lib/portal/lang';
 
 const DAY = 86_400_000;
 
-export const STATUS_META: Record<Exclude<LeadStatus, 'new'>, { label: string; icon: IconName; tone: 'plain' | 'warm' | 'good' | 'stop' }> = {
-  called: { label: 'Called', icon: 'phone', tone: 'plain' },
-  voicemail: { label: 'Left voicemail', icon: 'message', tone: 'warm' },
-  'no-answer': { label: 'No answer', icon: 'clock', tone: 'plain' },
-  'not-interested': { label: 'Not interested', icon: 'x', tone: 'stop' },
-  walkthrough: { label: 'Wants a walkthrough', icon: 'calendar', tone: 'warm' },
-  booked: { label: 'Booked', icon: 'check', tone: 'good' },
-  won: { label: 'Won', icon: 'star', tone: 'good' },
+export const STATUS_META: Record<Exclude<LeadStatus, 'new'>, { label: string; es: string; icon: IconName; tone: 'plain' | 'warm' | 'good' | 'stop' }> = {
+  called: { label: 'Called', es: 'Llamado', icon: 'phone', tone: 'plain' },
+  voicemail: { label: 'Left voicemail', es: 'Dejé mensaje', icon: 'message', tone: 'warm' },
+  'no-answer': { label: 'No answer', es: 'No contestó', icon: 'clock', tone: 'plain' },
+  'not-interested': { label: 'Not interested', es: 'No le interesa', icon: 'x', tone: 'stop' },
+  walkthrough: { label: 'Wants a walkthrough', es: 'Quiere una visita', icon: 'calendar', tone: 'warm' },
+  booked: { label: 'Booked', es: 'Reservado', icon: 'check', tone: 'good' },
+  won: { label: 'Won', es: 'Ganado', icon: 'star', tone: 'good' },
 };
+
+export const statusLabel = (status: Exclude<LeadStatus, 'new'>) => tr(STATUS_META[status].label, STATUS_META[status].es);
 
 /** Picker order: the likely outcomes first, the happy ending last and biggest. */
 export const PICKER_ORDER: Exclude<LeadStatus, 'new'>[] = ['called', 'voicemail', 'no-answer', 'not-interested', 'walkthrough', 'booked', 'won'];
@@ -31,17 +34,28 @@ function startOfWeek() {
   return d.getTime();
 }
 
-/** "today", "tomorrow", "Thursday" this week, else "Dec 14". */
-export function dayWord(iso: string) {
+/** "today", "tomorrow", "Thursday" this week, else "Dec 14". Spanish carries its article: "el jueves", "el 14 dic". */
+export function dayWord(iso: string, lang?: Lang) {
+  const es = (lang ?? (tr('en', 'es') as Lang)) === 'es';
+  const locale = localeOf(es ? 'es' : 'en');
   const d = new Date(iso);
   const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY);
-  if (days === 0) return 'today';
-  if (days === 1) return 'tomorrow';
-  if (days > 1 && days < 7) return d.toLocaleDateString('en-US', { weekday: 'long' });
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (days === 0) return es ? 'hoy' : 'today';
+  if (days === 1) return es ? 'mañana' : 'tomorrow';
+  if (days > 1 && days < 7) return (es ? 'el ' : '') + d.toLocaleDateString(locale, { weekday: 'long' });
+  return (es ? 'el ' : '') + d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
-export const clockWord = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
+export const clockWord = (iso: string, lang?: Lang) =>
+  new Date(iso).toLocaleTimeString(localeOf(lang), { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
+
+/** "at 2 PM" / "a las 2 p. m." (Spanish says "a la 1"). */
+export function atClock(iso: string, lang?: Lang) {
+  const es = (lang ?? (tr('en', 'es') as Lang)) === 'es';
+  const clock = clockWord(iso, es ? 'es' : 'en');
+  if (!es) return `at ${clock}`;
+  return `${new Date(iso).getHours() % 12 === 1 ? 'a la' : 'a las'} ${clock}`;
+}
 
 export const openingLine = (lead: Lead) => lead.callScript.split('\n\n')[0];
 /** "Rosa" for a greeting; doctors get "Dr. Nair". */
@@ -133,17 +147,20 @@ export function useLeadActions() {
       const who = firstName(lead);
       if (status === 'voicemail') {
         callBackOn = new Date(Date.now() + 2 * DAY).toISOString();
-        line = `Call back ${dayWord(callBackOn)}`;
+        line = tr(`Call back ${dayWord(callBackOn)}`, `Llamar de nuevo ${dayWord(callBackOn)}`);
       } else if (status === 'no-answer') {
         callBackOn = new Date(Date.now() + DAY).toISOString();
-        line = 'Try again tomorrow';
-      } else if (status === 'not-interested') line = `${who} is off your list`;
-      else if (status === 'won') line = `${who} is a win`;
-      else if (status === 'booked') line = `${who} is booked`;
-      else if (status === 'new') line = `${who} is back to new`;
-      else line = `Called ${who}`;
+        line = tr('Try again tomorrow', 'Intenta otra vez mañana');
+      } else if (status === 'not-interested') line = tr(`${who} is off your list`, `${who} ya no está en tu lista`);
+      else if (status === 'won') line = tr(`${who} is a win`, `${who} es un cliente ganado`);
+      else if (status === 'booked') line = tr(`${who} is booked`, `${who} ya reservó`);
+      else if (status === 'new') line = tr(`${who} is back to new`, `${who} vuelve a nuevo`);
+      else line = tr(`Called ${who}`, `Llamaste a ${who}`);
       patchLead(lead.id, { status, statusAt: at, callBackOn });
-      if (status !== 'new') logActivity(status === 'won' || status === 'booked' ? 'booked' : 'system', `${STATUS_META[status].label}: ${lead.name}, ${lead.business}.`);
+      if (status !== 'new') {
+        const meta = STATUS_META[status];
+        logActivity(status === 'won' || status === 'booked' ? 'booked' : 'system', both(`${meta.label}: ${lead.name}, ${lead.business}.`, `${meta.es}: ${lead.name}, ${lead.business}.`));
+      }
       return { before: lead, line };
     },
     [patchLead, logActivity],
@@ -151,14 +168,21 @@ export function useLeadActions() {
 
   const bookWalkthrough = useCallback(
     (lead: Lead, when: string) => {
+      const day = (lang: Lang) => `${dayWord(when, lang)} ${atClock(when, lang)}`;
       const draftId = addDraft({
         to: `${lead.name}, ${lead.business}`,
-        subject: `Walkthrough ${dayWord(when)} at ${clockWord(when)}`,
-        body: `Hi ${firstName(lead)},\n\nThanks for the chat today. Just confirming I'll come by ${dayWord(when)} at ${clockWord(when)} to walk you through ${walkthrough}. It takes about 20 minutes.\n\nIf another time is better, just reply here.\n\n${owner}\n${business}`,
-        why: `${lead.name} asked for a walkthrough on the phone. This confirms the time.`,
+        subject: tr(`Walkthrough ${day('en')}`, `Visita ${day('es')}`),
+        body: tr(
+          `Hi ${firstName(lead)},\n\nThanks for the chat today. Just confirming I'll come by ${day('en')} to walk you through ${walkthrough}. It takes about 20 minutes.\n\nIf another time is better, just reply here.\n\n${owner}\n${business}`,
+          `Hola ${firstName(lead)}:\n\nGracias por la plática de hoy. Te confirmo que paso ${day('es')} para mostrarte ${walkthrough}. Toma unos 20 minutos.\n\nSi te queda mejor otro horario, respóndeme aquí.\n\n${owner}\n${business}`,
+        ),
+        why: tr(`${lead.name} asked for a walkthrough on the phone. This confirms the time.`, `${lead.name} pidió una visita por teléfono. Este correo confirma la hora.`),
       });
       patchLead(lead.id, { status: 'walkthrough', statusAt: nowIso(), callBackOn: when });
-      logActivity('drafted', `Walkthrough with ${lead.name} (${lead.business}) ${dayWord(when)} at ${clockWord(when)}. Confirm email drafted.`);
+      logActivity('drafted', both(
+        `Walkthrough with ${lead.name} (${lead.business}) ${day('en')}. Confirm email drafted.`,
+        `Visita con ${lead.name} (${lead.business}) ${day('es')}. Correo de confirmación en borrador.`,
+      ));
       return { before: lead, draftId };
     },
     [addDraft, patchLead, logActivity, owner, business, walkthrough],
@@ -168,12 +192,18 @@ export function useLeadActions() {
     (lead: Lead) => {
       addDraft({
         to: `${lead.name}, ${lead.business}`,
-        subject: `${pitchSubject} for ${lead.business}`,
-        body: `Hi ${firstName(lead)},\n\nI'm ${owner}, I run ${business} here in the city. ${lead.emailLine}\n\nWould you be open to a quick call this week?\n\n${owner}`,
-        why: `First note to a lead I found: ${lead.why.charAt(0).toLowerCase()}${lead.why.slice(1)}`,
+        subject: tr(`${pitchSubject} for ${lead.business}`, `${pitchSubject} para ${lead.business}`),
+        body: tr(
+          `Hi ${firstName(lead)},\n\nI'm ${owner}, I run ${business} here in the city. ${lead.emailLine}\n\nWould you be open to a quick call this week?\n\n${owner}`,
+          `Hola ${firstName(lead)}:\n\nSoy ${owner}, tengo ${business} aquí en la ciudad. ${lead.emailLine}\n\n¿Te animas a una llamada rápida esta semana?\n\n${owner}`,
+        ),
+        why: tr(
+          `First note to a lead I found: ${lead.why.charAt(0).toLowerCase()}${lead.why.slice(1)}`,
+          `Primer mensaje a un cliente nuevo que encontré: ${lead.why.charAt(0).toLowerCase()}${lead.why.slice(1)}`,
+        ),
         cold: true,
       });
-      logActivity('drafted', `Drafted a first email to ${lead.name} at ${lead.business}.`);
+      logActivity('drafted', both(`Drafted a first email to ${lead.name} at ${lead.business}.`, `Primer correo en borrador para ${lead.name} de ${lead.business}.`));
     },
     [addDraft, logActivity, owner, business, pitchSubject],
   );

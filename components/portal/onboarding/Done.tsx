@@ -8,6 +8,7 @@ import type { StepProps } from './steps';
 import { Button } from '../ui';
 import { Icon } from '../Icon';
 import { PlanRequest } from './PlanRequest';
+import { both, useLang } from '@/lib/portal/lang';
 import s from './Done.module.css';
 
 const SPARKS = 12;
@@ -38,9 +39,10 @@ const AddGlyph = () => (
 );
 
 function HomeScreenSteps({ device }: { device: Device }) {
+  const { tx } = useLang();
   const steps = device === 'android'
-    ? [{ art: <MenuGlyph />, text: 'Tap the menu' }, { art: <AddGlyph />, text: 'Add to Home screen' }]
-    : [{ art: <ShareGlyph />, text: 'Tap Share' }, { art: <AddGlyph />, text: 'Add to Home Screen' }];
+    ? [{ art: <MenuGlyph />, text: tx('Tap the menu', 'Toca el menú') }, { art: <AddGlyph />, text: tx('Add to Home screen', 'Agregar a la pantalla principal') }]
+    : [{ art: <ShareGlyph />, text: tx('Tap Share', 'Toca Compartir') }, { art: <AddGlyph />, text: tx('Add to Home Screen', 'Agregar a pantalla de inicio') }];
   return (
     <ol className={s.homeSteps}>
       {steps.map((step, i) => (
@@ -51,7 +53,7 @@ function HomeScreenSteps({ device }: { device: Device }) {
       ))}
       <li className={s.homeStep}>
         <span className={`${s.homeArt} ${s.homeApp}`}><Icon name="box" size={20} stroke={2} /></span>
-        <span className={s.homeStepText}><b>3</b>Open Jack</span>
+        <span className={s.homeStepText}><b>3</b>{tx('Open Jack', 'Abre a Jack')}</span>
       </li>
     </ol>
   );
@@ -67,6 +69,7 @@ function ClientDone({ ob }: StepProps) {
   const router = useRouter();
   const { update } = usePortal();
   const [leaving, setLeaving] = useState(false);
+  const { tx } = useLang();
   // null on the server, so the server and phone render the same first frame.
   const device = useSyncExternalStore(noSubscribe, readDevice, () => null);
 
@@ -78,8 +81,8 @@ function ClientDone({ ob }: StepProps) {
       ...st,
       onboarding: { ...st.onboarding, done: true },
       plan: { id: planFor(st.onboarding.callsPerDay) === 'jacques' ? 'jacques' : 'jack', cycle: ob.cycle, since: now },
-      activity: [{ id: newId(), at: now, kind: 'system', text: 'Your plan went to Keani for review' }, ...st.activity],
-      history: [{ id: newId(), at: now, who: 'you', text: 'Sent your plan to Keani' }, ...st.history],
+      activity: [{ id: newId(), at: now, kind: 'system', text: both('Your plan went to Keani for review', 'Tu plan se fue a Keani para revisión') }, ...st.activity],
+      history: [{ id: newId(), at: now, who: 'you', text: both('Sent your plan to Keani', 'Envió tu plan a Keani') }, ...st.history],
       // Each account they picked becomes a card on the Connect checklist.
       connections: [
         ...st.connections,
@@ -88,11 +91,14 @@ function ClientDone({ ob }: StepProps) {
           .map((account) => ({ account, status: 'todo' as const, scopes: [] })),
       ],
       checklist: st.onboarding.accounts.length && !st.checklist.some((t) => t.id === 'connect-accounts')
-        ? [{ id: 'connect-accounts', title: 'Connect your accounts', detail: 'So Jack can start the moment Keani approves your plan.', from: 'Keani' as const, done: false, href: '/portal/connect' }, ...st.checklist]
+        ? [{ id: 'connect-accounts', title: tx('Connect your accounts', 'Conecta tus cuentas'), detail: tx('So Jack can start the moment Keani approves your plan.', 'Para que Jack empiece en cuanto Keani apruebe tu plan.'), from: 'Keani' as const, done: false, href: '/portal/connect' }, ...st.checklist]
         : st.checklist,
       chat: st.chat.length ? st.chat : [{
         id: newId(), from: 'jack' as const, at: now,
-        text: `Hi${st.user?.firstName ? ` ${st.user.firstName}` : ''}, I'm reading your answers now. Keani reviews your plan within 1 business day. While you wait, connecting your accounts lets me start right away.`,
+        text: tx(
+          `Hi${st.user?.firstName ? ` ${st.user.firstName}` : ''}, I'm reading your answers now. Keani reviews your plan within 1 business day. While you wait, connecting your accounts lets me start right away.`,
+          `Hola${st.user?.firstName ? `, ${st.user.firstName}` : ''}. Estoy leyendo tus respuestas. Keani revisa tu plan en 1 día hábil. Mientras, si conectas tus cuentas puedo empezar de una vez.`,
+        ),
       }],
     }));
     router.push('/portal');
@@ -108,25 +114,25 @@ function ClientDone({ ob }: StepProps) {
           ))}
           <span className={s.mark}><Icon name="check" size={34} stroke={2.4} /></span>
         </div>
-        <h1 className="p-title">You’re in.</h1>
+        <h1 className="p-title">{tx('You’re in.', 'Ya estás dentro.')}</h1>
         <p className={`p-body-2 ${s.lede}`}>
-          Keani reviews your plan within 1 business day. You’ll get a notification when it’s ready.
+          {tx('Keani reviews your plan within 1 business day. You’ll get a notification when it’s ready.', 'Keani revisa tu plan en 1 día hábil. Te llega una notificación cuando esté listo.')}
         </p>
       </div>
 
       {device && device !== 'installed' && (
         <div className={`p-card ${s.hint}`}>
-          <span className={s.hintTitle}>Put Jack on your home screen</span>
+          <span className={s.hintTitle}>{tx('Put Jack on your home screen', 'Pon a Jack en tu pantalla de inicio')}</span>
           <span className={s.hintLine}>
-            Your morning check-in and anything waiting for your OK, one tap away. It opens full screen, like an app.
+            {tx('Your morning check-in and anything waiting for your OK, one tap away. It opens full screen, like an app.', 'Tu resumen de la mañana y todo lo que espera tu OK, a un toque. Se abre en pantalla completa, como una app.')}
           </span>
           <HomeScreenSteps device={device} />
-          {device === 'iphone' && <span className={s.hintSmall}>Share is at the bottom in Safari, top right in Chrome.</span>}
+          {device === 'iphone' && <span className={s.hintSmall}>{tx('Share is at the bottom in Safari, top right in Chrome.', 'Compartir está abajo en Safari, arriba a la derecha en Chrome.')}</span>}
         </div>
       )}
 
       <div className="p-step-footer">
-        <Button block icon="arrowRight" onClick={finish} disabled={leaving}>Go to your portal</Button>
+        <Button block icon="arrowRight" onClick={finish} disabled={leaving}>{tx('Go to your portal', 'Ir a tu portal')}</Button>
       </div>
     </div>
   );

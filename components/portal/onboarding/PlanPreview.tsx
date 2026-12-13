@@ -9,16 +9,17 @@ import { FOUNDING } from '../../../prototype/alley/jack/facts.js';
 import { Button, Chip, PageHeader, Section, haptic } from '../ui';
 import { Icon } from '../Icon';
 import { Money } from './plan-money';
-import { LEVELS } from '@/lib/portal/levels';
+import { levels } from '@/lib/portal/levels';
+import { localeOf, tr, useLang } from '@/lib/portal/lang';
 import styles from './PlanPreview.module.css';
 
 const MORNING_TIMES = ['06:30', '07:00', '07:30', '08:00', '08:30', '09:00'];
 
-const CALL_OPTIONS: { id: CallsPerDay; label: string; line: string }[] = [
-  { id: 'none', label: 'No calls', line: 'Jack: texts, email and DMs' },
-  { id: 'some', label: 'A few a day', line: 'Jacques picks up' },
-  { id: 'busy', label: 'Up to 15 a day', line: 'Jacques picks up' },
-  { id: 'packed', label: 'More than 15', line: 'Priced with you' },
+const callOptions = (): { id: CallsPerDay; label: string; line: string }[] => [
+  { id: 'none', label: tr('No calls', 'Sin llamadas'), line: tr('Jack: texts, email and DMs', 'Jack: textos, correo y mensajes directos') },
+  { id: 'some', label: tr('A few a day', 'Unas cuantas al día'), line: tr('Jacques picks up', 'Jacques contesta') },
+  { id: 'busy', label: tr('Up to 15 a day', 'Hasta 15 al día'), line: tr('Jacques picks up', 'Jacques contesta') },
+  { id: 'packed', label: tr('More than 15', 'Más de 15'), line: tr('Priced with you', 'El precio lo vemos contigo') },
 ];
 
 const CYCLES: Cycle[] = ['monthly', 'quarterly', 'yearly'];
@@ -31,7 +32,7 @@ const timeText = (hhmm: string) => {
 const yearFromToday = () => {
   const d = new Date();
   d.setFullYear(d.getFullYear() + 1);
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return d.toLocaleDateString(localeOf(), { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
 export function PlanPreview({ ob, set, next, gift }: StepProps) {
@@ -43,12 +44,14 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
   const price = cyclePrice(plan.monthly, cycle);
   const founding = planPrice('jacques', { founding: true });
   const [levelsOpen, setLevelsOpen] = useState(false);
+  const { tx } = useLang();
+  const allLevels = levels();
 
   return (
     <div>
-      <PageHeader eyebrow="Your plan" title="Here’s the plan" sub="Look it over. You can change any of it later." />
+      <PageHeader eyebrow={tx('Your plan', 'Tu plan')} title={tx('Here’s the plan', 'Este es el plan')} sub={tx('Look it over. You can change any of it later.', 'Revísalo. Puedes cambiar cualquier cosa después.')} />
 
-      <Section title={`${plan.name}’s job list`}>
+      <Section title={tx(`${plan.name}’s job list`, `Lo que hace ${plan.name}`)}>
         {ob.tasks.length ? (
           <ul className="p-list">
             {ob.tasks.map((id) => {
@@ -62,32 +65,32 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
             })}
           </ul>
         ) : (
-          <p className={styles.quiet}>Nothing picked yet. Keani will suggest a few to start.</p>
+          <p className={styles.quiet}>{tx('Nothing picked yet. Keani will suggest a few to start.', 'Nada elegido todavía. Keani te sugiere algunas para empezar.')}</p>
         )}
       </Section>
 
-      <Section title="How he works">
+      <Section title={tx('How he works', 'Cómo trabaja')}>
         <div className={styles.note}>
           <span className={styles.noteIcon}><Icon name="shield" size={22} /></span>
           <div>
-            <p className={styles.noteTitle}>He starts out asking first.</p>
-            <p className={styles.noteSub}>You OK every email, post and reply. He gets more freedom only when you say so.</p>
+            <p className={styles.noteTitle}>{tx('He starts out asking first.', 'Empieza preguntando primero.')}</p>
+            <p className={styles.noteSub}>{tx('You OK every email, post and reply. He gets more freedom only when you say so.', 'Tú das el OK a cada correo, publicación y respuesta. Solo tiene más libertad cuando tú lo dices.')}</p>
             <button
               type="button"
               className={styles.levelsToggle}
               aria-expanded={levelsOpen}
               onClick={() => { haptic(8); setLevelsOpen((o) => !o); }}
             >
-              {levelsOpen ? 'Hide the levels' : `See all ${LEVELS.length} levels`}
+              {levelsOpen ? tx('Hide the levels', 'Ocultar los niveles') : tx(`See all ${allLevels.length} levels`, `Ver los ${allLevels.length} niveles`)}
               <Icon name="chevronDown" size={14} />
             </button>
             <div className={styles.levels} data-open={levelsOpen || undefined} inert={!levelsOpen}>
               <ol className={styles.levelsInner}>
-                {LEVELS.map((l) => (
+                {allLevels.map((l) => (
                   <li key={l.level} className={styles.level} data-current={l.level === 1 || undefined}>
                     <span className={styles.levelNum}>{l.level}</span>
                     <span>
-                      <span className={styles.levelName}>{l.name}{l.level === 1 && <em className={styles.levelHere}>you start here</em>}</span>
+                      <span className={styles.levelName}>{l.name}{l.level === 1 && <em className={styles.levelHere}>{tx('you start here', 'empiezas aquí')}</em>}</span>
                       <span className={styles.levelLine}>{l.line}</span>
                     </span>
                   </li>
@@ -98,9 +101,9 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
         </div>
       </Section>
 
-      <Section title="Morning check-in">
-        <p className={styles.ask}>When should he check in each morning?</p>
-        <div className={styles.chipRow} role="group" aria-label="Morning check-in time">
+      <Section title={tx('Morning check-in', 'Resumen de la mañana')}>
+        <p className={styles.ask}>{tx('When should he check in each morning?', '¿A qué hora te manda el resumen cada mañana?')}</p>
+        <div className={styles.chipRow} role="group" aria-label={tx('Morning check-in time', 'Hora del resumen de la mañana')}>
           {MORNING_TIMES.map((t) => (
             <Chip key={t} picked={ob.morningAt === t} onClick={() => set({ morningAt: t })}>
               {timeText(t)}
@@ -109,7 +112,7 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
         </div>
       </Section>
 
-      <Section title="Apps Jack can read">
+      <Section title={tx('Apps Jack can read', 'Apps que Jack puede leer')}>
         {ob.accounts.length ? (
           <ul className={styles.boxRow}>
             {ob.accounts.map((id) => {
@@ -120,15 +123,15 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
             })}
           </ul>
         ) : (
-          <p className={styles.quiet}>No accounts yet. You can add them any time.</p>
+          <p className={styles.quiet}>{tx('No accounts yet. You can add them any time.', 'Todavía no hay cuentas. Las puedes agregar cuando quieras.')}</p>
         )}
       </Section>
 
-      <Section title="Phone calls">
-        <p className={styles.ask}>Jack handles texts, email and DMs. Want your phone answered too? That&apos;s <strong>Jacques</strong>: Jack with a phone line.</p>
-        <p className={styles.askSmall}>About how many calls a day?</p>
-        <div className={styles.calls} role="radiogroup" aria-label="Phone calls a day">
-          {CALL_OPTIONS.map((o) => (
+      <Section title={tx('Phone calls', 'Llamadas')}>
+        <p className={styles.ask}>{tx('Jack handles texts, email and DMs. Want your phone answered too? That’s ', 'Jack se encarga de textos, correo y mensajes directos. ¿Quieres que también contesten tu teléfono? Ese es ')}<strong>Jacques</strong>{tx(': Jack with a phone line.', ': Jack con línea de teléfono.')}</p>
+        <p className={styles.askSmall}>{tx('About how many calls a day?', '¿Como cuántas llamadas al día?')}</p>
+        <div className={styles.calls} role="radiogroup" aria-label={tx('Phone calls a day', 'Llamadas al día')}>
+          {callOptions().map((o) => (
             <button
               key={o.id}
               type="button"
@@ -144,44 +147,44 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
         </div>
       </Section>
 
-      <Section title="Price">
+      <Section title={tx('Price', 'Precio')}>
         {quote ? (
           <div className={styles.priceCard}>
             <div className={styles.hire}>
               <span className={styles.hireName}>Jacques</span>
-              <span className={styles.hireRole}>the pro · a bigger phone line</span>
+              <span className={styles.hireRole}>{tx('the pro · a bigger phone line', 'el profesional · una línea de teléfono más grande')}</span>
             </div>
-            <p className={styles.quoteBig}>Keani will quote this</p>
-            <p className={styles.noteSub}>Past about 15 calls a day the setup is custom. The price comes with his review.</p>
+            <p className={styles.quoteBig}>{tx('Keani will quote this', 'Keani te lo cotiza')}</p>
+            <p className={styles.noteSub}>{tx('Past about 15 calls a day the setup is custom. The price comes with his review.', 'Con más de unas 15 llamadas al día, la instalación es a la medida. El precio llega con su revisión.')}</p>
           </div>
         ) : gift ? (
           <div className={styles.priceCard}>
             <div className={styles.hire}>
               <span className={styles.hireName}>{plan.name}</span>
               <span className={styles.hireRole}>{plan.role} · {plan.does}</span>
-              <span className={`p-badge p-badge--green ${styles.giftBadge}`}><Icon name="gift" size={14} />Founding gift</span>
+              <span className={`p-badge p-badge--green ${styles.giftBadge}`}><Icon name="gift" size={14} />{tx('Founding gift', 'Regalo de fundador')}</span>
             </div>
             <dl className={styles.receipt}>
               <div className={styles.line}>
-                <dt>Setup<span className={styles.lineSub}>− <Money value={plan.setup} /> founding gift</span></dt>
+                <dt>{tx('Setup', 'Instalación')}<span className={styles.lineSub}>− <Money value={plan.setup} /> {tx('founding gift', 'regalo de fundador')}</span></dt>
                 <dd><s className={styles.was}><Money value={plan.setup} /></s><span className={styles.free}>$0</span></dd>
               </div>
               <div className={styles.line}>
-                <dt>Yearly plan<span className={styles.lineSub}>− 100% for the first year</span></dt>
-                <dd><s className={styles.was}><Money value={price.charge} />/yr</s><span className={styles.free}>$0</span></dd>
+                <dt>{tx('Yearly plan', 'Plan anual')}<span className={styles.lineSub}>{tx('− 100% for the first year', '− 100% el primer año')}</span></dt>
+                <dd><s className={styles.was}><Money value={price.charge} />{tx('/yr', '/año')}</s><span className={styles.free}>$0</span></dd>
               </div>
               <div className={`${styles.line} ${styles.total}`}>
-                <dt>Due today</dt>
+                <dt>{tx('Due today', 'A pagar hoy')}</dt>
                 <dd><span className={styles.totalNum}>$0</span></dd>
               </div>
             </dl>
-            <p className={styles.giftEnds}>Your free year ends {yearFromToday()}.</p>
-            <p className={styles.noteSub}>No card needed. Nothing renews on its own: a month before it ends, Jack asks if you want to keep going.</p>
+            <p className={styles.giftEnds}>{tx(`Your free year ends ${yearFromToday()}.`, `Tu año gratis termina el ${yearFromToday()}.`)}</p>
+            <p className={styles.noteSub}>{tx('No card needed. Nothing renews on its own: a month before it ends, Jack asks if you want to keep going.', 'No necesitas tarjeta. Nada se renueva solo: un mes antes de que termine, Jack te pregunta si quieres seguir.')}</p>
           </div>
         ) : (
           <>
             <div className={styles.priceCard}>
-              <div className={styles.segments} role="radiogroup" aria-label="How often you pay">
+              <div className={styles.segments} role="radiogroup" aria-label={tx('How often you pay', 'Cada cuánto pagas')}>
                 {CYCLES.map((c) => {
                   const p = cyclePrice(plan.monthly, c);
                   return (
@@ -194,7 +197,7 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
                       onClick={() => { haptic(); set({ cycle: c }); }}
                     >
                       <span>{p.label}</span>
-                      <span className={styles.segmentNote}>{c === 'monthly' ? 'Flexible' : p.note.split(' · ')[0]}</span>
+                      <span className={styles.segmentNote}>{c === 'monthly' ? tx('Flexible', 'Flexible') : p.note.split(' · ')[0]}</span>
                     </button>
                   );
                 })}
@@ -202,24 +205,24 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
               <div className={styles.hire}>
                 <span className={styles.hireName}>{plan.name}</span>
                 <span className={styles.hireRole}>{plan.role} · {plan.does}</span>
-                {plan.phone && <span className={`p-badge p-badge--quiet ${styles.giftBadge}`}><Icon name="phone" size={13} />Phone line</span>}
+                {plan.phone && <span className={`p-badge p-badge--quiet ${styles.giftBadge}`}><Icon name="phone" size={13} />{tx('Phone line', 'Línea de teléfono')}</span>}
               </div>
               <p className={styles.big}>
                 <Money value={price.perMonth} className={styles.bigNum} />
-                <span className={styles.per}>/mo</span>
+                <span className={styles.per}>{tx('/mo', '/mes')}</span>
               </p>
               <p className={styles.billing}>
                 {cycle === 'monthly' ? (
-                  'Billed monthly. Cancel anytime.'
+                  tx('Billed monthly. Cancel anytime.', 'Se cobra cada mes. Cancela cuando quieras.')
                 ) : (
                   <>
-                    <span>Billed <Money value={price.charge} /> {cycle === 'yearly' ? 'a year' : 'every 3 months'}</span>
-                    <span className={styles.save}>Save <Money value={price.saving} /></span>
+                    <span>{tx('Billed', 'Se cobran')} <Money value={price.charge} /> {cycle === 'yearly' ? tx('a year', 'al año') : tx('every 3 months', 'cada 3 meses')}</span>
+                    <span className={styles.save}>{tx('Save', 'Ahorras')} <Money value={price.saving} /></span>
                   </>
                 )}
               </p>
               <div className={styles.setup}>
-                <span>Setup, one time</span>
+                <span>{tx('Setup, one time', 'Instalación, una sola vez')}</span>
                 <Money value={plan.setup} className={styles.setupNum} />
               </div>
             </div>
@@ -227,8 +230,11 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
               <div className={styles.founding}>
                 <Icon name="star" size={18} />
                 <p>
-                  <strong>Founding offer.</strong> The first {FOUNDING.spots} Jacques clients get setup for {money(founding.setup)} instead
-                  of {money(plan.setup)} and keep {money(founding.monthly)} a month for good, in exchange for feedback while he’s new.
+                  <strong>{tx('Founding offer.', 'Oferta de fundador.')}</strong>{' '}
+                  {tx(
+                    `The first ${FOUNDING.spots} Jacques clients get setup for ${money(founding.setup)} instead of ${money(plan.setup)} and keep ${money(founding.monthly)} a month for good, in exchange for feedback while he’s new.`,
+                    `Los primeros ${FOUNDING.spots} clientes de Jacques pagan ${money(founding.setup)} de instalación en vez de ${money(plan.setup)} y se quedan con ${money(founding.monthly)} al mes para siempre, a cambio de darnos su opinión mientras es nuevo.`,
+                  )}
                 </p>
               </div>
             )}
@@ -236,15 +242,15 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
         )}
       </Section>
 
-      <Section title="When he can go live">
+      <Section title={tx('When he can go live', 'Cuándo puede empezar')}>
         <div className={styles.note}>
           <span className={styles.noteIcon}><Icon name="hourglass" size={22} /></span>
           <div>
-            <p className={styles.noteTitle}>{plan.phone ? 'About a week, sometimes longer' : 'About a week'}</p>
+            <p className={styles.noteTitle}>{plan.phone ? tx('About a week, sometimes longer', 'Como una semana, a veces más') : tx('About a week', 'Como una semana')}</p>
             <p className={styles.noteSub}>
               {plan.phone
-                ? 'His phone line needs a texting registration with the phone carriers. That can add a few days to a few weeks.'
-                : 'He reads the apps you connect (read-only), learns who your clients are, then gets to work.'}
+                ? tx('His phone line needs a texting registration with the phone carriers. That can add a few days to a few weeks.', 'Su línea de teléfono necesita un registro de textos con las compañías telefónicas. Eso puede sumar de unos días a unas semanas.')
+                : tx('He reads the apps you connect (read-only), learns who your clients are, then gets to work.', 'Lee las apps que conectes (solo lectura), aprende quiénes son tus clientes y se pone a trabajar.')}
             </p>
           </div>
         </div>
@@ -252,11 +258,11 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
 
       <p className={styles.closing}>
         <Icon name="check" size={16} stroke={2.2} />
-        Keani reviews this and gets back to you within 1 business day.
+        {tx('Keani reviews this and gets back to you within 1 business day.', 'Keani lo revisa y te responde en 1 día hábil.')}
       </p>
 
       <div className="p-step-footer">
-        <Button block onClick={next}>Looks good</Button>
+        <Button block onClick={next}>{tx('Looks good', 'Se ve bien')}</Button>
       </div>
     </div>
   );

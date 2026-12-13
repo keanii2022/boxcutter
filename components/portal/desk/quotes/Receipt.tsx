@@ -7,6 +7,7 @@ import { haptic } from '@/components/portal/ui';
 import { money } from '@/lib/portal/pricing';
 import { usePortal } from '@/lib/portal/store';
 import type { LineItem } from '@/lib/portal/types';
+import { useLang } from '@/lib/portal/lang';
 import { prefersReducedMotion, quoteTotal, signedMoney } from './quoteMath';
 import s from './Quotes.module.css';
 
@@ -57,6 +58,7 @@ function Line({ item, editing, onTap, onChange, onDelete }: {
   onChange: (item: LineItem) => void;
   onDelete: () => void;
 }) {
+  const { tx } = useLang();
   const slide = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; dx: number; swiping: boolean } | null>(null);
   const swiped = useRef(false);
@@ -100,7 +102,7 @@ function Line({ item, editing, onTap, onChange, onDelete }: {
   return (
     <li className={s.line}>
       <div className={s.lineInner}>
-        <div className={s.lineBack} aria-hidden="true">Remove</div>
+        <div className={s.lineBack} aria-hidden="true">{tx('Remove', 'Quitar')}</div>
         <div
           ref={slide}
           className={s.lineSlide}
@@ -121,18 +123,18 @@ function Line({ item, editing, onTap, onChange, onDelete }: {
           </button>
           {editing && (
             <div className={s.lineEdit}>
-              <div className={s.stepper} role="group" aria-label="How many">
-                <button type="button" aria-label="One fewer" onClick={() => setQty(item.qty - 1)} disabled={item.qty <= 1}>−</button>
+              <div className={s.stepper} role="group" aria-label={tx('How many', 'Cuántos')}>
+                <button type="button" aria-label={tx('One fewer', 'Uno menos')} onClick={() => setQty(item.qty - 1)} disabled={item.qty <= 1}>−</button>
                 <span aria-live="polite">{item.qty}</span>
-                <button type="button" aria-label="One more" onClick={() => setQty(item.qty + 1)}>+</button>
+                <button type="button" aria-label={tx('One more', 'Uno más')} onClick={() => setQty(item.qty + 1)}>+</button>
               </div>
               <label className={s.priceField}>
-                <span>Each</span>
+                <span>{tx('Each', 'C/u')}</span>
                 <span className={s.priceInput}>
                   <span aria-hidden="true">{item.price < 0 ? '−$' : '$'}</span>
                   <input
                     inputMode="numeric"
-                    aria-label={`Price for ${item.label}`}
+                    aria-label={tx(`Price for ${item.label}`, `Precio de ${item.label}`)}
                     value={Math.abs(item.price)}
                     onChange={(e) => {
                       const n = Number(e.target.value.replace(/\D/g, '').slice(0, 5)) || 0;
@@ -141,7 +143,7 @@ function Line({ item, editing, onTap, onChange, onDelete }: {
                   />
                 </span>
               </label>
-              <button type="button" className={s.lineRemove} onClick={() => { haptic(14); onDelete(); }}>Remove</button>
+              <button type="button" className={s.lineRemove} onClick={() => { haptic(14); onDelete(); }}>{tx('Remove', 'Quitar')}</button>
             </div>
           )}
         </div>
@@ -157,6 +159,7 @@ export function Receipt({ draft, sending, onItems, onName }: {
   onName: (name: string) => void;
 }) {
   const { state } = usePortal();
+  const { tx, locale } = useLang();
   const [printed, setPrinted] = useState(() => (prefersReducedMotion() ? draft.items.length : 0));
   const [editing, setEditing] = useState<string | null>(null);
   const paper = useRef<HTMLDivElement>(null);
@@ -181,7 +184,7 @@ export function Receipt({ draft, sending, onItems, onName }: {
     return () => clearTimeout(t);
   }, [printed, finished]);
 
-  const date = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const date = new Date().toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
 
   return (
     <div className={s.printer} data-sending={sending}>
@@ -189,14 +192,14 @@ export function Receipt({ draft, sending, onItems, onName }: {
       <div className={s.paperClip}>
         <div ref={paper} className={s.paper}>
           <p className={s.paperShop}>{state.user?.business || 'Bright Paws Mobile Grooming'}</p>
-          <p className={s.paperMeta}>Quote #{draft.number} · {date}</p>
+          <p className={s.paperMeta}>{tx('Quote', 'Cotización')} #{draft.number} · {date}</p>
           <label className={s.paperTo}>
-            <span>For</span>
-            <input value={draft.customerName} placeholder="Who’s it for?" aria-label="Customer name" onChange={(e) => onName(e.target.value)} />
+            <span>{tx('For', 'Para')}</span>
+            <input value={draft.customerName} placeholder={tx('Who’s it for?', '¿Para quién es?')} aria-label={tx('Customer name', 'Nombre del cliente')} onChange={(e) => onName(e.target.value)} />
           </label>
-          {draft.when && <p className={s.paperWhen}>Booked for {draft.when}</p>}
+          {draft.when && <p className={s.paperWhen}>{tx(`Booked for ${draft.when}`, `Reservado: ${draft.when}`)}</p>}
           <hr className={s.paperRule} />
-          <ul className={s.lines} aria-label="Line items">
+          <ul className={s.lines} aria-label={tx('Line items', 'Conceptos')}>
             {visible.map((item, index) => (
               <Line
                 key={item.id}
@@ -215,7 +218,9 @@ export function Receipt({ draft, sending, onItems, onName }: {
                 <span>Total</span>
                 <span ref={totalRef} className={s.totalAmt} aria-live="polite">{money(0)}</span>
               </div>
-              <p className={s.paperFoot}>{draft.items.length ? 'Tap a line to change it. Swipe left to remove.' : 'No lines left. Start over below.'}</p>
+              <p className={s.paperFoot}>{draft.items.length
+                  ? tx('Tap a line to change it. Swipe left to remove.', 'Toca una línea para cambiarla. Desliza a la izquierda para quitarla.')
+                  : tx('No lines left. Start over below.', 'No quedan líneas. Empieza de nuevo abajo.')}</p>
             </div>
           )}
         </div>

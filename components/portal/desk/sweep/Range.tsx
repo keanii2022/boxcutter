@@ -3,7 +3,8 @@
 // Beat 2: how far back Jack reads. A strip of time you drag: the lit part, from the handle to "Now", is what he reads.
 import { useRef, useState } from 'react';
 import { Button, haptic } from '@/components/portal/ui';
-import { SWEEP_RANGES, SWEEP_VOLUME } from '@/lib/portal/desk/sweep';
+import { SWEEP_RANGES, rangeLabel, sweepVolume } from '@/lib/portal/desk/sweep';
+import { localeOf, tr, useLang } from '@/lib/portal/lang';
 import type { AccountId, SweepRange } from '@/lib/portal/types';
 import { listWords } from './words';
 import s from './sweep.module.css';
@@ -33,29 +34,30 @@ function xAt(years: number) {
 const nice = (n: number) => (n >= 1000 ? Math.round(n / 100) * 100 : n >= 100 ? Math.round(n / 10) * 10 : Math.max(1, Math.round(n)));
 
 export function estimateLine(sources: AccountId[], years: number) {
-  const parts = SWEEP_VOLUME
+  const parts = sweepVolume()
     .filter((v) => v.from.some((id) => sources.includes(id)))
     .map((v) => ({ n: nice(v.perYear * years * (v.from.filter((id) => sources.includes(id)).length > 1 ? 1.4 : 1)), word: v.word }))
     .sort((a, b) => b.n - a.n)
     .slice(0, 3)
-    .map((p) => `${p.n.toLocaleString('en-US')} ${p.word}`);
-  return parts.length ? `About ${listWords(parts)}` : '';
+    .map((p) => `${p.n.toLocaleString(localeOf())} ${p.word}`);
+  return parts.length ? tr(`About ${listWords(parts)}`, `Unos ${listWords(parts)}`) : '';
 }
 
 /** The big readout: stop names when settled, live months or years while dragging between them. */
 function spanWords(years: number) {
   const months = Math.round(years * 12);
-  if (months <= 11) return `${months} months`;
-  if (months === 12) return '1 year';
-  if (months < 24) return `${months} months`;
+  if (months === 12) return tr('1 year', '1 año');
+  if (months < 24) return tr(`${months} months`, `${months} meses`);
   const y = Math.round(years * 2) / 2;
-  return `${y % 1 ? y.toFixed(1) : y} years`;
+  const n = y % 1 ? y.toLocaleString(localeOf(), { minimumFractionDigits: 1 }) : String(y);
+  return tr(`${n} years`, `${n} años`);
 }
 
 function sinceWords(years: number, isAll: boolean) {
-  if (isAll) return 'As far back as your apps go';
+  if (isAll) return tr('As far back as your apps go', 'Hasta donde lleguen tus apps');
   const d = new Date(Date.now() - years * 365 * 86_400_000);
-  return `Since ${d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`;
+  const since = d.toLocaleDateString(localeOf(), { month: 'long', year: 'numeric' });
+  return tr(`Since ${since}`, `Desde ${since}`);
 }
 
 interface Props {
@@ -67,6 +69,7 @@ interface Props {
 }
 
 export function Range({ sources, range, setRange, onBack, onStart }: Props) {
+  const { tx } = useLang();
   const stop = SWEEP_RANGES.findIndex((r) => r.id === range);
   const [x, setX] = useState(STOP_X[stop]);
   const [dragging, setDragging] = useState(false);
@@ -92,14 +95,14 @@ export function Range({ sources, range, setRange, onBack, onStart }: Props) {
   const shown = dragging ? nearest(x) : stop;
   const isAll = x <= STOP_X[3] + 0.03;
   const onStop = STOP_X.findIndex((sx) => Math.abs(sx - x) < 0.015);
-  const big = onStop >= 0 ? SWEEP_RANGES[onStop].label : isAll ? 'Everything' : spanWords(years);
+  const big = onStop >= 0 ? rangeLabel(SWEEP_RANGES[onStop].id) : isAll ? tx('Everything', 'Todo') : spanWords(years);
   const ticks = Array.from({ length: Math.round(SWEEP_RANGES[3].years * TICKS_PER_YEAR) + 1 }, (_, i) => i / TICKS_PER_YEAR);
 
   return (
     <>
       <header className={s.head}>
-        <h1 className="p-title">How far back?</h1>
-        <p className={s.sub}>Older emails turn up past clients worth a hello.</p>
+        <h1 className="p-title">{tx('How far back?', '¿Qué tan atrás?')}</h1>
+        <p className={s.sub}>{tx('Older emails turn up past clients worth a hello.', 'Los correos viejos traen clientes pasados que vale la pena saludar.')}</p>
       </header>
 
       <div className={s.rangeReadout} aria-hidden="true">
@@ -113,11 +116,11 @@ export function Range({ sources, range, setRange, onBack, onStart }: Props) {
         data-dragging={dragging}
         role="slider"
         tabIndex={0}
-        aria-label="How far back Jack reads"
+        aria-label={tx('How far back Jack reads', 'Qué tan atrás lee Jack')}
         aria-valuemin={0}
         aria-valuemax={3}
         aria-valuenow={stop}
-        aria-valuetext={SWEEP_RANGES[stop].label}
+        aria-valuetext={rangeLabel(SWEEP_RANGES[stop].id)}
         style={{ '--x': x } as React.CSSProperties}
         onPointerDown={(e) => {
           (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -148,12 +151,12 @@ export function Range({ sources, range, setRange, onBack, onStart }: Props) {
           ))}
         </div>
         <div className={s.handle} aria-hidden="true"><span className={s.knob} /></div>
-        <span className={s.now} aria-hidden="true">Now</span>
+        <span className={s.now} aria-hidden="true">{tx('Now', 'Hoy')}</span>
       </div>
       <div className={s.stops} aria-hidden="true">
         {SWEEP_RANGES.map((r, i) => (
           <button key={r.id} type="button" tabIndex={-1} className={s.stop} data-on={i === shown} style={{ left: `${STOP_X[i] * 100}%` }} onClick={() => { settle(i); haptic(8); }}>
-            {r.id === 'all' ? 'All' : r.label.replace('months', 'mo').replace('years', 'yrs').replace('year', 'yr')}
+            {r.id === 'all' ? tx('All', 'Todo') : tx(rangeLabel(r.id).replace('months', 'mo').replace('years', 'yrs').replace('year', 'yr'), rangeLabel(r.id))}
           </button>
         ))}
       </div>
@@ -161,8 +164,8 @@ export function Range({ sources, range, setRange, onBack, onStart }: Props) {
       <p className={s.estimate} aria-live="polite">{estimateLine(sources, years)}</p>
 
       <div className="p-step-footer">
-        <Button block icon="play" onClick={onStart}>Start the sweep</Button>
-        <Button variant="ghost" block onClick={onBack}>Change apps</Button>
+        <Button block icon="play" onClick={onStart}>{tx('Start the sweep', 'Empezar el repaso')}</Button>
+        <Button variant="ghost" block onClick={onBack}>{tx('Change apps', 'Cambiar apps')}</Button>
       </div>
     </>
   );

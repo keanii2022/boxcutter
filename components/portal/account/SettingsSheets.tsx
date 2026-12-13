@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Icon } from '../Icon';
 import { Button, Chip, Sheet, Switch, useToast } from '../ui';
 import { usePortal } from '@/lib/portal/store';
+import { tr, useLang } from '@/lib/portal/lang';
 import { isMorningTask, tickChecklist } from './checklistMatch';
 import styles from './Account.module.css';
 
@@ -18,6 +19,7 @@ export function morningLabel(hhmm: string) {
 export function MorningSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { state, update } = usePortal();
   const toast = useToast();
+  const { tx } = useLang();
   const [picked, setPicked] = useState(state.onboarding.morningAt);
   const [wasOpen, setWasOpen] = useState(open);
   // Each time it opens, start from what's saved.
@@ -28,19 +30,19 @@ export function MorningSheet({ open, onClose }: { open: boolean; onClose: () => 
 
   const save = () => {
     update((s) => tickChecklist({ ...s, onboarding: { ...s.onboarding, morningAt: picked } }, isMorningTask));
-    toast(`Jack checks in at ${morningLabel(picked)}`);
+    toast(tx(`Jack checks in at ${morningLabel(picked)}`, `Jack te escribe a las ${morningLabel(picked)}`));
     onClose();
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Morning check-in">
-      <p className="p-body-2">Each morning I send you one note: what&rsquo;s waiting for your OK and what I did overnight.</p>
-      <div className={styles.times} role="group" aria-label="Check-in time">
+    <Sheet open={open} onClose={onClose} title={tx('Morning check-in', 'Resumen de la mañana')}>
+      <p className="p-body-2">{tx('Each morning I send you one note: what’s waiting for your OK and what I did overnight.', 'Cada mañana te mando una nota: lo que espera tu OK y lo que hice en la noche.')}</p>
+      <div className={styles.times} role="group" aria-label={tx('Check-in time', 'Hora del resumen')}>
         {MORNING_TIMES.map((t) => (
           <Chip key={t} picked={picked === t} onClick={() => setPicked(t)}>{morningLabel(t)}</Chip>
         ))}
       </div>
-      <Button block onClick={save}>Check in at {morningLabel(picked)}</Button>
+      <Button block onClick={save}>{tx(`Check in at ${morningLabel(picked)}`, `Resumen a las ${morningLabel(picked)}`)}</Button>
     </Sheet>
   );
 }
@@ -58,14 +60,15 @@ function loadPrefs(): NotifyPrefs {
   }
 }
 
-const NOTIFY_ROWS: { key: keyof NotifyPrefs; title: string; sub: string }[] = [
-  { key: 'drafts', title: 'Drafts waiting', sub: 'When something needs your OK' },
-  { key: 'daily', title: 'Daily summary', sub: 'What I did today, in the evening' },
-  { key: 'weekly', title: 'Weekly note', sub: 'What worked this week, on Mondays' },
+const notifyRows = (): { key: keyof NotifyPrefs; title: string; sub: string }[] => [
+  { key: 'drafts', title: tr('Drafts waiting', 'Borradores esperando'), sub: tr('When something needs your OK', 'Cuando algo necesita tu OK') },
+  { key: 'daily', title: tr('Daily summary', 'Resumen del día'), sub: tr('What I did today, in the evening', 'Lo que hice hoy, en la tarde') },
+  { key: 'weekly', title: tr('Weekly note', 'Nota semanal'), sub: tr('What worked this week, on Mondays', 'Lo que funcionó esta semana, los lunes') },
 ];
 
 export function NotificationsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [prefs, setPrefs] = useState(loadPrefs);
+  const { tx } = useLang();
 
   const set = (key: keyof NotifyPrefs, on: boolean) => {
     const next = { ...prefs, [key]: on };
@@ -74,10 +77,10 @@ export function NotificationsSheet({ open, onClose }: { open: boolean; onClose: 
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Notifications">
-      <p className="p-body-2">Pick what I tap you on the shoulder for.</p>
+    <Sheet open={open} onClose={onClose} title={tx('Notifications', 'Notificaciones')}>
+      <p className="p-body-2">{tx('Pick what I tap you on the shoulder for.', 'Elige para qué te aviso.')}</p>
       <div className={`p-list ${styles.sheetList}`}>
-        {NOTIFY_ROWS.map((row) => (
+        {notifyRows().map((row) => (
           <div key={row.key} className="p-row">
             <span className="p-row-main">
               <span className="p-row-title">{row.title}</span>
@@ -88,10 +91,10 @@ export function NotificationsSheet({ open, onClose }: { open: boolean; onClose: 
         ))}
         <div className="p-row">
           <span className="p-row-main">
-            <span className="p-row-title">Emergencies</span>
-            <span className="p-row-sub">An angry customer or anything urgent. Always on.</span>
+            <span className="p-row-title">{tx('Emergencies', 'Emergencias')}</span>
+            <span className="p-row-sub">{tx('An angry customer or anything urgent. Always on.', 'Un cliente enojado o algo urgente. Siempre activo.')}</span>
           </span>
-          <span className={styles.locked}><Icon name="lock" size={15} /> On</span>
+          <span className={styles.locked}><Icon name="lock" size={15} /> {tx('On', 'Activo')}</span>
         </div>
       </div>
     </Sheet>

@@ -1,3 +1,5 @@
+import { localeOf } from '@/lib/portal/lang';
+
 /** The founding gift covers one year from the day the plan started. */
 export function freeUntil(since: string) {
   const d = new Date(since);
@@ -12,7 +14,7 @@ export function addMonths(since: string, months: number) {
 }
 
 export const longDate = (d: Date | string) =>
-  new Date(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  new Date(d).toLocaleDateString(localeOf(), { month: 'long', day: 'numeric', year: 'numeric' });
 
 export const shortDate = (d: Date | string) =>
-  new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  new Date(d).toLocaleDateString(localeOf(), { month: 'short', day: 'numeric' });

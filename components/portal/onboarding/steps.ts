@@ -22,12 +22,12 @@ export interface StepProps {
   gift: boolean;
 }
 
-export const STEPS: { id: string; label: string; Component: ComponentType<StepProps> }[] = [
-  { id: 'welcome', label: 'Welcome', Component: Welcome },
-  { id: 'plate', label: 'Off your plate', Component: OffYourPlate },
-  { id: 'accounts', label: 'Your accounts', Component: Accounts },
-  { id: 'plan', label: 'Your plan', Component: PlanPreview },
-  { id: 'agreement', label: 'Agreement', Component: Agreement },
-  { id: 'ready', label: 'Getting ready', Component: GettingReady },
-  { id: 'done', label: 'Done', Component: Done },
+export const STEPS: { id: string; label: string; es: string; Component: ComponentType<StepProps> }[] = [
+  { id: 'welcome', label: 'Welcome', es: 'Bienvenida', Component: Welcome },
+  { id: 'plate', label: 'Off your plate', es: 'Lo que te quito', Component: OffYourPlate },
+  { id: 'accounts', label: 'Your accounts', es: 'Tus cuentas', Component: Accounts },
+  { id: 'plan', label: 'Your plan', es: 'Tu plan', Component: PlanPreview },
+  { id: 'agreement', label: 'Agreement', es: 'Acuerdo', Component: Agreement },
+  { id: 'ready', label: 'Getting ready', es: 'Preparando', Component: GettingReady },
+  { id: 'done', label: 'Done', es: 'Listo', Component: Done },
 ];

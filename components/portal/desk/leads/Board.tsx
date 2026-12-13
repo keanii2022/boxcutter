@@ -5,16 +5,17 @@ import { haptic, timeLabel, useToast } from '@/components/portal/ui';
 import type { Lead, LeadStatus } from '@/lib/portal/types';
 import { clockWord, dayWord, useLeadActions, walkthroughSlots } from './leadLogic';
 import { StatusPill } from './LeadBits';
+import { useLang } from '@/lib/portal/lang';
 import s from './leads.module.css';
 
 type Col = 'new' | 'called' | 'walkthrough' | 'booked' | 'won';
 
-const COLS: { id: Col; title: string }[] = [
-  { id: 'new', title: 'New' },
-  { id: 'called', title: 'Called' },
-  { id: 'walkthrough', title: 'Walkthrough' },
-  { id: 'booked', title: 'Booked' },
-  { id: 'won', title: 'Won' },
+const COLS: { id: Col; title: string; es: string }[] = [
+  { id: 'new', title: 'New', es: 'Nuevos' },
+  { id: 'called', title: 'Called', es: 'Llamados' },
+  { id: 'walkthrough', title: 'Walkthrough', es: 'Visita' },
+  { id: 'booked', title: 'Booked', es: 'Reservados' },
+  { id: 'won', title: 'Won', es: 'Ganados' },
 ];
 
 const colOf = (status: LeadStatus): Col | null =>
@@ -41,6 +42,7 @@ interface Drag {
 export function Board({ leads, onOpen }: { leads: Lead[]; onOpen: (lead: Lead) => void }) {
   const { setStatus, bookWalkthrough, restore } = useLeadActions();
   const toast = useToast();
+  const { tx } = useLang();
   const boardRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const suppressClick = useRef(false);
@@ -129,12 +131,12 @@ export function Board({ leads, onOpen }: { leads: Lead[]; onOpen: (lead: Lead) =
     if (to === 'walkthrough') {
       const when = walkthroughSlots()[0];
       const result = bookWalkthrough(lead, when);
-      toast(`Walkthrough ${dayWord(when)}. Confirm is in Needs you.`, { label: 'Undo', run: () => restore(result.before, result.draftId) });
+      toast(tx(`Walkthrough ${dayWord(when)}. Confirm is in Needs you.`, `Visita ${dayWord(when)}. La confirmación está en Te necesita.`), { label: tx('Undo', 'Deshacer'), run: () => restore(result.before, result.draftId) });
       return;
     }
     const result = setStatus(lead, to);
     if (to === 'won') { setJustWon(lead.id); haptic(30); setTimeout(() => setJustWon(null), 1500); }
-    toast(`${result.line}.`, { label: 'Undo', run: () => restore(result.before) });
+    toast(`${result.line}.`, { label: tx('Undo', 'Deshacer'), run: () => restore(result.before) });
   };
 
   const onPointerEnd = (e: ReactPointerEvent) => {
@@ -155,17 +157,17 @@ export function Board({ leads, onOpen }: { leads: Lead[]; onOpen: (lead: Lead) =
 
   return (
     <>
-      <p className={s.boardTip}>Swipe across. Press and hold a card to move it.</p>
+      <p className={s.boardTip}>{tx('Swipe across. Press and hold a card to move it.', 'Desliza para ver más. Mantén presionada una tarjeta para moverla.')}</p>
       <div ref={boardRef} className={s.board} data-dragging={lifted !== null}>
         {COLS.map((col) => {
           const items = byCol(col.id);
           return (
-            <section key={col.id} className={s.col} data-col={col.id} data-over={lifted !== null && over === col.id} aria-label={col.title}>
+            <section key={col.id} className={s.col} data-col={col.id} data-over={lifted !== null && over === col.id} aria-label={tx(col.title, col.es)}>
               <div className={s.colHead}>
-                <h2 className={s.colTitle}>{col.title}</h2>
+                <h2 className={s.colTitle}>{tx(col.title, col.es)}</h2>
                 <span className={s.colCount}>{items.length}</span>
               </div>
-              {items.length === 0 && <p className={s.colEmpty}>{lifted ? 'Drop here' : 'Nothing yet'}</p>}
+              {items.length === 0 && <p className={s.colEmpty}>{lifted ? tx('Drop here', 'Suelta aquí') : tx('Nothing yet', 'Nada todavía')}</p>}
               {items.map((lead, i) => (
                 <button
                   key={lead.id}
@@ -174,7 +176,7 @@ export function Board({ leads, onOpen }: { leads: Lead[]; onOpen: (lead: Lead) =
                   data-lifted={lifted === lead.id}
                   data-won={justWon === lead.id}
                   style={{ '--i': i } as CSSProperties}
-                  aria-label={`${lead.business}, ${lead.name}. Open the call script`}
+                  aria-label={tx(`${lead.business}, ${lead.name}. Open the call script`, `${lead.business}, ${lead.name}. Abrir el guion de llamada`)}
                   onPointerDown={(e) => onPointerDown(e, lead)}
                   onPointerMove={onPointerMove}
                   onPointerUp={onPointerEnd}

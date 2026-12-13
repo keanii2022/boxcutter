@@ -8,7 +8,9 @@ import { Icon } from '../Icon';
 import { SupportSheet } from '../support/SupportSheet';
 import { Bubble } from './Bubble';
 import { Composer } from './Composer';
+import { uiSfx } from '../desk/shelf/sfx';
 import { DAILY_LIMIT, jackReply, quickReplies, typingMs, type JackReply, type Pending } from './mockJack';
+import { both, localeOf, tr, useLang } from '@/lib/portal/lang';
 import styles from './Chat.module.css';
 
 /** A time line goes in when the chat goes quiet this long. */
@@ -25,11 +27,12 @@ const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 function separatorLabel(iso: string) {
   const d = new Date(iso);
   const now = new Date();
-  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  if (sameDay(d, now)) return `Today ${time}`;
-  if (sameDay(d, new Date(now.getTime() - 86_400_000))) return `Yesterday ${time}`;
-  if (now.getTime() - d.getTime() < 6 * 86_400_000) return `${d.toLocaleDateString('en-US', { weekday: 'long' })} ${time}`;
-  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${time}`;
+  const locale = localeOf();
+  const time = d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+  if (sameDay(d, now)) return `${tr('Today', 'Hoy')} ${time}`;
+  if (sameDay(d, new Date(now.getTime() - 86_400_000))) return `${tr('Yesterday', 'Ayer')} ${time}`;
+  if (now.getTime() - d.getTime() < 6 * 86_400_000) return `${d.toLocaleDateString(locale, { weekday: 'long' })} ${time}`;
+  return `${d.toLocaleDateString(locale, { month: 'short', day: 'numeric' })} ${time}`;
 }
 
 function layout(chat: ChatMessage[]) {
@@ -55,6 +58,7 @@ function sentToday(chat: ChatMessage[]) {
 
 export function Chat() {
   const { state, update, setPaused } = usePortal();
+  const { tx } = useLang();
   const [pending, setPending] = useState<Pending>(null);
   const [typing, setTyping] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
@@ -89,7 +93,7 @@ export function Chat() {
       update((s) => ({
         ...s,
         drafts: [draft, ...s.drafts],
-        activity: [{ id: newId(), at: nowIso(), kind: 'drafted', text: 'Drafted a post you asked for in chat' }, ...s.activity],
+        activity: [{ id: newId(), at: nowIso(), kind: 'drafted', text: both('Drafted a post you asked for in chat', 'Escribió el borrador de una publicación que pediste en el chat') }, ...s.activity],
       }));
     }
     pendingRef.current = reply.pending;
@@ -107,6 +111,7 @@ export function Chat() {
       setTyping(true);
       const timer = setTimeout(() => {
         inFlight.current = null;
+        uiSfx.received();
         deliverRef.current(reply);
         setPending(reply.pending);
         setTyping(queue.current.length > 0);
@@ -132,6 +137,7 @@ export function Chat() {
 
   const say = (text: string) => {
     if (left <= 0) return;
+    uiSfx.sent();
     update((s) => ({ ...s, chat: [...s.chat, { id: newId(), from: 'you', text, at: nowIso() }] }));
     queue.current.push(text);
     pump();
@@ -199,7 +205,7 @@ export function Chat() {
 
   const onCopied = (ok: boolean) => {
     clearTimeout(toastTimer.current);
-    setToast({ id: Date.now(), text: ok ? 'Copied' : 'Couldn’t copy' });
+    setToast({ id: Date.now(), text: ok ? tr('Copied', 'Copiado') : tr('Couldn’t copy', 'No se pudo copiar') });
     toastTimer.current = setTimeout(() => setToast(null), 1800);
   };
   useEffect(() => () => clearTimeout(toastTimer.current), []);
@@ -217,15 +223,15 @@ export function Chat() {
         <div className={styles.headText}>
           <h1 className={styles.name}>Jack</h1>
           <span className={styles.status} data-paused={state.paused}>
-            {state.paused ? 'Paused' : 'Usually replies right away'}
+            {state.paused ? tx('Paused', 'En pausa') : tx('Usually replies right away', 'Suele responder al momento')}
           </span>
         </div>
       </div>
 
-      <div ref={scrollerRef} className={styles.scroller} data-chat-scroller onScroll={onScroll} role="log" aria-live="polite" aria-label="Conversation with Jack">
+      <div ref={scrollerRef} className={styles.scroller} data-chat-scroller onScroll={onScroll} role="log" aria-live="polite" aria-label={tx('Conversation with Jack', 'Conversación con Jack')}>
         <div className={styles.thread}>
           {state.chat.length === 0 && (
-            <p className={styles.empty}>Ask me anything about {state.user?.business ?? 'your business'}. I’m here all day.</p>
+            <p className={styles.empty}>{tx(`Ask me anything about ${state.user?.business ?? 'your business'}. I’m here all day.`, `Pregúntame lo que quieras sobre ${state.user?.business ?? 'tu negocio'}. Estoy aquí todo el día.`)}</p>
           )}
           {layout(state.chat).map(({ message, separator, first, last }) => (
             <div key={message.id} className={styles.item} data-first={first || undefined}>
@@ -235,7 +241,7 @@ export function Chat() {
           ))}
           {typing && (
             <div className={styles.item} data-first>
-              <div className={styles.typing} role="status" aria-label="Jack is typing">
+              <div className={styles.typing} role="status" aria-label={tx('Jack is typing', 'Jack está escribiendo')}>
                 <span /><span /><span />
               </div>
             </div>
@@ -247,27 +253,27 @@ export function Chat() {
         {unread && (
           <button type="button" className={styles.newPill} onPointerDown={keepKeyboard} onClick={() => { haptic(); scrollToEnd(true); }}>
             <Icon name="chevronDown" size={15} stroke={2.2} />
-            New message
+            {tx('New message', 'Mensaje nuevo')}
           </button>
         )}
         {toast && <div key={toast.id} className={styles.toast} role="status">{toast.text}</div>}
 
         {left > 0 ? (
           <>
-            <div className={styles.chips} role="group" aria-label="Quick replies">
+            <div className={styles.chips} role="group" aria-label={tx('Quick replies', 'Respuestas rápidas')}>
               {chips.map((chip) => (
                 <button key={chip} type="button" className="p-chip" disabled={typing} onPointerDown={keepKeyboard} onClick={() => { haptic(); say(chip); }}>
                   {chip}
                 </button>
               ))}
             </div>
-            {left <= 5 && <p className={styles.limit}>{left} {left === 1 ? 'message' : 'messages'} left today</p>}
+            {left <= 5 && <p className={styles.limit}>{tx(`${left} ${left === 1 ? 'message' : 'messages'} left today`, left === 1 ? 'Te queda 1 mensaje hoy' : `Te quedan ${left} mensajes hoy`)}</p>}
             <Composer onSend={say} onFocusChange={setFocused} />
           </>
         ) : (
           <div className={styles.limitCard}>
-            <p><strong>That’s today’s {DAILY_LIMIT} messages.</strong> We can pick this up tomorrow morning when it resets.</p>
-            <Button variant="secondary" small icon="lifebuoy" onClick={() => setHelpOpen(true)}>Something urgent? Get help</Button>
+            <p><strong>{tx(`That’s today’s ${DAILY_LIMIT} messages.`, `Esos son los ${DAILY_LIMIT} mensajes de hoy.`)}</strong> {tx('We can pick this up tomorrow morning when it resets.', 'Seguimos mañana en la mañana, cuando se reinicie.')}</p>
+            <Button variant="secondary" small icon="lifebuoy" onClick={() => setHelpOpen(true)}>{tx('Something urgent? Get help', '¿Algo urgente? Pide ayuda')}</Button>
           </div>
         )}
       </div>

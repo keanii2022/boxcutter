@@ -4,11 +4,13 @@
 import { useRef } from 'react';
 import { haptic } from '@/components/portal/ui';
 import s from './Quotes.module.css';
+import { useLang } from '@/lib/portal/lang';
 
 /** How far along the track counts as a send. */
 const SEND_AT = 0.86;
 
 export function SlideToSend({ label, disabled, onSend }: { label: string; disabled?: boolean; onSend: () => void }) {
+  const { tx } = useLang();
   const track = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ x: number; max: number; dx: number } | null>(null);
@@ -58,7 +60,7 @@ export function SlideToSend({ label, disabled, onSend }: { label: string; disabl
         ref={handle}
         type="button"
         className={s.slideHandle}
-        aria-label={`${label}. Press Enter to send.`}
+        aria-label={tx(`${label}. Press Enter to send.`, `${label}. Presiona Enter para enviar.`)}
         disabled={disabled}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

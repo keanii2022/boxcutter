@@ -3,6 +3,7 @@
 // Templates speak in the owner's words through `visit` (appointment, job, order...) and `person` (client, customer...).
 // Public repo: every example name is invented.
 import type { Person, Visit } from './kinds';
+import { getLang, tr } from './lang';
 import { readNumber } from './tools/idea';
 
 export type Tone = 'friendly' | 'firm' | 'short';
@@ -12,10 +13,12 @@ export type FieldId =
   | 'name' | 'amount' | 'payBy' | 'when' | 'late' | 'newTime' | 'opening' | 'offer'
   | 'price' | 'starting' | 'what' | 'request' | 'friend' | 'item';
 
-export const TONES: { id: Tone; label: string }[] = [
-  { id: 'friendly', label: 'Friendly' },
-  { id: 'firm', label: 'Firm' },
-  { id: 'short', label: 'Short' },
+const TONE_IDS: Tone[] = ['friendly', 'firm', 'short'];
+
+export const tones = (): { id: Tone; label: string }[] => [
+  { id: 'friendly', label: tr('Friendly', 'Amable') },
+  { id: 'firm', label: tr('Firm', 'Firme') },
+  { id: 'short', label: tr('Short', 'Corto') },
 ];
 
 /** Who's writing and the words their kind of work uses. */
@@ -39,7 +42,7 @@ export interface Field {
   money?: boolean;
 }
 
-export const FIELDS: Record<FieldId, Field> = {
+const FIELDS: Record<FieldId, Field> = {
   name: { label: 'Their first name', placeholder: 'Maya' },
   amount: { label: 'How much', placeholder: '120', money: true },
   payBy: { label: 'Pay by', placeholder: 'Friday', chips: ['tomorrow', 'Friday', 'the end of the week'] },
@@ -55,6 +58,26 @@ export const FIELDS: Record<FieldId, Field> = {
   friend: { label: 'Who they sent your way', placeholder: 'Jordan' },
   item: { label: 'What the quote was for', placeholder: 'the fence repair' },
 };
+
+const FIELDS_ES: Record<FieldId, Field> = {
+  name: { label: 'Su nombre', placeholder: 'Maya' },
+  amount: { label: 'Cuánto', placeholder: '120', money: true },
+  payBy: { label: 'Pagar para', placeholder: 'el viernes', chips: ['mañana', 'el viernes', 'el fin de semana'] },
+  when: { label: 'Cuándo', placeholder: 'el viernes a las 2', chips: ['hoy', 'mañana', 'el viernes', 'la próxima semana'] },
+  late: { label: 'Qué tan tarde', placeholder: '15 minutos', chips: ['10 minutos', '20 minutos', 'media hora', 'una hora'] },
+  newTime: { label: 'Un nuevo horario que puedas ofrecer', placeholder: 'el jueves a las 3', chips: ['mañana', 'más tarde esta semana', 'la próxima semana'] },
+  opening: { label: 'Tu próximo espacio libre', placeholder: 'el martes a las 10', chips: ['mañana', 'esta semana', 'la próxima semana', 'en dos semanas'] },
+  offer: { label: 'Lo que puedes ofrecer', placeholder: 'Como 10%, $20 o gratis. Vacío deja tu precio', chips: ['10%', '15%', '$20 menos', 'gratis'] },
+  price: { label: 'Precio nuevo', placeholder: '65', money: true },
+  starting: { label: 'A partir de', placeholder: 'el 1 de marzo', chips: ['la próxima semana', 'el próximo mes', 'el primero del mes'] },
+  what: { label: 'De qué se trataba', placeholder: 'la lechada del baño' },
+  request: { label: 'Lo que te pidieron', placeholder: 'un cuarto extra' },
+  friend: { label: 'A quién te recomendó', placeholder: 'Jordan' },
+  item: { label: 'De qué era la cotización', placeholder: 'la reparación de la cerca' },
+};
+
+/** A detail's label, placeholder and chips in the current language. */
+export const fieldOf = (id: FieldId): Field => (getLang() === 'es' ? FIELDS_ES : FIELDS)[id];
 
 /** The words a template can use: details cleaned up (or '' when blank) plus the owner's wording. */
 interface W {
@@ -92,6 +115,10 @@ interface W {
   again: string;
   /** Finishes "If you still want to ___". */
   setUp: string;
+  /** Only the Spanish templates use these three, where Spanish needs the word's gender: "la cita", "este pedido", "tu próxima clase". */
+  theAppt: string;
+  thisV: string;
+  nextAppt: string;
   business: string;
   owner: string;
   health: boolean;
@@ -130,6 +157,50 @@ const VISIT_WORDS: Record<Visit, VisitWords> = {
   },
 };
 
+interface VisitWordsEs extends VisitWords { v: string; theAppt: string; thisV: string; nextAppt: string }
+
+const VISIT_WORDS_ES: Record<Visit, VisitWordsEs> = {
+  appointment: {
+    v: 'cita', plural: 'citas', appt: 'cita', aAppt: 'una cita', theAppt: 'la cita', thisV: 'esta cita', nextAppt: 'tu próxima cita',
+    done: 'tu cita', each: 'tu cita', fix: 'darte otra cita para arreglarlo', again: 'agendar tu próxima cita', setUp: 'agendar una cita',
+  },
+  job: {
+    v: 'trabajo', plural: 'trabajos', appt: 'cita', aAppt: 'una cita', theAppt: 'la cita', thisV: 'este trabajo', nextAppt: 'tu próxima cita',
+    done: 'el trabajo que hicimos', each: 'cada visita', fix: 'volver a arreglarlo', again: 'volver a agendarte', setUp: 'agendar una visita',
+  },
+  order: {
+    v: 'pedido', plural: 'pedidos', appt: 'pedido', aAppt: 'un pedido', theAppt: 'el pedido', thisV: 'este pedido', nextAppt: 'tu próximo pedido',
+    done: 'tu pedido', each: 'tu pedido', fix: 'reponértelo', again: 'hacer otro pedido', setUp: 'hacer un pedido',
+  },
+  project: {
+    v: 'proyecto', plural: 'proyectos', appt: 'proyecto', aAppt: 'un proyecto', theAppt: 'el proyecto', thisV: 'este proyecto', nextAppt: 'tu próximo proyecto',
+    done: 'tu proyecto', each: 'tu proyecto', fix: 'volver a arreglarlo', again: 'empezar el próximo proyecto', setUp: 'arrancar el proyecto',
+  },
+  class: {
+    v: 'clase', plural: 'clases', appt: 'clase', aAppt: 'una clase', theAppt: 'la clase', thisV: 'esta clase', nextAppt: 'tu próxima clase',
+    done: 'tu clase', each: 'tu clase', fix: 'guardarte un lugar en la próxima clase', again: 'volver a clases', setUp: 'inscribirte en una clase',
+  },
+  booking: {
+    v: 'reserva', plural: 'reservas', appt: 'reserva', aAppt: 'una reserva', theAppt: 'la reserva', thisV: 'esta reserva', nextAppt: 'tu próxima reserva',
+    done: 'tu reserva', each: 'tu reserva', fix: 'compensártelo', again: 'reservar tu próxima fecha', setUp: 'apartar una fecha',
+  },
+  session: {
+    v: 'sesión', plural: 'sesiones', appt: 'sesión', aAppt: 'una sesión', theAppt: 'la sesión', thisV: 'esta sesión', nextAppt: 'tu próxima sesión',
+    done: 'tu sesión', each: 'tu sesión', fix: 'compensártelo con una sesión extra', again: 'agendar tu próxima sesión', setUp: 'agendar una sesión',
+  },
+};
+
+const PERSON_ES: Record<Person, [one: string, many: string]> = {
+  client: ['cliente', 'clientes'], customer: ['cliente', 'clientes'], patient: ['paciente', 'pacientes'],
+  student: ['alumno', 'alumnos'], guest: ['cliente', 'clientes'],
+};
+
+/** "appointment" or "cita": the kind's word for what gets booked, in the current language. */
+export const visitWord = (visit: Visit, many = false) =>
+  getLang() === 'es' ? VISIT_WORDS_ES[visit][many ? 'plural' : 'v'] : many ? `${visit}s` : visit;
+export const personWord = (person: Person, many = false) =>
+  getLang() === 'es' ? PERSON_ES[person][many ? 1 : 0] : many ? `${person}s` : person;
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Trims and drops trailing punctuation so "Friday." doesn't end up as "by Friday..". */
@@ -141,18 +212,18 @@ const lowerStart = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCa
 const dollars = (n: number) =>
   `$${n.toLocaleString('en-US', { minimumFractionDigits: n % 1 !== 0 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
-const AMOUNT_PROBLEM = {
-  nan: 'Just the number, like 120 or 1,250.50',
-  negative: 'Can’t be below zero',
-  zero: 'More than 0, or leave it blank',
-  huge: 'That looks too big. Check for an extra zero',
-} as const;
+const amountProblems = () => ({
+  nan: tr('Just the number, like 120 or 1,250.50', 'Solo el número, como 120 o 1,250.50'),
+  negative: tr('Can’t be below zero', 'No puede ser menos de cero'),
+  zero: tr('More than 0, or leave it blank', 'Más de 0, o déjalo vacío'),
+  huge: tr('That looks too big. Check for an extra zero', 'Se ve muy grande. Revisa si sobra un cero'),
+});
 
 function readAmount(raw: string): { value: number } | { problem: string } {
   const n = readNumber(raw);
-  if (!n.ok) return { problem: AMOUNT_PROBLEM[n.reason === 'empty' ? 'nan' : n.reason] };
-  if (n.value === 0) return { problem: AMOUNT_PROBLEM.zero };
-  if (/\.\d{3,}$/.test(raw.trim())) return { problem: 'Up to 2 decimals' };
+  if (!n.ok) return { problem: amountProblems()[n.reason === 'empty' ? 'nan' : n.reason] };
+  if (n.value === 0) return { problem: amountProblems().zero };
+  if (/\.\d{3,}$/.test(raw.trim())) return { problem: tr('Up to 2 decimals', 'Hasta 2 decimales') };
   return { value: n.value };
 }
 
@@ -165,24 +236,30 @@ export function formatMoney(raw: string | undefined): string {
 
 type Offer = { free: true } | { percent: number } | { off: number };
 
-/** "free", "10%", "$20", "$20 off" or a plain "20" (dollars). Blank keeps their price. */
+/** "free", "10%", "$20", "$20 off" or a plain "20" (dollars), or the same in Spanish ("gratis", "$20 menos"). Blank keeps their price. */
 function readOffer(raw: string): Offer | { problem: string } | null {
   const s = clean(raw).toLowerCase();
   if (!s) return null;
-  if (/^(for )?free( of charge)?$|^no charge$/.test(s)) return { free: true };
-  const bare = s.replace(/\s*off$/, '');
+  if (/^(for )?free( of charge)?$|^no charge$|^gratis$|^sin (costo|cargo)$/.test(s)) return { free: true };
+  const bare = s.replace(/\s*(off|menos|de descuento)$/, '');
   const percent = bare.endsWith('%');
   const a = readAmount(bare.replace(/\s*%$/, ''));
-  if ('problem' in a) return { problem: a.problem === AMOUNT_PROBLEM.nan ? 'A number, a percent like 10%, or free' : a.problem };
+  if ('problem' in a) {
+    return { problem: a.problem === amountProblems().nan ? tr('A number, a percent like 10%, or free', 'Un número, un porcentaje como 10%, o gratis') : a.problem };
+  }
   if (!percent) return { off: a.value };
-  if (a.value > 100) return { problem: 'Up to 100%' };
+  if (a.value > 100) return { problem: tr('Up to 100%', 'Hasta 100%') };
   return a.value === 100 ? { free: true } : { percent: a.value };
 }
 
-/** Finishes "I can do ___ this time": "10% off", "$20 off", "it for free". */
+/** Finishes "I can do ___ this time": "10% off", "$20 off", "it for free" (in Spanish "Puedo ___ esta vez"). */
 export function formatOffer(raw: string | undefined): string {
   const o = readOffer(raw ?? '');
   if (!o || 'problem' in o) return '';
+  if (getLang() === 'es') {
+    if ('free' in o) return 'dejártelo gratis';
+    return 'percent' in o ? `hacerte un ${o.percent}% de descuento` : `hacerte ${dollars(o.off)} de descuento`;
+  }
   if ('free' in o) return 'it for free';
   return 'percent' in o ? `${o.percent}% off` : `${dollars(o.off)} off`;
 }
@@ -200,7 +277,15 @@ export function detailProblem(id: FieldId, raw: string | undefined): string | nu
 }
 
 function words(d: Details, c: Context): W {
-  const vw = VISIT_WORDS[c.visit];
+  const es = getLang() === 'es';
+  const vw = es ? VISIT_WORDS_ES[c.visit] : VISIT_WORDS[c.visit];
+  const english = {
+    v: c.visit, p: c.person, ps: `${c.person}s`,
+    theAppt: `the ${vw.appt}`, thisV: `this ${c.visit}`, nextAppt: `your next ${vw.appt}`,
+  };
+  const local = es
+    ? { ...VISIT_WORDS_ES[c.visit], p: PERSON_ES[c.person][0], ps: PERSON_ES[c.person][1] }
+    : english;
   return {
     name: cap(clean(d.name)),
     amount: formatMoney(d.amount),
@@ -217,17 +302,20 @@ function words(d: Details, c: Context): W {
     friend: cap(clean(d.friend)),
     item: lowerStart(clean(d.item)),
     visit: c.visit,
-    v: c.visit,
+    v: local.v,
     vs: vw.plural,
     appt: vw.appt,
     aAppt: vw.aAppt,
     done: vw.done,
     each: vw.each,
-    p: c.person,
-    ps: `${c.person}s`,
+    p: local.p,
+    ps: local.ps,
     fix: vw.fix,
     again: vw.again,
     setUp: vw.setUp,
+    theAppt: local.theAppt,
+    thisV: local.thisV,
+    nextAppt: local.nextAppt,
     business: clean(c.business),
     owner: cap(clean(c.owner)),
     health: !!c.health,
@@ -240,7 +328,7 @@ type Write = (w: W) => (string | false)[];
 export interface Category {
   id: CategoryId;
   label: (c: Context) => string;
-  line: string;
+  line: () => string;
 }
 
 export interface Situation {
@@ -262,12 +350,12 @@ export interface Situation {
 }
 
 export const CATEGORIES: Category[] = [
-  { id: 'money', label: () => 'Money', line: 'Unpaid, discounts, deposits' },
-  { id: 'schedule', label: () => 'Scheduling', line: 'Running late, moving, no-shows' },
-  { id: 'upset', label: (c) => `A ${c.person} is upset`, line: 'Complaints and mistakes' },
-  { id: 'thanks', label: () => 'Reviews and thanks', line: 'Asking, replying, thank-yous' },
-  { id: 'no', label: () => 'Saying no or changing prices', line: 'Price changes, extras, policies' },
-  { id: 'winback', label: () => 'Winning them back', line: 'Quiet, gone, or never replied' },
+  { id: 'money', label: () => tr('Money', 'Dinero'), line: () => tr('Unpaid, discounts, deposits', 'Pagos pendientes, descuentos, depósitos') },
+  { id: 'schedule', label: () => tr('Scheduling', 'Horarios'), line: () => tr('Running late, moving, no-shows', 'Retrasos, cambios, faltas') },
+  { id: 'upset', label: (c) => tr(`A ${c.person} is upset`, `Un ${PERSON_ES[c.person][0]} está molesto`), line: () => tr('Complaints and mistakes', 'Quejas y errores') },
+  { id: 'thanks', label: () => tr('Reviews and thanks', 'Reseñas y gracias'), line: () => tr('Asking, replying, thank-yous', 'Pedir, responder, agradecer') },
+  { id: 'no', label: () => tr('Saying no or changing prices', 'Decir que no o cambiar precios'), line: () => tr('Price changes, extras, policies', 'Cambios de precio, extras, reglas') },
+  { id: 'winback', label: () => tr('Winning them back', 'Recuperar clientes'), line: () => tr('Quiet, gone, or never replied', 'Callados, perdidos o sin respuesta') },
 ];
 
 const ALL: Tone[] = ['friendly', 'firm', 'short'];
@@ -796,6 +884,555 @@ export const SITUATIONS: Situation[] = [
   },
 ];
 
+// ---------- Spanish ----------
+// Each moment in Spanish, written for Spanish rather than translated word by word. The English above stays the source of
+// which moments exist, their fields and tones; these give the words. Keywords skip accents, since the search drops them.
+
+const PRIVACY_LINE_ES = 'Para proteger la privacidad de todos, no hablamos en público sobre la atención de nadie.';
+const CALL_LINE_ES = 'Nos encantaría hablar contigo. Por favor llama directamente a la oficina.';
+
+const balEs = (w: W) => (w.amount ? `el saldo de ${w.amount}` : 'el saldo');
+/** " de $120" when there's an amount, else nothing. */
+const ifAny = (prefix: string, value: string) => (value ? `${prefix}${value}` : '');
+
+interface SituationEs {
+  title: (c: Context) => string;
+  subject: (w: W) => string;
+  hints?: Partial<Record<FieldId, string>>;
+  keywords: string[];
+  notWith?: string[];
+  write: Partial<Record<Tone, Write>>;
+}
+
+const ES: Record<string, SituationEs> = {
+  // ---------- Dinero ----------
+  unpaid: {
+    title: () => 'No te ha pagado',
+    keywords: ['pago', 'pagar', 'pagado', 'debe', 'deuda', 'factura', 'vencido', 'saldo', 'cobrar', 'dinero', 'pendiente'],
+    subject: (w) => `Factura por ${w.done}`,
+    write: {
+      friendly: (w) => [
+        `Espero que estés muy bien. Solo un recordatorio amable sobre ${balEs(w)} por ${w.done}.`,
+        w.payBy ? `Si me lo puedes mandar para ${w.payBy}, sería genial.` : 'Sé que es fácil que se pase.',
+        '¿Quieres que te reenvíe la factura?',
+      ],
+      firm: (w) => [
+        `Te escribo por ${balEs(w)} por ${w.done}. Ya está vencido.`,
+        `Por favor mándalo para ${w.payBy || 'el fin de semana'}. Si algo lo está frenando, avísame y lo resolvemos.`,
+      ],
+      short: (w) => [`Un recordatorio rápido: ${balEs(w)} por ${w.done} sigue pendiente. ¿Me lo puedes mandar ${w.payBy ? `para ${w.payBy}` : 'cuando tengas un momento'}?`],
+    },
+  },
+  'second-notice': {
+    title: () => 'Sigue sin pagar después del recordatorio',
+    keywords: ['segundo', 'otra', 'vez', 'sigue', 'ignora', 'final', 'aviso', 'recordatorio', 'pendiente', 'vencido', 'pago'],
+    subject: () => 'Segundo recordatorio: tu saldo',
+    write: {
+      friendly: (w) => [
+        `Te escribo otra vez por ${balEs(w)} por ${w.done}. Te mandé un recordatorio hace poco y todavía no lo veo.`,
+        'Si el dinero está apretado ahorita, dime y buscamos una solución.',
+        `Si no, ¿me lo puedes mandar ${w.payBy ? `para ${w.payBy}` : 'esta semana'}?`,
+      ],
+      firm: (w) => [
+        `Este es mi segundo recordatorio sobre ${balEs(w)} por ${w.done}, y ya lleva bastante vencido.`,
+        `Necesito el pago para ${w.payBy || 'el viernes'}. Después tendré que agregar un cargo por atraso y no podré tomar más ${w.vs}.`,
+      ],
+      short: (w) => [`Segundo recordatorio sobre ${balEs(w)} por ${w.done}. Por favor mándalo para ${w.payBy || 'el viernes'}. Gracias.`],
+    },
+  },
+  discount: {
+    title: () => 'Quiere un descuento',
+    keywords: ['descuento', 'barato', 'rebaja', 'bajar', 'regatear', 'negociar', 'menos', 'cupon', 'precio', 'oferta'],
+    subject: () => 'Sobre el precio',
+    write: {
+      friendly: (w) => w.offer
+        ? ['¡Gracias por preguntar!', `Puedo ${w.offer} esta vez. Quiero que esto te funcione.`]
+        : [
+          '¡Gracias por preguntar! Entiendo perfecto que quieras ahorrar donde puedas.',
+          'Mantengo mis precios lo más justos que puedo sin dejar de hacer bien el trabajo, así que esta vez no puedo bajarlo. Pero me encantaría atenderte.',
+        ],
+      firm: (w) => w.offer
+        ? [`Puedo ${w.offer} solo esta vez.`, `Después vuelve a mi precio normal, que ya refleja el tiempo y el cuidado que pongo en cada ${w.v}.`]
+        : ['Te agradezco la pregunta, pero mis precios son fijos y no hago descuentos.', `Reflejan el tiempo y el cuidado que pongo en cada ${w.v}. Con gusto te ayudo cuando quieras.`],
+      short: (w) => [w.offer ? `Puedo ${w.offer} esta vez. ¿Te lo aparto?` : 'Gracias por preguntar. Mis precios son fijos, pero con gusto te ayudo cuando quieras.'],
+    },
+  },
+  deposit: {
+    title: (c) => `Depósito antes de ${VISIT_WORDS_ES[c.visit].theAppt}`,
+    hints: { amount: '50' },
+    keywords: ['deposito', 'apartar', 'lugar', 'adelantado', 'anticipo', 'reservar', 'reserva', 'prepago'],
+    subject: (w) => `Para apartar tu ${w.appt}`,
+    write: {
+      friendly: (w) => [
+        `¡Qué gusto agendarte${ifAny(' para ', w.when)}!`,
+        w.amount ? `Para apartar tu lugar pido ${w.amount} por adelantado como depósito, y se descuenta de tu total.` : 'Para apartar tu lugar pido un pequeño depósito por adelantado, y se descuenta de tu total.',
+        'En cuanto llegue, ya quedó todo.',
+      ],
+      firm: (w) => [
+        `Para confirmar tu ${w.appt}${ifAny(' para ', w.when)}, necesito ${w.amount ? `un depósito de ${w.amount}` : 'el depósito'} por adelantado.`,
+        'El lugar no queda apartado hasta que llegue, y se descuenta de tu total.',
+      ],
+      short: (w) => [`Para apartar tu ${w.appt}${ifAny(' para ', w.when)}, solo necesito ${w.amount ? `${w.amount} de depósito` : 'el depósito'}. Se descuenta de tu total.`],
+    },
+  },
+  declined: {
+    title: () => 'Su pago no pasó',
+    keywords: ['rechazado', 'rechazo', 'tarjeta', 'rebotado', 'fallo', 'paso', 'banco', 'vencida', 'pago'],
+    subject: () => 'Tu pago no pasó',
+    write: {
+      friendly: (w) => [
+        `Te aviso que el pago${ifAny(' de ', w.amount)} por ${w.done} no me llegó.`,
+        'Pasa todo el tiempo, casi siempre es una tarjeta vencida. ¿Puedes intentarlo otra vez o mandarlo de otra forma cuando puedas?',
+      ],
+      firm: (w) => [
+        `El pago${ifAny(' de ', w.amount)} por ${w.done} fue rechazado.`,
+        'Por favor mándalo de otra forma antes del fin de semana para quedar al corriente.',
+      ],
+      short: (w) => [`El pago${ifAny(' de ', w.amount)} por ${w.done} no pasó. ¿Lo intentas otra vez?`],
+    },
+  },
+  'payment-plan': {
+    title: () => 'Pide pagar en partes',
+    keywords: ['plan', 'dividir', 'partes', 'plazos', 'despues', 'alcanza', 'mitad', 'tiempo', 'apretado', 'abonos'],
+    subject: () => 'Pagar en partes',
+    write: {
+      friendly: (w) => [
+        'Gracias por decírmelo con confianza, de verdad lo aprecio.',
+        `Podemos dividir ${balEs(w)} en unos cuantos pagos. ¿Te funciona cada dos semanas?`,
+      ],
+      firm: (w) => [
+        `Puedo dividir ${balEs(w)} en dos pagos: la mitad ahora y la otra mitad en dos semanas.`,
+        `Necesito la primera mitad antes de ${w.nextAppt}.`,
+      ],
+      short: (w) => [`Claro, podemos dividir ${balEs(w)}. ¿La mitad ahora y la otra en dos semanas?`],
+    },
+  },
+  refund: {
+    title: () => 'Reembolso o devolución de dinero',
+    hints: { amount: 'Déjalo vacío para ofrecer arreglarlo', what: 'el color no quedó igual' },
+    keywords: ['reembolso', 'reembolsar', 'devolucion', 'devolver', 'dinero', 'regresar', 'disputa', 'contracargo'],
+    subject: (w) => (w.amount ? 'Tu reembolso' : 'Sobre un reembolso'),
+    write: {
+      friendly: (w) => w.amount
+        ? [`Siento mucho que no haya salido bien${ifAny(': ', w.what)}. Quiero que te sientas bien de haber trabajado conmigo.`, `Hoy te devuelvo ${w.amount}. Puede tardar unos días hábiles en aparecer.`]
+        : [`Siento mucho que no haya salido bien${ifAny(': ', w.what)}. Quiero arreglarlo.`, `Antes de hablar de devolver dinero, ¿puedo ${w.fix}, sin costo? Si eso no te funciona, lo resolvemos juntos.`],
+      firm: (w) => w.amount
+        ? [`Puedo reembolsarte ${w.amount}. Te lo mando hoy, y puede tardar unos días hábiles en aparecer.`, 'Gracias por tu paciencia.']
+        : ['En este caso no puedo ofrecer un reembolso.', `En cambio, me gustaría ${w.fix} sin costo. Dime qué te funciona.`],
+      short: (w) => [w.amount ? `Perdón por eso. Hoy te reembolso ${w.amount}.` : `Perdón por eso. ¿Puedo ${w.fix} en lugar de eso, sin costo?`],
+    },
+  },
+
+  // ---------- Horarios ----------
+  reminder: {
+    title: (c) => `Recuérdale su ${VISIT_WORDS_ES[c.visit].appt}`,
+    keywords: ['recordar', 'recordatorio', 'confirmar', 'manana', 'proxima', 'pronto'],
+    subject: (w) => `Recordatorio: tu ${w.appt} ${w.when ? `es ${w.when}` : 'se acerca'}`,
+    write: {
+      friendly: (w) => [`Te recuerdo que tu ${w.appt} es ${w.when || 'pronto'}. ¡Ya nos vemos!`, 'Contéstame aquí si necesitas cambiar algo.'],
+      firm: (w) => [`Recordatorio: tu ${w.appt} es ${w.when || 'muy pronto'}.`, 'Si algo cambia, avísame por lo menos con un día de anticipación para poder llenar el espacio.'],
+      short: (w) => [`Recordatorio: tu ${w.appt} es ${w.when || 'pronto'}. ¡Nos vemos!`],
+    },
+  },
+  'running-late': {
+    title: () => 'Vas tarde',
+    keywords: ['tarde', 'retraso', 'atrasado', 'trafico', 'demora', 'atorado'],
+    notWith: ['pago', 'pagos', 'pagar', 'pagado', 'pagando', 'factura', 'saldo', 'debe', 'deuda'],
+    subject: () => 'Voy un poco tarde',
+    write: {
+      friendly: (w) => w.visit === 'order'
+        ? [`Perdón, tu pedido viene ${w.late ? `como ${w.late}` : 'un poco'} atrasado.`, 'Te escribo en cuanto esté listo.']
+        : [`Perdón, voy ${w.late ? `como ${w.late}` : 'unos minutos'} tarde.`, 'Llego lo antes posible. ¡Gracias por tu paciencia!'],
+      firm: (w) => w.visit === 'order'
+        ? [`Tu pedido viene ${w.late ? `como ${w.late}` : 'un poco'} atrasado. Perdón por eso.`, 'Te aviso en cuanto esté listo.']
+        : [`Hoy voy ${w.late ? `como ${w.late}` : 'unos minutos'} tarde. Perdón por eso.`, 'Igual vamos a hacer todo lo que planeamos.'],
+      short: (w) => w.visit === 'order'
+        ? [`Tu pedido viene ${w.late ? `como ${w.late}` : 'un poco'} atrasado, ¡perdón! Te escribo cuando esté listo.`]
+        : [`Voy ${w.late ? `como ${w.late}` : 'unos minutos'} tarde, ¡perdón! Ya voy en camino.`],
+    },
+  },
+  reschedule: {
+    title: (c) => `Tienes que mover su ${VISIT_WORDS_ES[c.visit].appt}`,
+    keywords: ['reagendar', 'mover', 'cambiar', 'enfermo', 'emergencia', 'posponer', 'cambio'],
+    subject: (w) => `Hay que mover tu ${w.appt}`,
+    write: {
+      friendly: (w) => [
+        `Lo siento mucho, me surgió algo y tengo que mover tu ${w.appt}.`,
+        w.newTime ? `¿Te serviría ${w.newTime}?` : '¿Qué día te queda mejor esta semana o la próxima?',
+        'Gracias por ser flexible.',
+      ],
+      firm: (w) => [
+        `Tengo que mover tu ${w.appt}, y perdón por el cambio.`,
+        w.newTime ? `Tengo libre ${w.newTime}. ¿Te funciona?` : 'Mándame un par de horarios que te sirvan y aparto uno.',
+      ],
+      short: (w) => [`Perdón, tengo que mover tu ${w.appt}. ${w.newTime ? `¿Te sirve ${w.newTime}?` : '¿Qué otro horario te funciona?'}`],
+    },
+  },
+  'no-show': {
+    title: (c) => (c.visit === 'order' ? 'Nunca recogió su pedido' : 'No llegó'),
+    keywords: ['llego', 'falto', 'vino', 'presento', 'aparecio', 'planton', 'olvido', 'recogio', 'recoger'],
+    subject: (w) => (w.visit === 'order' ? 'Tu pedido está listo' : 'Hoy no nos vimos'),
+    write: {
+      friendly: (w) => w.visit === 'order'
+        ? ['Tu pedido está listo y aquí te espera.', '¡Espero que todo esté bien! ¿Cuándo te queda bien pasar?']
+        : ['Parece que hoy no nos vimos. ¡Espero que todo esté bien!', '¿Quieres que te busque otro horario?'],
+      firm: (w) => w.visit === 'order'
+        ? ['Tu pedido sigue aquí esperando a que lo recojas.', 'Por favor pasa por él a más tardar mañana. No lo puedo guardar mucho más.']
+        : [`Hoy faltaste a tu ${w.appt} sin avisar.`, 'Con gusto te reagendo, pero la próxima vez necesito un día de aviso o tendré que cobrar el espacio.'],
+      short: (w) => [w.visit === 'order' ? '¡Tu pedido está listo y te espera! ¿Cuándo pasas por él?' : '¡Hoy no nos vimos! ¿Quieres elegir otro horario?'],
+    },
+  },
+  'late-cancel': {
+    title: () => 'Canceló a última hora',
+    hints: { amount: 'Cargo por cancelar, como 25' },
+    keywords: ['cancelo', 'cancelar', 'cancelacion', 'ultima', 'hora', 'cargo'],
+    subject: () => 'Sobre tu cancelación',
+    write: {
+      friendly: (w) => [
+        'Gracias por avisarme, espero que todo esté bien.',
+        w.amount ? `Solo para que sepas, como fue tan a última hora hay un cargo por cancelación de ${w.amount}.` : 'Te entiendo perfecto, así es la vida.',
+        '¿Quieres elegir otro horario?',
+      ],
+      firm: (w) => [
+        `Como cancelaste con menos de un día de anticipación, aplica ${w.amount ? `el cargo por cancelación tardía de ${w.amount}` : 'mi cargo por cancelación tardía'}.`,
+        `Las cancelaciones tardías dejan un espacio que no puedo llenar, y esto lo mantiene justo para cada ${w.p}. Te mando la factura.`,
+      ],
+      short: (w) => [`Entendido, gracias por avisar. ${w.amount ? `Como fue a última hora, aplica el cargo por cancelación de ${w.amount}.` : '¿Quieres elegir otro horario?'}`],
+    },
+  },
+  'booked-up': {
+    title: () => 'Tienes la agenda llena',
+    keywords: ['lleno', 'llena', 'agenda', 'ocupado', 'espacio', 'espera', 'disponible', 'horario'],
+    subject: () => 'Mi próximo espacio libre',
+    write: {
+      friendly: (w) => [
+        '¡Mil gracias por escribirme!',
+        w.opening
+          ? `Ahorita tengo la agenda llena, pero mi próximo espacio libre es ${w.opening}. ¿Te lo aparto?`
+          : 'Ahorita tengo la agenda llena, pero puedo ponerte en mi lista de espera y escribirte en cuanto se abra un espacio.',
+      ],
+      firm: (w) => [
+        `Ahorita tengo la agenda llena. ${w.opening ? `Lo más pronto que puedo es ${w.opening}.` : 'Puedo ponerte en mi lista de espera y avisarte cuando se abra algo.'}`,
+        'Dime si te interesa.',
+      ],
+      short: (w) => [w.opening ? `Tengo la agenda llena, pero tengo libre ${w.opening}. ¿Lo quieres?` : 'Ahorita tengo la agenda llena. ¿Te pongo en mi lista de espera?'],
+    },
+  },
+
+  // ---------- Molestos ----------
+  unhappy: {
+    title: () => 'No le gustó el trabajo',
+    keywords: ['molesto', 'queja', 'quejarse', 'mal', 'contento', 'equivocado', 'calidad', 'rehacer', 'arreglar', 'enojado', 'decepcionado'],
+    subject: () => 'Para arreglarlo',
+    write: {
+      friendly: (w) => [
+        `Lo siento mucho ${w.what ? `por lo de ${w.what}` : 'que el resultado no te haya gustado'}. No es lo que quiero para ti.`,
+        `Me encantaría arreglarlo. ¿Puedo ${w.fix}, sin costo?`,
+      ],
+      firm: (w) => [
+        `Gracias por contarme ${w.what ? `lo de ${w.what}` : 'qué salió mal'}. Lo tomo en serio.`,
+        `Me gustaría ${w.fix} sin costo. ¿Qué día te funciona?`,
+      ],
+      short: (w) => [`Perdón ${w.what ? `por lo de ${w.what}` : 'que no haya quedado bien'}. ¿Puedo ${w.fix}, sin costo?`],
+    },
+  },
+  'my-mistake': {
+    title: () => 'Te equivocaste en la cuenta o los papeles',
+    hints: { what: 'la fecha de tu factura' },
+    keywords: ['error', 'culpa', 'equivoque', 'perdon', 'disculpa', 'factura', 'recibo', 'papeles', 'fecha', 'cobre', 'cobro'],
+    subject: () => 'Fue mi error',
+    write: {
+      friendly: (w) => [
+        `Te debo una disculpa. ${w.what ? `Me equivoqué con ${w.what}` : 'Cometí un error'}, y es mi culpa.`,
+        'Ya lo estoy corrigiendo y te mando una copia corregida. Gracias por tu paciencia.',
+      ],
+      firm: (w) => [
+        `Fue mi error${ifAny(' con ', w.what)}, y lo siento.`,
+        'Hoy te mando una copia corregida. Si se cobró algo mal, lo arreglo.',
+      ],
+      short: (w) => [`¡Fue mi error${ifAny(' con ', w.what)}, perdón! Te mando una copia corregida enseguida.`],
+    },
+  },
+  'my-mistake-work': {
+    title: (c) => (c.visit === 'order' ? 'Te equivocaste con su pedido' : 'Te equivocaste en el trabajo'),
+    hints: { what: 'la parte que se me pasó' },
+    keywords: ['error', 'culpa', 'equivoque', 'olvide', 'perdon', 'disculpa', 'rehacer', 'mal', 'rompi', 'dano'],
+    subject: () => 'Fue mi error',
+    write: {
+      friendly: (w) => [
+        `Te debo una disculpa. ${w.what ? `Me equivoqué con ${w.what}` : 'Cometí un error'}, y es mi culpa.`,
+        `Me gustaría ${w.fix}, sin costo. ¿Cuándo te funciona?`,
+      ],
+      firm: (w) => [
+        `Fue mi error${ifAny(' con ', w.what)}, y lo siento.`,
+        `Voy a ${w.fix}, y no se te va a cobrar.`,
+      ],
+      short: (w) => [`¡Fue mi error${ifAny(' con ', w.what)}, perdón! Voy a ${w.fix} enseguida, sin costo.`],
+    },
+  },
+  'bill-shock': {
+    title: () => 'Está molesto por la cuenta',
+    keywords: ['cuenta', 'caro', 'cobro', 'cobraste', 'mucho', 'cargo', 'factura', 'costo', 'alto'],
+    subject: () => 'Sobre tu cuenta',
+    write: {
+      friendly: (w) => [
+        `Gracias por preguntar por la cuenta${ifAny(' de ', w.amount)}. Con gusto te la explico.`,
+        '¿Quieres que te mande el desglose de lo que incluye? Si algo no cuadra, lo corrijo.',
+      ],
+      firm: (w) => [
+        `Entiendo que el total${ifAny(' de ', w.amount)} fue más de lo que esperabas.`,
+        `Cubre todo lo que hablamos para ${w.thisV}. Con gusto te mando el desglose para que veas cada parte.`,
+      ],
+      short: (w) => [`Con gusto te explico la cuenta${ifAny(' de ', w.amount)}. ¿Te mando el desglose?`],
+    },
+  },
+  'took-long': {
+    title: () => 'Tardaste más de lo que dijiste',
+    keywords: ['lento', 'tardo', 'tardando', 'demora', 'esperando', 'prometiste', 'espera'],
+    subject: () => 'Perdón por la espera',
+    write: {
+      friendly: () => ['Perdón porque esto tardó más de lo que te dije. Sé que contabas con ello.', 'Gracias por tu paciencia. De aquí en adelante te mantengo al tanto en cada paso.'],
+      firm: () => ['Tienes razón, esto se pasó del tiempo que te di, y lo siento.', 'Ahora es mi prioridad número uno, y te doy noticias a más tardar mañana.'],
+      short: () => ['Perdón, esto está tardando más de lo que te dije. Es mi prioridad y pronto te doy noticias.'],
+    },
+  },
+  rude: {
+    title: () => 'Te está faltando el respeto',
+    keywords: ['grosero', 'gritando', 'enojado', 'irrespetuoso', 'abusivo', 'amenaza', 'insulto', 'respeto'],
+    subject: () => 'Nuestra conversación',
+    write: {
+      friendly: () => ['Entiendo tu frustración, y quiero ayudarte.', '¿Lo hablamos por teléfono? Creo que juntos lo podemos resolver.'],
+      firm: () => ['Quiero ayudar a resolver esto, pero necesito que nos hablemos con respeto.', 'Cuando quieras hablarlo con calma, aquí estoy.'],
+      short: () => ['Quiero ayudarte. Hablemos con respeto y lo resolvemos cuando quieras.'],
+    },
+  },
+
+  // ---------- Reseñas y gracias ----------
+  'ask-review': {
+    title: () => 'Pedir una reseña',
+    keywords: ['resena', 'google', 'estrellas', 'calificacion', 'opinion', 'yelp', 'pedir'],
+    subject: () => 'Un pequeño favor',
+    write: {
+      friendly: (w) => [
+        w.business ? `¡Gracias otra vez por elegir ${w.business}!` : '¡Gracias otra vez por elegirme!',
+        `Si tienes un minuto, una reseña rápida significaría muchísimo para un negocio pequeño como el mío. Ayuda a que otros ${w.ps} me encuentren.`,
+      ],
+      short: () => ['¡Gracias otra vez! Si tienes un momento, una reseña rápida me ayudaría mucho.'],
+    },
+  },
+  'good-review': {
+    title: () => 'Responder una buena reseña',
+    keywords: ['buena', 'excelente', 'cinco', 'positiva', 'bonita', 'cumplido', 'resena', 'responder'],
+    subject: () => '',
+    write: {
+      friendly: (w) => w.health
+        ? ['Gracias por tomarte el tiempo de dejar una reseña. Palabras así significan mucho para todo nuestro equipo.', PRIVACY_LINE_ES]
+        : [`¡Muchísimas gracias${ifAny(', ', w.name)}! Fue un gusto trabajar contigo, y me alegra mucho que hayas quedado feliz.`, '¡Nos vemos la próxima!'],
+      short: (w) => w.health
+        ? ['Gracias por la reseña tan amable. Significa mucho para nuestro equipo.']
+        : [`¡Gracias${ifAny(', ', w.name)}! Me alegra que hayas quedado feliz. Nos vemos la próxima.`],
+    },
+  },
+  'bad-review': {
+    title: () => 'Responder una mala reseña',
+    keywords: ['mala', 'negativa', 'una', 'estrella', 'queja', 'publica', 'responder', 'resena', 'enojado'],
+    subject: () => '',
+    write: {
+      friendly: (w) => w.health ? ['Gracias por tus comentarios. Tomamos en serio cada inquietud.', PRIVACY_LINE_ES, CALL_LINE_ES] : [
+        `Gracias por tus comentarios${ifAny(', ', w.name)}. Siento mucho ${w.what ? `lo de ${w.what}` : 'que no haya sido la experiencia que esperabas'}.`,
+        'De verdad me gustaría arreglarlo. Por favor escríbeme directamente para que lo hablemos.',
+      ],
+      firm: (w) => w.health ? ['Nos exigimos mucho y tomamos en serio cada inquietud.', PRIVACY_LINE_ES, CALL_LINE_ES] : [
+        `Gracias por compartir esto${ifAny(', ', w.name)}. Siento mucho ${w.what ? `lo de ${w.what}` : 'que te hayas llevado una decepción'}.`,
+        `Le pongo un estándar alto a cada ${w.v}, y me gustaría saber más. Por favor escríbeme directamente y haré lo posible por arreglarlo.`,
+      ],
+      short: (w) => [w.health
+        ? 'Gracias por tus comentarios. No podemos hablar en línea sobre la atención de nadie, pero por favor llama a la oficina para que lo hablemos.'
+        : `Siento leer esto${ifAny(', ', w.name)}. Por favor escríbeme directamente para arreglarlo.`],
+    },
+  },
+  referral: {
+    title: () => 'Agradecer una recomendación',
+    keywords: ['recomendacion', 'recomendo', 'recomendar', 'amigo', 'amiga', 'mando', 'gracias', 'boca'],
+    subject: () => '¡Gracias!',
+    write: {
+      friendly: (w) => [
+        w.friend ? `¡Mil gracias por mandarme a ${w.friend}! Significa mucho.` : '¡Mil gracias por recomendarme! Significa mucho.',
+        'Las recomendaciones son lo que hace crecer a un negocio pequeño como el mío. ¡Te debo una!',
+      ],
+      short: (w) => [w.friend ? `¡Gracias por mandarme a ${w.friend}! Significa mucho.` : '¡Gracias por recomendarme! Significa mucho.'],
+    },
+  },
+  tip: {
+    title: () => 'Agradecer una propina',
+    keywords: ['propina', 'propinas', 'extra', 'generoso', 'generosa', 'gracias'],
+    subject: () => '¡Gracias!',
+    write: {
+      friendly: () => ['¡Muchísimas gracias por la propina! Fue muy generoso de tu parte.', 'Significa mucho, y ya quiero verte la próxima vez.'],
+      short: () => ['¡Mil gracias por la propina! De verdad lo aprecio.'],
+    },
+  },
+  'first-timer': {
+    title: (c) => `Agradecer a un ${PERSON_ES[c.person][0]} nuevo`,
+    keywords: ['primera', 'primer', 'nuevo', 'nueva', 'gracias', 'bienvenida'],
+    subject: (w) => (w.business ? `Gracias por elegir ${w.business}` : 'Gracias por elegirme'),
+    write: {
+      friendly: (w) => [
+        w.business ? `¡Mil gracias por elegir ${w.business}! Espero que te haya encantado.` : '¡Mil gracias por elegirme! Espero que te haya encantado.',
+        'Si hay algo que pueda hacer mejor, solo dime. Me encantaría volver a verte.',
+      ],
+      short: (w) => [w.business ? `¡Gracias por elegir ${w.business}! Espero verte pronto.` : '¡Gracias por elegirme! Espero verte pronto.'],
+    },
+  },
+
+  // ---------- Decir que no o cambiar precios ----------
+  'price-up': {
+    title: () => 'Vas a subir tus precios',
+    keywords: ['precio', 'precios', 'aumento', 'subir', 'subo', 'tarifas', 'caro'],
+    subject: () => 'Un aviso sobre mis precios',
+    write: {
+      friendly: (w) => [
+        'Quería avisarte antes de que cambie algo.',
+        `A partir de ${w.starting || 'el próximo mes'}, mi precio por ${w.each} sube${w.price ? ` a ${w.price}` : ' un poco'}.`,
+        'Mis costos han subido, y esto me permite seguir haciendo bien el trabajo. Gracias por seguir conmigo, significa mucho.',
+      ],
+      firm: (w) => [
+        `A partir de ${w.starting || 'el próximo mes'}, mis precios suben${w.price ? ` y ${w.each} costará ${w.price}` : ''}.`,
+        `Esto aplica a todos mis ${w.ps}. Avísame si tienes alguna pregunta.`,
+      ],
+      short: (w) => [`Un aviso: a partir de ${w.starting || 'el próximo mes'}, ${w.each} costará ${w.price || 'un poco más'}. ¡Gracias por entender!`],
+    },
+  },
+  'not-a-fit': {
+    title: () => 'No haces ese tipo de trabajo',
+    hints: { request: 'trabajo eléctrico' },
+    keywords: ['no', 'hago', 'recomendar', 'alguien', 'fuera', 'especialidad', 'ofrezco', 'rechazar'],
+    subject: () => 'Sobre lo que me pediste',
+    write: {
+      friendly: (w) => [
+        '¡Gracias por pensar en mí!',
+        `${w.request ? `${cap(w.request)} no es algo que yo haga` : 'Eso no es algo que yo haga'}, y no quisiera tomarlo y no hacerlo bien. Con gusto te recomiendo a alguien que sí.`,
+      ],
+      firm: (w) => [`Gracias por escribirme. ${w.request ? `${cap(w.request)} no está entre lo que ofrezco` : 'Eso no está entre lo que ofrezco'}, así que esta vez tengo que pasar.`, '¡Mucha suerte!'],
+      short: (w) => [`¡Gracias por preguntar! ${w.request ? `No hago ${w.request}` : 'Eso no es algo que yo haga'}, pero con gusto te recomiendo a alguien que sí.`],
+    },
+  },
+  'too-busy': {
+    title: () => 'No puedes tomarlo ahora',
+    keywords: ['ocupado', 'tiempo', 'rechazar', 'pasar', 'capacidad', 'puedo', 'lleno', 'agenda'],
+    subject: () => 'Gracias por escribirme',
+    write: {
+      friendly: () => ['¡Mil gracias por pensar en mí!', 'Ahorita estoy a tope y no le puedo dar a esto la atención que merece. Ojalá me tengas en cuenta más adelante.'],
+      firm: (w) => [`Gracias por escribirme. Ahorita no puedo tomar más ${w.vs}, así que tengo que pasar.`, 'Te deseo lo mejor.'],
+      short: () => ['¡Gracias por pensar en mí! Ahorita no me da la agenda para tomar esto.'],
+    },
+  },
+  'extra-work': {
+    title: () => 'Quiere extras gratis',
+    hints: { amount: 'Cargo extra, como 40' },
+    keywords: ['extra', 'gratis', 'adicional', 'agregar', 'incluido', 'mas'],
+    subject: () => 'Sobre el trabajo extra',
+    write: {
+      friendly: (w) => [
+        `¡Con gusto te ayudo también con ${w.request || 'eso'}!`,
+        `Está fuera de lo que planeamos para ${w.thisV}, así que sería ${w.amount ? `${w.amount} extra` : 'un poco extra'}. ¿Quieres que lo agregue?`,
+      ],
+      firm: (w) => [
+        `${w.request ? cap(w.request) : 'Eso'} no es parte de lo que acordamos para ${w.thisV}.`,
+        `Lo puedo agregar por ${w.amount ? `${w.amount} extra` : 'un cargo extra'}. Avísame y actualizo el total.`,
+      ],
+      short: (w) => [`Puedo hacer ${w.request || 'eso'} por ${w.amount ? `${w.amount} extra` : 'un pequeño cargo extra'}. ¿Lo agrego?`],
+    },
+  },
+  policy: {
+    title: () => 'Nueva regla de cancelación',
+    keywords: ['regla', 'reglas', 'politica', 'cancelacion', 'terminos', 'aviso', 'cargo'],
+    subject: () => 'Un pequeño cambio en las cancelaciones',
+    write: {
+      friendly: (w) => [
+        'Un aviso rápido sobre cómo manejo las cancelaciones.',
+        `A partir de ${w.starting || 'el próximo mes'}, voy a necesitar por lo menos 24 horas de aviso para cancelar o mover ${w.aAppt}.`,
+        `Las cancelaciones tardías dejan un espacio que no puedo llenar, así que esto lo mantiene justo para cada ${w.p}. ¡Gracias por entender!`,
+      ],
+      firm: (w) => [
+        `A partir de ${w.starting || 'el próximo mes'}, las cancelaciones necesitan por lo menos 24 horas de aviso.`,
+        `Las cancelaciones tardías y las faltas tendrán un cargo. Esto lo mantiene justo para cada ${w.p}.`,
+      ],
+      short: (w) => [`Un aviso: a partir de ${w.starting || 'el próximo mes'}, necesito 24 horas de aviso para cancelar o mover ${w.aAppt}. ¡Gracias!`],
+    },
+  },
+  'part-ways': {
+    title: () => 'Dejar de trabajar con alguien',
+    keywords: ['despedir', 'terminar', 'dejar', 'parar', 'ya', 'basta', 'separar', 'cortar'],
+    subject: () => 'De aquí en adelante',
+    write: {
+      friendly: (w) => [
+        'Gracias por el tiempo que hemos trabajado juntos.',
+        `Me di cuenta de que no soy la mejor opción para lo que necesitas, así que no voy a agendar más ${w.vs}. Con gusto te recomiendo a alguien que te quede mejor.`,
+      ],
+      firm: () => ['Decidí que lo mejor es que dejemos de trabajar juntos.', 'Lo que ya pagaste, lo termino o te lo devuelvo. Te deseo lo mejor.'],
+      short: () => ['Decidí que lo mejor es dejar de trabajar juntos. Gracias por entender, y te deseo lo mejor.'],
+    },
+  },
+
+  // ---------- Recuperar clientes ----------
+  'miss-you': {
+    title: () => 'Hace tiempo que no lo ves',
+    keywords: ['tiempo', 'extrano', 'visto', 'volver', 'regresar', 'inactivo', 'meses'],
+    subject: () => '¡Ha pasado un tiempo!',
+    write: {
+      friendly: (w) => ['Ha pasado un tiempo, ¡y justo estaba pensando en ti!', `Si quieres ${w.again}, me encantaría verte.`],
+      short: (w) => [`¡Ha pasado un tiempo! ¿Quieres ${w.again}?`],
+    },
+  },
+  'quote-quiet': {
+    title: () => 'Nunca contestó tu cotización',
+    keywords: ['cotizacion', 'presupuesto', 'contesto', 'respuesta', 'seguimiento', 'propuesta', 'desaparecio'],
+    subject: () => 'Seguimiento de tu cotización',
+    write: {
+      friendly: (w) => [`Solo quería saber qué te pareció la cotización que te mandé${ifAny(' de ', w.item)}.`, '¿Tienes alguna pregunta? Con gusto ajusto lo que haga falta para que te funcione.'],
+      firm: (w) => [`Te escribo por la cotización${ifAny(' de ', w.item)}. Puedo mantener ese precio hasta el fin de semana.`, 'Avísame si quieres seguir adelante.'],
+      short: (w) => [`¿Qué te pareció la cotización${ifAny(' de ', w.item)}? Con gusto te respondo cualquier pregunta.`],
+    },
+  },
+  'went-quiet': {
+    title: () => 'Dejó de contestar',
+    keywords: ['callado', 'desaparecio', 'respuesta', 'contesta', 'contestar', 'silencio', 'responde'],
+    subject: () => 'Solo para saber cómo vas',
+    write: {
+      friendly: (w) => ['Solo paso a saludar, ¡sin presión!', `Si todavía quieres ${w.setUp}, aquí estoy cuando quieras.`],
+      firm: () => ['Como no he sabido de ti, voy a suponer que no es buen momento y lo dejo aquí por ahora.', 'Si algo cambia, contéstame aquí y lo retomamos.'],
+      short: () => ['¿Todavía te interesa? Contéstame aquí cuando quieras.'],
+    },
+  },
+  opening: {
+    title: () => 'Tienes un espacio libre',
+    keywords: ['espacio', 'libre', 'disponible', 'hueco', 'lugar', 'llenar', 'semana'],
+    subject: () => 'Tengo un espacio libre',
+    write: {
+      friendly: (w) => [`¡Se me abrió un espacio ${w.opening || 'esta semana'} y pensé en ti!`, '¿Quieres que te lo aparte?'],
+      short: (w) => [`Tengo un espacio libre ${w.opening || 'esta semana'}. ¿Lo quieres?`],
+    },
+  },
+  'went-elsewhere': {
+    title: () => 'Se fue con alguien más',
+    keywords: ['alguien', 'competencia', 'cambio', 'otro', 'otra', 'fue', 'perdi', 'eligio'],
+    subject: () => 'Gracias por considerarme',
+    write: {
+      friendly: () => ['Te entiendo perfecto, y gracias por avisarme.', 'Si no funciona o necesitas una mano más adelante, aquí estoy siempre.'],
+      short: () => ['No te preocupes, gracias por avisarme. Aquí estoy si algún día me necesitas.'],
+    },
+  },
+};
+
+const spanish = (situation: Situation) => (getLang() === 'es' ? ES[situation.id] : undefined);
+
+/** The moment's name in the current language. */
+export const situationTitle = (situation: Situation, c: Context) => (spanish(situation) ?? situation).title(c);
+
+/** A detail's placeholder for this moment, where the shared one would read oddly. */
+export const hintFor = (situation: Situation, id: FieldId) => (spanish(situation) ?? situation).hints?.[id] ?? fieldOf(id).placeholder;
+
 export const situationsIn = (category: CategoryId) => SITUATIONS.filter((s) => s.category === category);
 
 /** Health review replies stay generic, so there's nothing to fill in. */
@@ -807,7 +1444,11 @@ export const situationById = (id: string) => SITUATIONS.find((s) => s.id === id)
 /** Collapses stray spaces and the space-before-comma a blank detail can leave behind. */
 const tidy = (s: string) => s.replace(/[ \t]+/g, ' ').replace(/ ([,.!?])/g, '$1').trim();
 
+/** Spanish joins "de el" into "del" and "a el" into "al" when a typed detail starts with "el" ("a partir de el viernes"). */
+const tidyEs = (s: string) => tidy(s).replace(/\bde el\b/g, 'del').replace(/\ba el\b/g, 'al');
+
 const CLOSINGS: Record<Tone, string> = { friendly: 'Thanks so much', firm: 'Thank you', short: 'Thanks' };
+const CLOSINGS_ES: Record<Tone, string> = { friendly: 'Mil gracias', firm: 'Gracias', short: 'Gracias' };
 
 export interface Reply {
   subject: string;
@@ -816,9 +1457,11 @@ export interface Reply {
 
 export function writeReply(situation: Situation, details: Details, context: Context, tone: Tone, channel: Channel): Reply {
   const w = words(details, context);
+  const es = spanish(situation);
   const use = situation.tones.includes(tone) ? tone : situation.tones[0];
-  const paragraphs = (situation.write[use]!(w).filter(Boolean) as string[]).map(tidy);
-  const subject = tidy(situation.subject(w));
+  const clean = es ? tidyEs : tidy;
+  const paragraphs = ((es ?? situation).write[use]!(w).filter(Boolean) as string[]).map(clean);
+  const subject = clean((es ?? situation).subject(w));
 
   if (situation.public) {
     return { subject, body: [paragraphs.join(' '), w.owner].filter(Boolean).join('\n\n') };
@@ -826,32 +1469,42 @@ export function writeReply(situation: Situation, details: Details, context: Cont
 
   if (channel === 'email') {
     const signature = [w.owner, w.business].filter(Boolean);
-    const closing = signature.length ? `${CLOSINGS[use]},\n${signature.join('\n')}` : `${CLOSINGS[use]}.`;
-    return { subject, body: [`Hi ${w.name || 'there'},`, ...paragraphs, closing].join('\n\n') };
+    const thanks = (es ? CLOSINGS_ES : CLOSINGS)[use];
+    const closing = signature.length ? `${thanks},\n${signature.join('\n')}` : `${thanks}.`;
+    const greeting = es ? (w.name ? `Hola, ${w.name}:` : 'Hola:') : `Hi ${w.name || 'there'},`;
+    return { subject, body: [greeting, ...paragraphs, closing].join('\n\n') };
   }
 
-  const hello = use === 'firm' ? `Hi ${w.name || 'there'}.` : `Hi ${w.name || 'there'}!`;
-  const sign = use === 'short' ? w.owner || w.business : [w.owner, w.business].filter(Boolean).join(' at ');
+  const hello = es
+    ? (use === 'firm' ? `Hola${w.name ? `, ${w.name}` : ''}.` : `¡Hola${w.name ? `, ${w.name}` : ''}!`)
+    : use === 'firm' ? `Hi ${w.name || 'there'}.` : `Hi ${w.name || 'there'}!`;
+  const sign = use === 'short' ? w.owner || w.business : [w.owner, w.business].filter(Boolean).join(es ? ' de ' : ' at ');
   return { subject, body: [`${hello} ${paragraphs.join(' ')}`, sign].filter(Boolean).join('\n\n') };
 }
 
 // ---------- "Something else": closest situations by keyword ----------
 
-const STOP = new Set(['the', 'a', 'an', 'my', 'i', 'to', 'is', 'it', 'they', 'them', 'their', 'he', 'she', 'his', 'her', 'and', 'of', 'for', 'on', 'in', 'me', 'you', 'was', 'be', 'have', 'has', 'with', 'at', 'this', 'that', 'what', 'how', 'do', 'say', 'want', 'wants', 'customer', 'client']);
+const STOP = new Set([
+  'the', 'a', 'an', 'my', 'i', 'to', 'is', 'it', 'they', 'them', 'their', 'he', 'she', 'his', 'her', 'and', 'of', 'for', 'on', 'in', 'me', 'you', 'was', 'be', 'have', 'has', 'with', 'at', 'this', 'that', 'what', 'how', 'do', 'say', 'want', 'wants', 'customer', 'client',
+  'el', 'la', 'los', 'las', 'un', 'una', 'mi', 'yo', 'de', 'del', 'es', 'lo', 'le', 'les', 'su', 'sus', 'que', 'se', 'te', 'y', 'en', 'con', 'por', 'para', 'al', 'quiere', 'quieren', 'cliente', 'clientes', 'como', 'dice', 'decir',
+]);
 
-const norm = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+// Accents dropped so "cancelación" matches "cancelacion".
+const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** Best guesses first; empty when nothing lines up. Words match on their start, so "cancel" finds "cancelled". */
 export function matchSituations(query: string, limit = 3): Situation[] {
   const typed = norm(query).split(' ').filter((t) => t.length > 1 && !STOP.has(t));
   if (!typed.length) return [];
   const scored = SITUATIONS.map((s, order) => {
-    const title = norm(s.title({ visit: 'appointment', person: 'customer', business: '', owner: '' })).split(' ');
+    const title = norm(situationTitle(s, { visit: 'appointment', person: 'customer', business: '', owner: '' })).split(' ');
+    // Both languages' keywords count, so a Spanish speaker typing in English (or the other way) still finds it.
+    const keywords = [...s.keywords, ...ES[s.id].keywords];
     let score = 0;
-    if (s.notWith?.some((x) => typed.includes(x))) return { s, score, order };
+    if ([...(s.notWith ?? []), ...(ES[s.id].notWith ?? [])].some((x) => typed.includes(x))) return { s, score, order };
     for (const t of typed) {
-      if (s.keywords.some((k) => k === t)) score += 3;
-      else if (t.length >= 3 && s.keywords.some((k) => k.startsWith(t) || (k.length >= 4 && t.startsWith(k)))) score += 2;
+      if (keywords.some((k) => k === t)) score += 3;
+      else if (t.length >= 3 && keywords.some((k) => k.startsWith(t) || (k.length >= 4 && t.startsWith(k)))) score += 2;
       if (t.length >= 3 && title.some((x) => x.length >= 3 && x.startsWith(t))) score += 1;
     }
     return { s, score, order };
@@ -893,7 +1546,7 @@ export function readDraft(saved: unknown): ReplyDraft {
     category: CATEGORIES.some((c) => c.id === d.category) ? (d.category as CategoryId) : BLANK_DRAFT.category,
     situationId: isString(d.situationId) && situationById(d.situationId) ? d.situationId : '',
     details,
-    tone: TONES.some((t) => t.id === d.tone) ? (d.tone as Tone) : BLANK_DRAFT.tone,
+    tone: TONE_IDS.includes(d.tone as Tone) ? (d.tone as Tone) : BLANK_DRAFT.tone,
     channel: d.channel === 'email' ? 'email' : 'text',
     edited: isString(d.edited) ? d.edited : null,
     query: isString(d.query) ? d.query : '',

@@ -1,6 +1,7 @@
 // The reviews tool's math and words: rating, who to ask, and the texts Jack prepares.
 import type { PortalState, Review } from '@/lib/portal/types';
-import { SWEEP_POOL } from '@/lib/portal/desk/sweep';
+import { sweepPool } from '@/lib/portal/desk/sweep';
+import { tr } from '@/lib/portal/lang';
 import { shortBusiness, wordsFor } from '@/lib/portal/trades';
 import { firstName, petName } from '../regulars/regularsLogic';
 
@@ -13,7 +14,8 @@ const reviewLink = (business = 'Bright Paws') => `${shortBusiness(business).toLo
 export const SOURCE_LABEL: Record<Review['source'], string> = { 'google-business': 'Google', yelp: 'Yelp', facebook: 'Facebook' };
 
 const daysSince = (iso: string) => Math.floor((Date.now() - Date.parse(iso)) / DAY);
-const agoWord = (days: number) => (days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
+const agoWord = (days: number) =>
+  days <= 0 ? tr('today', 'hoy') : days === 1 ? tr('yesterday', 'ayer') : tr(`${days} days ago`, `hace ${days} días`);
 
 /** "Jules Martin" becomes "Jules M.", the way review sites show names. */
 export function shortName(full: string) {
@@ -29,7 +31,10 @@ export const newThisMonth = (reviews: Review[]) => reviews.filter((r) => daysSin
 
 export function askText(link: string, name: string, note?: string) {
   const pet = petName(note);
-  return `Hi ${firstName(name)}, thanks for having me out${pet ? ` for ${pet}` : ''}! If you have a minute, a quick review helps my small business a lot: ${link}`;
+  return tr(
+    `Hi ${firstName(name)}, thanks for having me out${pet ? ` for ${pet}` : ''}! If you have a minute, a quick review helps my small business a lot: ${link}`,
+    `¡Hola ${firstName(name)}, gracias por recibirme${pet ? ` con ${pet}` : ''}! Si tienes un minuto, una reseña rápida ayuda mucho a mi pequeño negocio: ${link}`,
+  );
 }
 
 export interface AskItem {
@@ -55,17 +60,20 @@ export function askQueue(state: PortalState): AskItem[] {
     .map((c) => ({ key: c.id, name: c.name, line: `${doneLine} ${agoWord(daysSince(c.lastJob!))}`, text: askText(link, c.name, c.note) }));
   const lined = state.desk.reviewAsks
     .filter((a) => a.status === 'waiting')
-    .map((a) => ({ key: a.id, askId: a.id, name: a.customerName, line: `Written ${agoWord(daysSince(a.at))}, not sent yet`, text: askText(link, a.customerName) }));
+    .map((a) => ({ key: a.id, askId: a.id, name: a.customerName, line: tr(`Written ${agoWord(daysSince(a.at))}, not sent yet`, `Escrito ${agoWord(daysSince(a.at))}, sin enviar`), text: askText(link, a.customerName) }));
   return [...fresh, ...lined];
 }
 
 /** The full customer behind a review, if the sweep found them. */
 export function customerFor(review: Review) {
-  return SWEEP_POOL.find((c) => shortName(c.name) === review.author);
+  return sweepPool().find((c) => shortName(c.name) === review.author);
 }
 
 export function directText(review: Review, sender: string, business: string) {
   const first = review.author.split(' ')[0];
-  const what = /late/i.test(review.text) ? 'about running late' : 'we let you down';
-  return `Hi ${first}, it’s ${sender} from ${business}. I saw your review and I’m sorry ${what}. I’d love a chance to make it right. Want me to hold a spot for you, right on time?`;
+  const late = /late|tarde/i.test(review.text);
+  return tr(
+    `Hi ${first}, it’s ${sender} from ${business}. I saw your review and I’m sorry ${late ? 'about running late' : 'we let you down'}. I’d love a chance to make it right. Want me to hold a spot for you, right on time?`,
+    `Hola ${first}, soy ${sender} de ${business}. Vi tu reseña y siento ${late ? 'haber llegado tarde' : 'haberte quedado mal'}. Me encantaría la oportunidad de compensarte. ¿Te aparto un lugar, esta vez puntual?`,
+  );
 }

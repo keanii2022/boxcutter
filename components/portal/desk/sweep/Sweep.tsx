@@ -8,7 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Icon } from '@/components/portal/Icon';
 import { haptic, useToast } from '@/components/portal/ui';
 import { accountInfo } from '@/lib/portal/catalog';
-import { SWEEP_POOL, SWEEP_RANGES, SWEEP_SOURCES, poolFor, sweepFinds } from '@/lib/portal/desk/sweep';
+import { SWEEP_SOURCES, poolFor, rangeLabel, sweepFinds, sweepPool } from '@/lib/portal/desk/sweep';
+import { both, useLang } from '@/lib/portal/lang';
 import { tradeOf } from '@/lib/portal/trades';
 import { nowIso, usePortal } from '@/lib/portal/store';
 import type { AccountId, Customer, PortalState, Sweep as SweepState, SweepRange } from '@/lib/portal/types';
@@ -29,7 +30,6 @@ type Beat = 'pick' | 'range' | 'sort' | 'cards' | 'summary';
 const BEAT_DOT: Record<Beat, number> = { pick: 0, range: 1, sort: 2, cards: 3, summary: 3 };
 const LEAVE_MS = 200;
 const ZOOM_MS = 1150;
-const POOL_IDS = new Set(SWEEP_POOL.map((p) => p.id));
 
 const motionQuery = () => window.matchMedia('(prefers-reduced-motion: reduce)');
 const subscribeMotion = (cb: () => void) => { const q = motionQuery(); q.addEventListener('change', cb); return () => q.removeEventListener('change', cb); };
@@ -41,6 +41,7 @@ export function Sweep() {
   const { state, update, logActivity, logHistory } = usePortal();
   const toast = useToast();
   const reduced = useReducedMotion();
+  const { tx } = useLang();
   const sweep = state.desk.sweep;
 
   // A sweep left "running" (a reload mid-sort) never finished, so it counts as not run.
@@ -71,7 +72,8 @@ export function Sweep() {
   // Who's on the cards: the first sweep shows everyone it found, a re-run only who's new or was skipped before.
   const [deckIds, setDeckIds] = useState<string[] | null>(null);
   if (beat === 'cards' && !deckIds && sweep.status === 'review') {
-    const fromPool = state.desk.customers.filter((c) => POOL_IDS.has(c.id));
+    const poolIds = new Set(sweepPool().map((p) => p.id));
+    const fromPool = state.desk.customers.filter((c) => poolIds.has(c.id));
     setDeckIds((sweep.ranAt ? fromPool.filter((c) => c.kept === null) : fromPool).map((c) => c.id));
   }
   const deckPeople = state.desk.customers.filter((c) => deckIds?.includes(c.id) && c.kept === null);
@@ -93,7 +95,7 @@ export function Sweep() {
       ...st,
       connections: [...st.connections.filter((c) => c.account !== id), { account: id, status: 'connected', scopes: ['read'], at: nowIso() }],
     }));
-    logHistory('you', `Connected ${accountInfo(id).label} (read-only)`);
+    logHistory('you', both(`Connected ${accountInfo(id).label} (read-only)`, `Conectaste ${accountInfo(id).label} (solo lectura)`));
   };
 
   const start = () => {
@@ -109,7 +111,7 @@ export function Sweep() {
     update((st) => withSweep(st, prior));
     setScene('off');
     go('pick');
-    toast('Stopped. I didn’t keep anything.');
+    toast(tx('Stopped. I didn’t keep anything.', 'Paré. No guardé nada.'));
   };
 
   const sortDone = () => {
@@ -135,8 +137,12 @@ export function Sweep() {
   const finish = useCallback(() => {
     const final = onDesk(state, found);
     update((st) => withSweep(st, { status: 'done', sources, range, found: onDesk(st, found), ranAt: nowIso() }));
-    logActivity('found', `Read ${appNames(sources)} (read-only): ${final.clients} clients, ${final.regulars} regulars, ${final.unpaid} who owe you.`);
-    logHistory('you', `Let Jack read ${appNames(sources)} (read-only)`);
+    const [en, es] = [appNames(sources, 'and'), appNames(sources, 'y')];
+    logActivity('found', both(
+      `Read ${en} (read-only): ${final.clients} clients, ${final.regulars} regulars, ${final.unpaid} who owe you.`,
+      `Leí ${es} (solo lectura): ${final.clients} ${final.clients === 1 ? 'cliente' : 'clientes'}, ${final.regulars} ${final.regulars === 1 ? 'cliente fijo' : 'clientes fijos'}, ${final.unpaid} ${final.unpaid === 1 ? 'te debe' : 'te deben'}.`,
+    ));
+    logHistory('you', both(`Let Jack read ${en} (read-only)`, `Dejaste que Jack leyera ${es} (solo lectura)`));
     haptic(24);
     go('summary');
   }, [update, logActivity, logHistory, sources, range, found, go, state]);
@@ -162,15 +168,17 @@ export function Sweep() {
     return out;
   }, [script]);
 
-  const readLine = `${range === 'all' ? 'everything in' : `${SWEEP_RANGES.find((r) => r.id === range)!.label} of`} ${appNames(sources)}`;
+  const readLine = range === 'all'
+    ? tx(`everything in ${appNames(sources)}`, `todo lo de ${appNames(sources)}`)
+    : tx(`${rangeLabel(range)} of ${appNames(sources)}`, `${rangeLabel(range)} de ${appNames(sources)}`);
 
   return (
     <main className={s.flow} data-beat={beat}>
       <div className={s.top}>
-        <Link href="/portal/desk" className={s.close} aria-label="Close the sweep" onClick={() => haptic()}>
+        <Link href="/portal/desk" className={s.close} aria-label={tx('Close the sweep', 'Cerrar el repaso')} onClick={() => haptic()}>
           <Icon name="x" size={20} />
         </Link>
-        <ol className={s.dots} aria-label={`Step ${BEAT_DOT[beat] + 1} of 4`}>
+        <ol className={s.dots} aria-label={tx(`Step ${BEAT_DOT[beat] + 1} of 4`, `Paso ${BEAT_DOT[beat] + 1} de 4`)}>
           {[0, 1, 2, 3].map((i) => <li key={i} data-on={i <= BEAT_DOT[beat]} />)}
         </ol>
         <span className={s.topSpacer} />
@@ -198,8 +206,8 @@ export function Sweep() {
         {beat === 'cards' && (
           <>
             <header className={s.head}>
-              <h1 className="p-title">Who should I keep?</h1>
-              <p className={s.sub}>Swipe right to keep, left to skip. I only work with the people you keep.</p>
+              <h1 className="p-title">{tx('Who should I keep?', '¿A quién me quedo?')}</h1>
+              <p className={s.sub}>{tx('Swipe right to keep, left to skip. I only work with the people you keep.', 'Desliza a la derecha para guardar, a la izquierda para saltar. Solo trabajo con los que guardes.')}</p>
             </header>
             {deckPeople.length > 0 && (
               <Deck

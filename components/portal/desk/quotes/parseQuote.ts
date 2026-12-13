@@ -1,6 +1,6 @@
 // Demo parser: turns "Full groom for two doodles Saturday" into line items from the owner's trade price book.
 // The real version has Jack turn speech into line items from the owner's QuickBooks item list.
-import { PRICE_BOOKS, type PriceBookItem } from '@/lib/portal/desk/quotes';
+import { priceBookFor, type PriceBookItem } from '@/lib/portal/desk/quotes';
 import { newId } from '@/lib/portal/store';
 import type { LineItem, Trade } from '@/lib/portal/types';
 
@@ -14,18 +14,32 @@ export interface ParsedQuote {
   when?: string;
 }
 
-const COUNTS: Record<string, number> = { one: 1, two: 2, both: 2, three: 3, four: 4, five: 5, six: 6 };
-const WHEN = /\b(today|tonight|tomorrow|this weekend|next week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/;
+const COUNTS: Record<string, number> = {
+  one: 1, two: 2, both: 2, three: 3, four: 4, five: 5, six: 6,
+  un: 1, uno: 1, una: 1, dos: 2, ambos: 2, ambas: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6,
+};
+// \b treats accented letters as word breaks ("baño", "sábado"), so words are bounded by any letter or digit instead.
+const START = '(?<![\\p{L}\\p{N}])';
+const END = '(?![\\p{L}\\p{N}])';
+const WHEN = new RegExp(
+  `${START}(today|tonight|tomorrow|this weekend|next week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|` +
+    `hoy|esta noche|mañana|este fin de semana|la próxima semana|lunes|martes|miércoles|jueves|viernes|sábado|domingo)${END}`,
+  'u',
+);
+const BOTH = new RegExp(`${START}(both|ambos|ambas)${END}`, 'u');
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const wordRe = (word: string, flags = '') => new RegExp(`\\b${escape(word)}\\b`, flags);
+const wordRe = (word: string, flags = '') => new RegExp(`${START}${escape(word)}${END}`, `u${flags}`);
 
 export function parseQuote(said: string, people: KnownPerson[], trade: Trade): ParsedQuote {
-  const book = PRICE_BOOKS[trade];
+  const book = priceBookFor(trade);
   let text = ` ${said.toLowerCase().replace(/[’‘]/g, "'")} `;
 
-  const unitCount = book.units && new RegExp(`\\b(\\d+|one|two|three|four|five|six|both)\\s+(?:[a-z]+\\s+){0,2}?(?:${book.units})\\b`);
-  const countMatch = unitCount ? (text.match(unitCount) ?? (/\bboth\b/.test(text) ? ['both', 'both'] : null)) : null;
+  const unitCount = book.units && new RegExp(
+    `${START}(\\d+|${Object.keys(COUNTS).join('|')})\\s+(?:\\p{L}+\\s+){0,2}?(?:${book.units})${END}`,
+    'u',
+  );
+  const countMatch = unitCount ? (text.match(unitCount) ?? (BOTH.test(text) ? ['both', 'both'] : null)) : null;
   const units = countMatch ? (COUNTS[countMatch[1]] ?? Math.min(Number(countMatch[1]) || 1, 9)) : 1;
 
   const person =
@@ -33,7 +47,7 @@ export function parseQuote(said: string, people: KnownPerson[], trade: Trade): P
     people.find((p) => wordRe(p.name.split(' ')[0].toLowerCase()).test(text));
 
   const whenMatch = text.match(WHEN);
-  const when = whenMatch ? whenMatch[1].replace(/^\w/, (c) => c.toUpperCase()) : undefined;
+  const when = whenMatch ? whenMatch[1].replace(/^./, (c) => c.toUpperCase()) : undefined;
 
   const found: (PriceBookItem & { at: number })[] = [];
   for (const entry of book.items) {

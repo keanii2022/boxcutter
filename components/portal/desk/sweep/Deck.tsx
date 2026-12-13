@@ -8,6 +8,7 @@ import { accountInfo } from '@/lib/portal/catalog';
 import { money } from '@/lib/portal/pricing';
 import type { AccountId, Customer } from '@/lib/portal/types';
 import { agoWords, customerTag, initials } from './words';
+import { useLang } from '@/lib/portal/lang';
 import s from './sweep.module.css';
 
 type Person = Omit<Customer, 'kept'>;
@@ -26,6 +27,7 @@ interface Props {
 }
 
 export function Deck({ people, sources, total, reduced, onDecide, onUndo, onKeepRest }: Props) {
+  const { tx } = useLang();
   const [history, setHistory] = useState<{ id: string; keep: boolean }[]>([]);
   const [returning, setReturning] = useState<{ id: string; keep: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -101,9 +103,9 @@ export function Deck({ people, sources, total, reduced, onDecide, onUndo, onKeep
   return (
     <div className={s.deckWrap}>
       <div className={s.deckMeta}>
-        <span className={s.deckCount}>{Math.min(done + 1, total)} of {total}</span>
-        <button type="button" className={s.undo} disabled={!history.length || busy} onClick={undo} aria-label="Undo last swipe">
-          <Icon name="undo" size={16} />Undo
+        <span className={s.deckCount}>{tx(`${Math.min(done + 1, total)} of ${total}`, `${Math.min(done + 1, total)} de ${total}`)}</span>
+        <button type="button" className={s.undo} disabled={!history.length || busy} onClick={undo} aria-label={tx('Undo last swipe', 'Deshacer el último')}>
+          <Icon name="undo" size={16} />{tx('Undo', 'Deshacer')}
         </button>
       </div>
 
@@ -132,26 +134,27 @@ export function Deck({ people, sources, total, reduced, onDecide, onUndo, onKeep
       </div>
 
       <div className={s.deckButtons}>
-        <button type="button" className={s.swipeBtn} data-kind="skip" disabled={!top || busy} onClick={() => fly(false)} aria-label={top ? `Skip ${top.name}` : 'Skip'}>
+        <button type="button" className={s.swipeBtn} data-kind="skip" disabled={!top || busy} onClick={() => fly(false)} aria-label={top ? tx(`Skip ${top.name}`, `Saltar a ${top.name}`) : tx('Skip', 'Saltar')}>
           <Icon name="x" size={26} stroke={2.2} />
         </button>
-        <button type="button" className={s.swipeBtn} data-kind="keep" disabled={!top || busy} onClick={() => fly(true)} aria-label={top ? `Keep ${top.name}` : 'Keep'}>
+        <button type="button" className={s.swipeBtn} data-kind="keep" disabled={!top || busy} onClick={() => fly(true)} aria-label={top ? tx(`Keep ${top.name}`, `Guardar a ${top.name}`) : tx('Keep', 'Guardar')}>
           <Icon name="check" size={28} stroke={2.4} />
         </button>
       </div>
       <button type="button" className={s.keepRest} onClick={() => { haptic(14); onKeepRest(); }} disabled={busy}>
-        Keep all the rest
+        {tx('Keep all the rest', 'Guardar a todos los demás')}
       </button>
     </div>
   );
 }
 
 function PersonCard({ person, sources }: { person: Person; sources: AccountId[] }) {
+  const { tx } = useLang();
   const tag = customerTag(person);
   return (
     <article className={s.person}>
-      <span className={s.stamp} data-kind="keep" aria-hidden="true">Keep</span>
-      <span className={s.stamp} data-kind="skip" aria-hidden="true">Skip</span>
+      <span className={s.stamp} data-kind="keep" aria-hidden="true">{tx('Keep', 'Guardar')}</span>
+      <span className={s.stamp} data-kind="skip" aria-hidden="true">{tx('Skip', 'Saltar')}</span>
       <header className={s.personHead}>
         <span className={s.avatar} aria-hidden="true">{initials(person.name)}</span>
         <span className={s.personName}>
@@ -162,12 +165,12 @@ function PersonCard({ person, sources }: { person: Person; sources: AccountId[] 
       <span className={s.tag} data-tone={tag.tone}>{tag.text}</span>
       {person.note && <p className={s.note}>{person.note}</p>}
       <dl className={s.facts}>
-        <div><dt>Last job</dt><dd>{agoWords(person.lastJob)}</dd></div>
-        {person.avgTicket != null && <div><dt>Usually</dt><dd>{money(person.avgTicket)}</dd></div>}
-        {person.totalSpent != null && <div><dt>In all</dt><dd>{money(person.totalSpent)}</dd></div>}
+        <div><dt>{tx('Last job', 'Último trabajo')}</dt><dd>{agoWords(person.lastJob)}</dd></div>
+        {person.avgTicket != null && <div><dt>{tx('Usually', 'Normalmente')}</dt><dd>{money(person.avgTicket)}</dd></div>}
+        {person.totalSpent != null && <div><dt>{tx('In all', 'En total')}</dt><dd>{money(person.totalSpent)}</dd></div>}
       </dl>
       <div className={s.seen}>
-        <span className={s.seenLabel}>Found in</span>
+        <span className={s.seenLabel}>{tx('Found in', 'Encontrado en')}</span>
         {person.sources.filter((id) => sources.includes(id)).map((id) => (
           <span key={id} className={s.seenChip}><Icon name={accountInfo(id).icon} size={13} />{accountInfo(id).label}</span>
         ))}

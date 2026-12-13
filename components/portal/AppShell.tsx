@@ -6,20 +6,23 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePortal } from '@/lib/portal/store';
+import { useLang } from '@/lib/portal/lang';
 import { Icon } from './Icon';
 import { haptic } from './ui';
 import { SupportSheet } from './support/SupportSheet';
+import { HubSounds } from './sound/HubSounds';
 import type { IconName } from '@/lib/portal/types';
 
-const TABS: { href: string; label: string; icon: IconName }[] = [
-  { href: '/portal', label: 'Home', icon: 'home' },
-  { href: '/portal/desk', label: 'Desk', icon: 'grid' },
-  { href: '/portal/chat', label: 'Jack', icon: 'chat' },
-  { href: '/portal/account', label: 'Account', icon: 'user' },
+const TABS: { href: string; label: string; es: string; icon: IconName }[] = [
+  { href: '/portal', label: 'Home', es: 'Inicio', icon: 'home' },
+  { href: '/portal/desk', label: 'Desk', es: 'Escritorio', icon: 'grid' },
+  { href: '/portal/chat', label: 'Jack', es: 'Jack', icon: 'chat' },
+  { href: '/portal/account', label: 'Account', es: 'Cuenta', icon: 'user' },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { state } = usePortal();
+  const { tx } = useLang();
   const path = usePathname();
   const [helpOpen, setHelpOpen] = useState(false);
   const router = useRouter();
@@ -43,11 +46,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             BoxCutter
           </Link>
           <div className="p-header-actions">
-            <Link href={settingUp ? '/portal/connect' : '/portal'} className="p-status-pill" data-paused={state.paused} data-setup={settingUp || undefined} aria-label={state.paused ? 'Jack is paused' : settingUp ? 'Jack is getting set up' : 'Jack is working'}>
+            <Link href={settingUp ? '/portal/connect' : '/portal'} className="p-status-pill" data-paused={state.paused} data-setup={settingUp || undefined} aria-label={state.paused ? tx('Jack is paused', 'Jack está en pausa') : settingUp ? tx('Jack is getting set up', 'Jack se está preparando') : tx('Jack is working', 'Jack está trabajando')}>
               <span className="p-dot" />
-              {state.paused ? 'Paused' : settingUp ? 'Setting up' : 'Working'}
+              {state.paused ? tx('Paused', 'En pausa') : settingUp ? tx('Setting up', 'Preparando') : tx('Working', 'Trabajando')}
             </Link>
-            <button type="button" className="p-icon-btn" aria-label="Get help, any time" onClick={() => { haptic(); setHelpOpen(true); }}>
+            <button type="button" className="p-icon-btn" aria-label={tx('Get help, any time', 'Pide ayuda, a cualquier hora')} onClick={() => { haptic(); setHelpOpen(true); }}>
               <Icon name="lifebuoy" size={20} />
             </button>
           </div>
@@ -61,7 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {TABS.map((tab) => (
             <Link key={tab.href} href={tab.href} className="p-tab" aria-current={activeTab(tab.href) ? 'page' : undefined} onClick={() => haptic()}>
               <Icon name={tab.icon} size={24} stroke={activeTab(tab.href) ? 2 : 1.75} />
-              {tab.label}
+              {tx(tab.label, tab.es)}
               {tab.href === '/portal' && waiting > 0 && <span className="p-tab-dot">{waiting}</span>}
             </Link>
           ))}
@@ -69,6 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
 
       <SupportSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <HubSounds />
     </>
   );
 }

@@ -15,7 +15,7 @@ export function CardFace({ words, link, qr, lang = 'en' }: { words: AskWords; li
         viewBox={`-2 -2 ${qr.size + 4} ${qr.size + 4}`}
         shapeRendering="crispEdges"
         role="img"
-        aria-label={`QR code for ${shown}`}
+        aria-label={lang === 'es' ? `Código QR de ${shown}` : `QR code for ${shown}`}
       >
         <rect x="-2" y="-2" width={qr.size + 4} height={qr.size + 4} fill="#fff" />
         <path d={qr.path} fill="#111" />

@@ -1,5 +1,6 @@
 // The shape of everything the portal keeps. Until sign-in and a database exist (Step 64.10) it all
 // lives in the browser (lib/portal/store.tsx), seeded with an invented demo business.
+import type { Txt } from './lang';
 
 export type IconName =
   | 'home' | 'chat' | 'user' | 'shield' | 'plug' | 'pause' | 'play' | 'check' | 'x' | 'plus'
@@ -66,7 +67,7 @@ export interface Activity {
   id: string;
   at: string;
   kind: ActivityKind;
-  text: string;
+  text: Txt;
 }
 
 export interface ChatMessage {
@@ -105,7 +106,7 @@ export interface HistoryEvent {
   id: string;
   at: string;
   who: 'you' | 'Keani' | 'Jack';
-  text: string;
+  text: Txt;
 }
 
 export interface ChecklistTask {
@@ -159,6 +160,8 @@ export interface PortalState {
     quoteCounter?: number;
     quoteDraft?: import('./tools/quote').QuoteDraft;
     quoteItems?: import('./tools/quote').SavedItem[];
+    /** The owner's number, so a customer opening a quote link can tap Yes to text it back. */
+    quotePhone?: string;
     reviewCard?: import('./tools/reviewCard').ReviewCard;
     idea?: import('./tools/idea').IdeaPlan;
     replies?: import('./replies').ReplyDraft;

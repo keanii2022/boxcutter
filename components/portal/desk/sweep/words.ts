@@ -2,11 +2,13 @@
 import { accountInfo } from '@/lib/portal/catalog';
 import { money } from '@/lib/portal/pricing';
 import type { AccountId, Customer } from '@/lib/portal/types';
+import { tr } from '@/lib/portal/lang';
 
-export const listWords = (words: string[]) =>
-  words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+/** `and` is the joining word; pass it to build a line in a set language (stored text), else it follows the current one. */
+export const listWords = (words: string[], and = tr('and', 'y')) =>
+  words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} ${and} ${words[words.length - 1]}`;
 
-export const appNames = (ids: AccountId[]) => listWords(ids.map((id) => accountInfo(id).label));
+export const appNames = (ids: AccountId[], and?: string) => listWords(ids.map((id) => accountInfo(id).label), and);
 
 /** Whose sign-in page the owner lands on when connecting. */
 export function signInOwner(id: AccountId) {
@@ -20,17 +22,17 @@ export const initials = (name: string) => name.split(' ').map((w) => w[0]).slice
 const daysSince = (iso: string) => Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 86_400_000));
 
 export function agoWords(iso?: string) {
-  if (!iso) return 'Not sure';
+  if (!iso) return tr('Not sure', 'No sé');
   const d = daysSince(iso);
-  if (d < 7) return d <= 1 ? 'Yesterday' : `${d} days ago`;
-  if (d < 60) return `${Math.round(d / 7)} weeks ago`;
-  return `${Math.round(d / 30)} months ago`;
+  if (d < 7) return d <= 1 ? tr('Yesterday', 'Ayer') : tr(`${d} days ago`, `Hace ${d} días`);
+  if (d < 60) return tr(`${Math.round(d / 7)} weeks ago`, `Hace ${Math.round(d / 7)} semanas`);
+  return tr(`${Math.round(d / 30)} months ago`, `Hace ${Math.round(d / 30)} meses`);
 }
 
 export function everyWords(days: number) {
-  if (days >= 56 && days % 30 <= 5) return `every ${Math.round(days / 30)} months`;
-  if (days >= 28 && days <= 31) return 'every month';
-  return `every ${Math.round(days / 7)} weeks`;
+  if (days >= 56 && days % 30 <= 5) return tr(`every ${Math.round(days / 30)} months`, `cada ${Math.round(days / 30)} meses`);
+  if (days >= 28 && days <= 31) return tr('every month', 'cada mes');
+  return tr(`every ${Math.round(days / 7)} weeks`, `cada ${Math.round(days / 7)} semanas`);
 }
 
 export type TagTone = 'good' | 'warm' | 'owed' | 'quiet';
@@ -38,15 +40,18 @@ export type TagTone = 'good' | 'warm' | 'owed' | 'quiet';
 /** The one tag that matters most about this person, in a few words. */
 export function customerTag(c: Omit<Customer, 'kept'>): { text: string; tone: TagTone } {
   const note = c.note ?? '';
-  const owes = note.match(/Owes \$(\d+)/i);
-  if (owes) return { text: `Owes ${money(Number(owes[1]))}`, tone: 'owed' };
-  if (/unpaid/i.test(note)) return { text: `Owes ${money(c.avgTicket ?? 0)}`, tone: 'owed' };
-  if (/quote/i.test(note)) return { text: 'Quote, no reply yet', tone: 'warm' };
+  // Notes come in either language (the demo pool is built in the current one).
+  const owes = note.match(/(?:Owes|Debe) \$(\d+)/i);
+  const owesLine = (n: number) => tr(`Owes ${money(n)}`, `Debe ${money(n)}`);
+  if (owes) return { text: owesLine(Number(owes[1])), tone: 'owed' };
+  if (/unpaid|sin pagar/i.test(note)) return { text: owesLine(c.avgTicket ?? 0), tone: 'owed' };
+  if (/quote|cotización/i.test(note)) return { text: tr('Quote, no reply yet', 'Cotización sin respuesta'), tone: 'warm' };
   if (c.everyDays && c.lastJob && Date.now() - Date.parse(c.lastJob) > c.everyDays * 1.5 * 86_400_000) {
-    return { text: `Overdue, usually ${everyWords(c.everyDays)}`, tone: 'warm' };
+    return { text: tr(`Overdue, usually ${everyWords(c.everyDays)}`, `Atrasado, suele ser ${everyWords(c.everyDays)}`), tone: 'warm' };
   }
-  if (c.everyDays) return { text: `Regular, ${everyWords(c.everyDays)}`, tone: 'good' };
-  const stars = note.match(/(\d)-star/);
-  if (stars) return { text: `${stars[1]}-star review`, tone: Number(stars[1]) >= 4 ? 'good' : 'warm' };
-  return { text: 'Booked once', tone: 'quiet' };
+  if (c.everyDays) return { text: tr(`Regular, ${everyWords(c.everyDays)}`, `Fijo, ${everyWords(c.everyDays)}`), tone: 'good' };
+  const stars = note.match(/(\d)-star|(\d) estrellas/);
+  const n = stars && (stars[1] ?? stars[2]);
+  if (n) return { text: tr(`${n}-star review`, `Reseña de ${n} estrellas`), tone: Number(n) >= 4 ? 'good' : 'warm' };
+  return { text: tr('Booked once', 'Reservó una vez'), tone: 'quiet' };
 }

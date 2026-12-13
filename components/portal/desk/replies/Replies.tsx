@@ -7,16 +7,18 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/portal/Icon';
 import { Button, Chip, haptic, Row, useToast } from '@/components/portal/ui';
-import { isHealthKind, kindOf, type Kind } from '@/lib/portal/kinds';
+import { isHealthKind, kindName, kindOf, type Kind } from '@/lib/portal/kinds';
 import {
-  CATEGORIES, detailProblem, FIELDS, fieldsFor, matchSituations, readDraft, situationById, situationsIn, TONES, writeReply,
+  CATEGORIES, detailProblem, fieldOf, fieldsFor, hintFor, matchSituations, readDraft, situationById, situationsIn, situationTitle, tones, writeReply,
   type CategoryId, type Channel, type Context, type Details, type FieldId, type ReplyDraft, type Situation, type Tone,
 } from '@/lib/portal/replies';
+import { useLang } from '@/lib/portal/lang';
 import { usePortal } from '@/lib/portal/store';
 import { shortBusiness } from '@/lib/portal/trades';
 import type { IconName } from '@/lib/portal/types';
 import { KindSheet } from './KindSheet';
 import s from './Replies.module.css';
+import { useDeskHref } from '@/components/portal/desk/DeskBase';
 
 const STEPS = ['pick', 'category', 'else', 'details', 'message'] as const;
 type Step = (typeof STEPS)[number];
@@ -27,8 +29,6 @@ const urlStep = (): Step => {
   const wanted = new URLSearchParams(window.location.search).get('step');
   return isStep(wanted) ? wanted : 'pick';
 };
-
-const HEALTH_NOTE = 'Health privacy: review replies never confirm someone was seen here or mention their care.';
 
 const CATEGORY_ICONS: Record<CategoryId, IconName> = {
   money: 'dollar', schedule: 'calendar', upset: 'alert', thanks: 'star', no: 'shield', winback: 'repeat',
@@ -44,8 +44,10 @@ async function copyText(text: string) {
 }
 
 export function Replies() {
+  const deskHref = useDeskHref();
   const { state, update } = usePortal();
   const toast = useToast();
+  const { tx } = useLang();
   const { category, situationId, details, tone, channel, edited, query } = readDraft(state.freeTools?.replies);
   // The portal only renders in the browser (the store has nothing on the server), so the URL is readable here.
   const [step, setStep] = useState<Step>(urlStep);
@@ -84,9 +86,9 @@ export function Replies() {
   const shown: Step = (step === 'details' || step === 'message') && !situation ? 'pick' : step;
   const categoryLabel = CATEGORIES.find((c) => c.id === category)!.label(context);
   const back: { to: Step; label: string } =
-    shown === 'message' && fields.length > 0 ? { to: 'details', label: 'Details' }
+    shown === 'message' && fields.length > 0 ? { to: 'details', label: tx('Details', 'Detalles') }
       : shown === 'message' || shown === 'details' ? { to: 'category', label: categoryLabel }
-        : { to: 'pick', label: 'What’s going on' };
+        : { to: 'pick', label: tx('What’s going on', 'Qué está pasando') };
 
   const go = (next: Step) => {
     haptic();
@@ -129,8 +131,8 @@ export function Replies() {
     saveProfileKind(next.label);
     if (edited === null) return;
     save({ edited: null });
-    toast('Rewritten. Your edits are cleared.', {
-      label: 'Undo',
+    toast(tx('Rewritten. Your edits are cleared.', 'Reescrito. Se borraron tus cambios.'), {
+      label: tx('Undo', 'Deshacer'),
       run: () => {
         setLocalKind(before.local);
         saveProfileKind(before.saved);
@@ -151,15 +153,15 @@ export function Replies() {
 
   const kindLine = (
     <button type="button" className={s.kind} onClick={() => { haptic(); setKindOpen(true); }}>
-      For: <strong>{kind.label}</strong> <span aria-hidden="true">·</span> <span className={s.kindChange}>change</span>
+      {tx('For:', 'Para:')} <strong>{kindName(kind)}</strong> <span aria-hidden="true">·</span> <span className={s.kindChange}>{tx('change', 'cambiar')}</span>
     </button>
   );
 
   return (
     <main className={`p-screen ${s.screen}`}>
       {shown === 'pick' ? (
-        <Link href="/portal/desk" className="p-back" onClick={() => haptic()}>
-          <Icon name="arrowLeft" size={18} />Desk
+        <Link href={deskHref()} className="p-back" onClick={() => haptic()}>
+          <Icon name="arrowLeft" size={18} />{tx('Desk', 'Escritorio')}
         </Link>
       ) : (
         <button type="button" className="p-back" onClick={() => goUp(back.to)}>
@@ -170,9 +172,9 @@ export function Replies() {
       {shown === 'pick' && (
         <>
           <header className="p-page-header">
-            <span className="p-eyebrow">Reply helper · Free</span>
-            <h1 className="p-title">What’s going on?</h1>
-            <p className="p-body-2">Pick the moment and you’ll get a message ready to send.</p>
+            <span className="p-eyebrow">{tx('Reply helper · Free', 'Ayuda para responder · Gratis')}</span>
+            <h1 className="p-title">{tx('What’s going on?', '¿Qué está pasando?')}</h1>
+            <p className="p-body-2">{tx('Pick the moment and you’ll get a message ready to send.', 'Elige el momento y te queda un mensaje listo para mandar.')}</p>
             {kindLine}
           </header>
           <div className={s.tiles}>
@@ -186,12 +188,12 @@ export function Replies() {
               >
                 <span className={s.tileIcon}><Icon name={CATEGORY_ICONS[c.id]} size={24} /></span>
                 <span className={s.tileLabel}>{c.label(context)}</span>
-                <span className={s.tileLine}>{c.line}</span>
+                <span className={s.tileLine}>{c.line()}</span>
               </button>
             ))}
           </div>
           <button type="button" className={s.else} onClick={() => go('else')}>
-            <Icon name="search" size={17} />Something else
+            <Icon name="search" size={17} />{tx('Something else', 'Otra cosa')}
           </button>
         </>
       )}
@@ -200,11 +202,11 @@ export function Replies() {
         <>
           <header className="p-page-header">
             <h1 className="p-title">{categoryLabel}</h1>
-            <p className="p-body-2">Which one is closest?</p>
+            <p className="p-body-2">{tx('Which one is closest?', '¿Cuál se parece más?')}</p>
           </header>
           <div className="p-list">
             {situationsIn(category).map((sit) => (
-              <Row key={sit.id} title={sit.title(context)} chevron onClick={() => openSituation(sit)} />
+              <Row key={sit.id} title={situationTitle(sit, context)} chevron onClick={() => openSituation(sit)} />
             ))}
           </div>
         </>
@@ -235,14 +237,14 @@ export function Replies() {
           edited={edited}
           onRestyle={(change) => save(change)}
           kindLine={kindLine}
-          onCopied={(ok) => toast(ok ? 'Copied' : 'Couldn’t copy. Press and hold the message to copy it.')}
-          onRewrite={(undo) => toast('Rewritten. Your edits are cleared.', { label: 'Undo', run: undo })}
+          onCopied={(ok) => toast(ok ? tx('Copied', 'Copiado') : tx('Couldn’t copy. Press and hold the message to copy it.', 'No se pudo copiar. Mantén presionado el mensaje para copiarlo.'))}
+          onRewrite={(undo) => toast(tx('Rewritten. Your edits are cleared.', 'Reescrito. Se borraron tus cambios.'), { label: tx('Undo', 'Deshacer'), run: undo })}
           onAnother={writeAnother}
           onStartOver={startOver}
         />
       )}
 
-      <KindSheet open={kindOpen} current={kind.label} onClose={() => setKindOpen(false)} onPick={pickKind} />
+      <KindSheet open={kindOpen} current={kindName(kind)} onClose={() => setKindOpen(false)} onPick={pickKind} />
     </main>
   );
 }
@@ -250,36 +252,37 @@ export function Replies() {
 function SomethingElse({ query, setQuery, context, onPick, onBrowse }: {
   query: string; setQuery: (q: string) => void; context: Context; onPick: (s: Situation) => void; onBrowse: () => void;
 }) {
+  const { tx } = useLang();
   const matches = matchSituations(query);
   const typed = query.trim().length > 2;
   return (
     <>
       <header className="p-page-header">
-        <h1 className="p-title">What happened?</h1>
-        <p className="p-body-2">A few words is plenty.</p>
+        <h1 className="p-title">{tx('What happened?', '¿Qué pasó?')}</h1>
+        <p className="p-body-2">{tx('A few words is plenty.', 'Con unas palabras basta.')}</p>
       </header>
       <input
         className="p-field"
-        placeholder="They keep asking for a discount"
+        placeholder={tx('They keep asking for a discount', 'Me sigue pidiendo descuento')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        aria-label="What happened"
+        aria-label={tx('What happened', 'Qué pasó')}
         autoFocus
       />
       {matches.length > 0 && (
         <section className="p-section">
-          <div className="p-section-head"><h2 className="p-section-title">Closest match</h2></div>
+          <div className="p-section-head"><h2 className="p-section-title">{tx('Closest match', 'Lo más parecido')}</h2></div>
           <div className="p-list">
             {matches.map((sit) => (
-              <Row key={sit.id} title={sit.title(context)} chevron onClick={() => onPick(sit)} />
+              <Row key={sit.id} title={situationTitle(sit, context)} chevron onClick={() => onPick(sit)} />
             ))}
           </div>
         </section>
       )}
       {typed && matches.length === 0 && (
         <div className={s.nothing}>
-          <p className="p-body-2">Nothing close yet. Try other words, or pick from the list.</p>
-          <Button variant="secondary" small onClick={onBrowse}>See the list</Button>
+          <p className="p-body-2">{tx('Nothing close yet. Try other words, or pick from the list.', 'Nada parecido todavía. Prueba otras palabras o elige de la lista.')}</p>
+          <Button variant="secondary" small onClick={onBrowse}>{tx('See the list', 'Ver la lista')}</Button>
         </div>
       )}
     </>
@@ -289,13 +292,14 @@ function SomethingElse({ query, setQuery, context, onPick, onBrowse }: {
 function DetailsStep({ situation, fields, context, details, setDetails, onDone }: {
   situation: Situation; fields: FieldId[]; context: Context; details: Details; setDetails: (d: Details) => void; onDone: () => void;
 }) {
+  const { tx } = useLang();
   const set = (id: FieldId, value: string) => setDetails({ ...details, [id]: value });
   const problems = fields.filter((id) => detailProblem(id, details[id]));
   return (
     <>
       <header className="p-page-header">
-        <h1 className="p-title-m">{situation.title(context)}</h1>
-        <p className="p-body-2">A couple of details make it sound like you. All optional.</p>
+        <h1 className="p-title-m">{situationTitle(situation, context)}</h1>
+        <p className="p-body-2">{tx('A couple of details make it sound like you. All optional.', 'Un par de detalles y suena a ti. Todo es opcional.')}</p>
       </header>
       <form
         className={s.fields}
@@ -311,7 +315,7 @@ function DetailsStep({ situation, fields, context, details, setDetails, onDone }
         }}
       >
         {fields.map((id) => {
-          const field = FIELDS[id];
+          const field = fieldOf(id);
           const value = details[id] ?? '';
           const problem = detailProblem(id, value);
           return (
@@ -321,7 +325,7 @@ function DetailsStep({ situation, fields, context, details, setDetails, onDone }
                 <input
                   className="p-field"
                   value={value}
-                  placeholder={situation.hints?.[id] ?? field.placeholder}
+                  placeholder={hintFor(situation, id)}
                   inputMode={field.money ? 'decimal' : undefined}
                   autoCapitalize={id === 'name' || id === 'friend' ? 'words' : 'off'}
                   autoComplete="off"
@@ -340,7 +344,7 @@ function DetailsStep({ situation, fields, context, details, setDetails, onDone }
             </label>
           );
         })}
-        <Button type="submit" block icon="pen">Write it</Button>
+        <Button type="submit" block icon="pen">{tx('Write it', 'Escribirlo')}</Button>
       </form>
     </>
   );
@@ -358,11 +362,6 @@ function Segmented<T extends string>({ label, options, value, onChange }: { labe
   );
 }
 
-const CHANNELS: { id: Channel; label: string }[] = [
-  { id: 'text', label: 'Text' },
-  { id: 'email', label: 'Email' },
-];
-
 function MessageStep({
   situation, context, details, tone, channel, edited, onRestyle, kindLine, onCopied, onRewrite, onAnother, onStartOver,
 }: {
@@ -370,6 +369,11 @@ function MessageStep({
   onRestyle: (change: { tone?: Tone; channel?: Channel; edited: string | null }) => void; kindLine: React.ReactNode;
   onCopied: (ok: boolean) => void; onRewrite: (undo: () => void) => void; onAnother: () => void; onStartOver: () => void;
 }) {
+  const { tx } = useLang();
+  const channels: { id: Channel; label: string }[] = [
+    { id: 'text', label: tx('Text', 'Mensaje') },
+    { id: 'email', label: tx('Email', 'Correo') },
+  ];
   const shownTone = situation.tones.includes(tone) ? tone : situation.tones[0];
   const shownChannel: Channel = situation.public ? 'text' : channel;
   const reply = writeReply(situation, details, context, shownTone, shownChannel);
@@ -388,50 +392,57 @@ function MessageStep({
   return (
     <>
       <header className="p-page-header">
-        <span className="p-eyebrow">{situation.title(context)}</span>
-        <h1 className="p-title-m">Here’s your message</h1>
+        <span className="p-eyebrow">{situationTitle(situation, context)}</span>
+        <h1 className="p-title-m">{tx('Here’s your message', 'Aquí está tu mensaje')}</h1>
         {kindLine}
       </header>
 
       <div className={s.switches}>
         {situation.tones.length > 1 && (
-          <Segmented label="Tone" options={TONES.filter((t) => situation.tones.includes(t.id))} value={shownTone} onChange={(t) => restyle({ tone: t })} />
+          <Segmented label={tx('Tone', 'Tono')} options={tones().filter((t) => situation.tones.includes(t.id))} value={shownTone} onChange={(t) => restyle({ tone: t })} />
         )}
-        {!situation.public && <Segmented label="Send by" options={CHANNELS} value={shownChannel} onChange={(c) => restyle({ channel: c })} />}
+        {!situation.public && <Segmented label={tx('Send by', 'Enviar por')} options={channels} value={shownChannel} onChange={(c) => restyle({ channel: c })} />}
       </div>
 
       <div className={s.card} data-email={isEmail ? '' : undefined}>
-        {isEmail && <p className={s.subject}><span>Subject</span> {reply.subject}</p>}
+        {isEmail && <p className={s.subject}><span>{tx('Subject', 'Asunto')}</span> {reply.subject}</p>}
         <textarea
           key={`${situation.id}-${shownTone}-${shownChannel}`}
           className={s.message}
           value={text}
           onChange={(e) => onRestyle({ edited: e.target.value })}
-          aria-label="Your message. Tap to edit."
+          aria-label={tx('Your message. Tap to edit.', 'Tu mensaje. Toca para editarlo.')}
           rows={Math.max(4, text.split('\n').length + Math.ceil(text.length / 34))}
           spellCheck
         />
-        <span className={s.editHint}><Icon name="edit" size={13} />{edited === null ? 'Tap the message to edit it' : 'Edited'}</span>
+        <span className={s.editHint}><Icon name="edit" size={13} />{edited === null ? tx('Tap the message to edit it', 'Toca el mensaje para editarlo') : tx('Edited', 'Editado')}</span>
       </div>
 
-      {situation.public && <p className={`p-small ${s.publicNote}`}>Paste this as your reply under their review.</p>}
-      {situation.public && context.health && <p className={`p-small ${s.publicNote}`}>{HEALTH_NOTE}</p>}
+      {situation.public && <p className={`p-small ${s.publicNote}`}>{tx('Paste this as your reply under their review.', 'Pega esto como tu respuesta debajo de su reseña.')}</p>}
+      {situation.public && context.health && (
+        <p className={`p-small ${s.publicNote}`}>
+          {tx(
+            'Health privacy: review replies never confirm someone was seen here or mention their care.',
+            'Privacidad de salud: las respuestas a reseñas nunca confirman que alguien vino aquí ni mencionan su atención.',
+          )}
+        </p>
+      )}
 
       <div className={s.actions}>
-        <Button block icon="copy" onClick={async () => onCopied(await copyText(text))}>Copy</Button>
+        <Button block icon="copy" onClick={async () => onCopied(await copyText(text))}>{tx('Copy', 'Copiar')}</Button>
         {!situation.public && (
           <div className={s.sendRow}>
-            <a className="p-btn p-btn--secondary" href={sms} onClick={() => haptic()}><Icon name="message" size={19} />Text it</a>
-            <a className="p-btn p-btn--secondary" href={mail} onClick={() => haptic()}><Icon name="mail" size={19} />Email it</a>
+            <a className="p-btn p-btn--secondary" href={sms} onClick={() => haptic()}><Icon name="message" size={19} />{tx('Text it', 'Por mensaje')}</a>
+            <a className="p-btn p-btn--secondary" href={mail} onClick={() => haptic()}><Icon name="mail" size={19} />{tx('Email it', 'Por correo')}</a>
           </div>
         )}
       </div>
 
-      <p className={s.jackLine}>Jack sends these for you, and follows up if they don’t answer.</p>
+      <p className={s.jackLine}>{tx('Jack sends these for you, and follows up if they don’t answer.', 'Jack los manda por ti, y les da seguimiento si no contestan.')}</p>
 
       <div className={s.outs}>
-        <Button variant="secondary" small icon="repeat" onClick={onAnother}>Write another</Button>
-        <Button variant="ghost" small icon="undo" onClick={onStartOver}>Start over</Button>
+        <Button variant="secondary" small icon="repeat" onClick={onAnother}>{tx('Write another', 'Escribir otro')}</Button>
+        <Button variant="ghost" small icon="undo" onClick={onStartOver}>{tx('Start over', 'Empezar de nuevo')}</Button>
       </div>
     </>
   );

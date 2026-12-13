@@ -7,6 +7,7 @@ import { money } from '@/lib/portal/pricing';
 import { firstName, statusLine, type Rhythm } from './regularsLogic';
 import { useAutosize } from './useAutosize';
 import { Ring } from './Ring';
+import { useLang } from '@/lib/portal/lang';
 import s from './regulars.module.css';
 
 interface Props {
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export function RegularSheet({ rhythm, open, text, onText, onSend, canText, onClose }: Props) {
+  const { tx } = useLang();
   const textRef = useAutosize(text);
   if (!rhythm) return null;
   const c = rhythm.customer;
@@ -31,7 +33,7 @@ export function RegularSheet({ rhythm, open, text, onText, onSend, canText, onCl
         <div className={s.sheetWho}>
           <h2 className={s.sheetName}>{c.name}</h2>
           <p className={s.sheetStatus} data-late={rhythm.overdue && !rhythm.textedAt}>
-            {statusLine(rhythm)}{c.everyDays ? ` · every ${c.everyDays} days` : ''}
+            {statusLine(rhythm)}{c.everyDays ? tx(` · every ${c.everyDays} days`, ` · cada ${c.everyDays} días`) : ''}
           </p>
         </div>
       </div>
@@ -39,14 +41,14 @@ export function RegularSheet({ rhythm, open, text, onText, onSend, canText, onCl
       {c.note && <p className={s.note}>{c.note}</p>}
 
       <dl className={s.stats}>
-        <div><dt>Last job</dt><dd>{c.lastJob ? timeLabel(c.lastJob) : '—'}</dd></div>
-        <div><dt>Avg ticket</dt><dd>{c.avgTicket ? money(c.avgTicket) : '—'}</dd></div>
-        <div><dt>Total spent</dt><dd>{c.totalSpent ? money(c.totalSpent) : '—'}</dd></div>
+        <div><dt>{tx('Last job', 'Último trabajo')}</dt><dd>{c.lastJob ? timeLabel(c.lastJob) : '—'}</dd></div>
+        <div><dt>{tx('Avg ticket', 'Promedio')}</dt><dd>{c.avgTicket ? money(c.avgTicket) : '—'}</dd></div>
+        <div><dt>{tx('Total spent', 'Total gastado')}</dt><dd>{c.totalSpent ? money(c.totalSpent) : '—'}</dd></div>
       </dl>
 
       {c.sources.length > 0 && (
         <div className={s.apps}>
-          <span className={s.appsLabel}>Found in</span>
+          <span className={s.appsLabel}>{tx('Found in', 'Encontrado en')}</span>
           {c.sources.map((id) => {
             const info = accountInfo(id);
             return <span key={id} className={s.appChip}><Icon name={info.icon} size={13} />{info.label}</span>;
@@ -55,7 +57,9 @@ export function RegularSheet({ rhythm, open, text, onText, onSend, canText, onCl
       )}
 
       <label className={s.draftLabel} htmlFor="regular-text">
-        {quiet ? 'A hello to bring them back, ready for your OK' : 'Your rebook text, ready for your OK'}
+        {quiet
+          ? tx('A hello to bring them back, ready for your OK', 'Un saludo para que regresen, listo para tu OK')
+          : tx('Your rebook text, ready for your OK', 'Tu mensaje para volver a reservar, listo para tu OK')}
       </label>
       <textarea
         id="regular-text"
@@ -67,14 +71,19 @@ export function RegularSheet({ rhythm, open, text, onText, onSend, canText, onCl
         disabled={!!rhythm.textedAt}
       />
       <p className={s.draftTo}>
-        <Icon name="message" size={14} />From your phone to {firstName(c.name)}{c.phone ? ` · ${c.phone}` : ''}
+        <Icon name="message" size={14} />{tx(`From your phone to ${firstName(c.name)}`, `Desde tu teléfono a ${firstName(c.name)}`)}{c.phone ? ` · ${c.phone}` : ''}
       </p>
 
       {rhythm.textedAt ? (
-        <p className={s.sentLine}><Icon name="check" size={16} stroke={2.2} />Sent {timeLabel(rhythm.textedAt)}. I’ll tell you when {firstName(c.name)} replies.</p>
+        <p className={s.sentLine}><Icon name="check" size={16} stroke={2.2} />
+          {tx(
+            `Sent ${timeLabel(rhythm.textedAt)}. I’ll tell you when ${firstName(c.name)} replies.`,
+            `Enviado ${timeLabel(rhythm.textedAt)}. Te aviso cuando ${firstName(c.name)} responda.`,
+          )}
+        </p>
       ) : (
         <Button block icon={canText ? 'send' : 'plug'} onClick={onSend} disabled={canText && (!text.trim() || !c.phone)}>
-          {canText ? `Send to ${firstName(c.name)}` : 'Connect your texts to send'}
+          {canText ? tx(`Send to ${firstName(c.name)}`, `Enviar a ${firstName(c.name)}`) : tx('Connect your texts to send', 'Conecta tus mensajes para enviar')}
         </Button>
       )}
     </Sheet>

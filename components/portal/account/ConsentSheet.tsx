@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../Icon';
 import { Button, Sheet, haptic } from '../ui';
 import { usePortal } from '@/lib/portal/store';
-import type { AccountInfo } from '@/lib/portal/catalog';
+import { accountInfo, type AccountInfo } from '@/lib/portal/catalog';
+import { useLang } from '@/lib/portal/lang';
 import styles from './Connect.module.css';
 
 type Stage = 'handoff' | 'consent' | 'connecting' | 'done';
@@ -17,13 +18,16 @@ const CONNECTING_MS = 1300;
  */
 export function ConsentSheet({ account, onClose, onAllow }: { account: AccountInfo | null; onClose: () => void; onAllow: (account: AccountInfo) => void }) {
   const { state } = usePortal();
-  const [shown, setShown] = useState(account);
+  const { tx } = useLang();
+  const [held, setShown] = useState(account);
+  // Looked up fresh so a language switch mid-sheet shows the new words.
+  const shown = held && accountInfo(held.id);
   const [stage, setStage] = useState<Stage>('handoff');
   const [wasOpen, setWasOpen] = useState(!!account);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Keep the last account on screen while the sheet slides away, and start fresh on each open.
-  if (account && account !== shown) setShown(account);
+  if (account && account !== held) setShown(account);
   if (!!account !== wasOpen) {
     setWasOpen(!!account);
     if (account) setStage('handoff');
@@ -44,7 +48,7 @@ export function ConsentSheet({ account, onClose, onAllow }: { account: AccountIn
   };
 
   return (
-    <Sheet open={!!account} onClose={close} label={shown ? `Connect ${shown.label}` : 'Connect'}>
+    <Sheet open={!!account} onClose={close} label={shown ? tx(`Connect ${shown.label}`, `Conectar ${shown.label}`) : tx('Connect', 'Conectar')}>
       {shown && stage === 'handoff' && (
         <div className={styles.stage}>
           <div className={styles.handoff} aria-hidden="true">
@@ -54,11 +58,11 @@ export function ConsentSheet({ account, onClose, onAllow }: { account: AccountIn
             <span className={styles.dots} />
             <span className={styles.node}><Icon name={shown.icon} size={24} /></span>
           </div>
-          <h2 className="p-sheet-title">Connect {shown.label}</h2>
-          <p className="p-body-2">You&rsquo;ll sign in on {shown.label}&rsquo;s own page. Jack gets a limited key, never your password.</p>
+          <h2 className="p-sheet-title">{tx(`Connect ${shown.label}`, `Conectar ${shown.label}`)}</h2>
+          <p className="p-body-2">{tx(`You’ll sign in on ${shown.label}’s own page. Jack gets a limited key, never your password.`, `Vas a entrar en la página de ${shown.label}. Jack recibe una llave limitada, nunca tu contraseña.`)}</p>
           <div className={styles.actions}>
-            <Button block onClick={() => setStage('consent')}>Continue to {shown.label}</Button>
-            <Button variant="ghost" block onClick={close}>Not now</Button>
+            <Button block onClick={() => setStage('consent')}>{tx(`Continue to ${shown.label}`, `Seguir a ${shown.label}`)}</Button>
+            <Button variant="ghost" block onClick={close}>{tx('Not now', 'Ahora no')}</Button>
           </div>
         </div>
       )}
@@ -68,29 +72,29 @@ export function ConsentSheet({ account, onClose, onAllow }: { account: AccountIn
           <div className={styles.page}>
             <div className={styles.pageBar}>
               <Icon name="lock" size={13} />
-              <span>{shown.label} · secure sign-in</span>
+              <span>{shown.label} · {tx('secure sign-in', 'acceso seguro')}</span>
             </div>
             <div className={styles.pageBody}>
               <span className={styles.pageLogo}><Icon name={shown.icon} size={26} /></span>
-              <h2 className={styles.pageTitle}>Sign in to {shown.label}</h2>
+              <h2 className={styles.pageTitle}>{tx(`Sign in to ${shown.label}`, `Entra a ${shown.label}`)}</h2>
               <div className={styles.pageAccount}>
-                <span className={styles.pageAvatar} aria-hidden="true">{state.user?.firstName.charAt(0) ?? 'Y'}</span>
-                <span>{state.user?.email ?? 'you@yourbusiness.example'}</span>
+                <span className={styles.pageAvatar} aria-hidden="true">{state.user?.firstName.charAt(0) ?? tx('Y', 'T')}</span>
+                <span>{state.user?.email ?? tx('you@yourbusiness.example', 'tu@tunegocio.example')}</span>
               </div>
-              <p className={styles.pageAsk}><strong>Jack from BoxCutter</strong> would like to:</p>
+              <p className={styles.pageAsk}><strong>{tx('Jack from BoxCutter', 'Jack de BoxCutter')}</strong>{tx(' would like to:', ' quiere:')}</p>
               <ul className={styles.scopes}>
                 {shown.scopes.map((scope) => (
                   <li key={scope}><Icon name="check" size={15} stroke={2.2} />{scope}</li>
                 ))}
               </ul>
-              <p className="p-small">He can&rsquo;t see your password or change your account settings. You can take this back anytime.</p>
+              <p className="p-small">{tx('He can’t see your password or change your account settings. You can take this back anytime.', 'No puede ver tu contraseña ni cambiar la configuración de tu cuenta. Puedes quitarle esto cuando quieras.')}</p>
             </div>
           </div>
           <div className={styles.actions}>
             <Button block onClick={allow} disabled={stage === 'connecting'}>
-              {stage === 'connecting' ? <><span className={styles.spinner} aria-hidden="true" />Connecting&hellip;</> : 'Allow'}
+              {stage === 'connecting' ? <><span className={styles.spinner} aria-hidden="true" />{tx('Connecting…', 'Conectando…')}</> : tx('Allow', 'Permitir')}
             </Button>
-            <Button variant="ghost" block onClick={close} disabled={stage === 'connecting'}>Cancel</Button>
+            <Button variant="ghost" block onClick={close} disabled={stage === 'connecting'}>{tx('Cancel', 'Cancelar')}</Button>
           </div>
         </div>
       )}
@@ -98,15 +102,15 @@ export function ConsentSheet({ account, onClose, onAllow }: { account: AccountIn
       {shown && stage === 'done' && (
         <div className={`${styles.stage} ${styles.success}`} role="status">
           <span className={styles.successMark}><Icon name="check" size={34} stroke={2.6} /></span>
-          <h2 className="p-sheet-title">{shown.label} is connected</h2>
-          <p className="p-body-2">Here&rsquo;s what I can do there now:</p>
+          <h2 className="p-sheet-title">{tx(`${shown.label} is connected`, `${shown.label} está conectada`)}</h2>
+          <p className="p-body-2">{tx('Here’s what I can do there now:', 'Esto es lo que ya puedo hacer ahí:')}</p>
           <ul className={`${styles.scopes} ${styles.scopesCentered}`}>
             {shown.scopes.map((scope) => (
               <li key={scope}><Icon name="check" size={15} stroke={2.2} />{scope}</li>
             ))}
           </ul>
           <div className={styles.actions}>
-            <Button block onClick={close}>Done</Button>
+            <Button block onClick={close}>{tx('Done', 'Listo')}</Button>
           </div>
         </div>
       )}

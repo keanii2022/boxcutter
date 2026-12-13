@@ -1,5 +1,6 @@
 // Who's due, who's coming up, who went quiet: all worked out from the sweep's kept customers.
 import type { Customer, Draft, PortalState } from '@/lib/portal/types';
+import { localeOf, tr } from '@/lib/portal/lang';
 
 const DAY = 86_400_000;
 /** Within this many days of their usual gap counts as due. */
@@ -75,12 +76,16 @@ export function ringColor(r: Rhythm) {
 }
 
 export function statusLine(r: Rhythm) {
-  if (r.textedAt) return 'Texted';
-  if (r.group === 'quiet') return r.daysSince >= 60 ? `Seen ${Math.round(r.daysSince / 30)} months ago` : `Seen ${r.daysSince} days ago`;
+  if (r.textedAt) return tr('Texted', 'Mensaje enviado');
+  if (r.group === 'quiet') {
+    return r.daysSince >= 60
+      ? tr(`Seen ${Math.round(r.daysSince / 30)} months ago`, `Visto hace ${Math.round(r.daysSince / 30)} meses`)
+      : tr(`Seen ${r.daysSince} days ago`, `Visto hace ${r.daysSince} días`);
+  }
   const left = r.daysLeft ?? 0;
-  if (left < 0) return `${-left} day${left === -1 ? '' : 's'} late`;
-  if (left === 0) return 'Due today';
-  return `Due in ${left} day${left === 1 ? '' : 's'}`;
+  if (left < 0) return tr(`${-left} day${left === -1 ? '' : 's'} late`, `${-left} ${left === -1 ? 'día' : 'días'} de retraso`);
+  if (left === 0) return tr('Due today', 'Le toca hoy');
+  return tr(`Due in ${left} day${left === 1 ? '' : 's'}`, `Le toca en ${left} ${left === 1 ? 'día' : 'días'}`);
 }
 
 export const firstName = (name: string) => name.split(' ')[0];
@@ -96,7 +101,7 @@ function openDays(now = new Date()) {
   const days: string[] = [];
   for (let i = 2; days.length < 2 && i < 10; i++) {
     const d = new Date(now.getTime() + i * DAY);
-    if (OPEN_WEEKDAYS.includes(d.getDay())) days.push(d.toLocaleDateString('en-US', { weekday: 'long' }));
+    if (OPEN_WEEKDAYS.includes(d.getDay())) days.push(d.toLocaleDateString(localeOf(), { weekday: 'long' }));
   }
   return days;
 }
@@ -104,16 +109,22 @@ function openDays(now = new Date()) {
 export function rebookText(customer: Customer, job: string) {
   const pet = petName(customer.note);
   const [a, b] = openDays();
-  const mornings = /morning/i.test(customer.note ?? '') ? ' morning' : '';
-  const opener = pet ? `${pet}’s about due for a ${job}.` : `you’re about due for your next ${job}.`;
-  return `Hi ${firstName(customer.name)}, ${opener} I have ${a} or ${b}${mornings} open, want one?`;
+  const mornings = /morning|mañana/i.test(customer.note ?? '');
+  const name = firstName(customer.name);
+  return tr(
+    `Hi ${name}, ${pet ? `${pet}’s about due for a ${job}.` : `you’re about due for your next ${job}.`} I have ${a} or ${b}${mornings ? ' morning' : ''} open, want one?`,
+    `Hola ${name}, ${pet ? `a ${pet} ya le toca su ${job}.` : `ya casi es hora de tu siguiente ${job}.`} Tengo libre el ${a} o el ${b}${mornings ? ' en la mañana' : ''}, ¿te aparto uno?`,
+  );
 }
 
 export function winBackText(customer: Customer, sender: string, business: string) {
   const pet = petName(customer.note);
-  const since = pet ? ` since I’ve seen ${pet}` : '';
-  const sorry = /late|review/i.test(customer.note ?? '') ? ' I’d love a chance to do better than last time.' : '';
-  return `Hi ${firstName(customer.name)}, it’s ${sender} from ${business}. It’s been a while${since}.${sorry} Want me to hold a spot for you this month?`;
+  const sorry = /late|review|tarde|reseña/i.test(customer.note ?? '');
+  const name = firstName(customer.name);
+  return tr(
+    `Hi ${name}, it’s ${sender} from ${business}. It’s been a while${pet ? ` since I’ve seen ${pet}` : ''}.${sorry ? ' I’d love a chance to do better than last time.' : ''} Want me to hold a spot for you this month?`,
+    `Hola ${name}, soy ${sender} de ${business}. Hace tiempo que no ${pet ? `veo a ${pet}` : 'nos vemos'}.${sorry ? ' Me encantaría la oportunidad de hacerlo mejor que la última vez.' : ''} ¿Te aparto un lugar este mes?`,
+  );
 }
 
 export const preparedText = (r: Rhythm, sender: string, business: string, job: string) =>

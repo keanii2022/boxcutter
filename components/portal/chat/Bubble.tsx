@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { haptic } from '../ui';
 import { Icon } from '../Icon';
 import type { ChatMessage } from '@/lib/portal/types';
+import { useLang } from '@/lib/portal/lang';
 import styles from './Chat.module.css';
 
 const LONG_PRESS_MS = 420;
@@ -21,6 +22,7 @@ async function copyText(text: string) {
 
 export function Bubble({ message, last, fresh, onCopied }: { message: ChatMessage; last: boolean; fresh: boolean; onCopied: (ok: boolean) => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { tx } = useLang();
   const [menuByKeyboard, setMenuByKeyboard] = useState(false);
   const [menuBelow, setMenuBelow] = useState(false);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -55,7 +57,7 @@ export function Bubble({ message, last, fresh, onCopied }: { message: ChatMessag
     ? {
         tabIndex: 0,
         'aria-haspopup': 'menu' as const,
-        'aria-label': `Jack: ${message.text}. Press Enter for options.`,
+        'aria-label': tx(`Jack: ${message.text}. Press Enter for options.`, `Jack: ${message.text}. Presiona Enter para ver opciones.`),
         onPointerDown: (e: React.PointerEvent) => {
           if (e.pointerType === 'mouse' && e.button !== 0) return;
           // Don't steal focus from the composer: the keyboard dropping mid-press moves the layout under the finger.
@@ -80,7 +82,7 @@ export function Bubble({ message, last, fresh, onCopied }: { message: ChatMessag
           {/* Focus only moves for keyboard users; on a phone it would drop the keyboard mid-press. */}
           <button type="button" role="menuitem" autoFocus={menuByKeyboard} onPointerDown={(e) => e.preventDefault()} onClick={copy}>
             <Icon name="copy" size={16} />
-            Copy
+            {tx('Copy', 'Copiar')}
           </button>
         </div>
       )}

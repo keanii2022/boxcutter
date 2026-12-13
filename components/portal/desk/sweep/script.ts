@@ -2,6 +2,7 @@
 // Both the 3D scene and the counters read the same schedule against one shared clock, so they never drift apart.
 import { accountInfo } from '@/lib/portal/catalog';
 import { SWEEP_RANGES } from '@/lib/portal/desk/sweep';
+import { localeOf, tr } from '@/lib/portal/lang';
 import type { AccountId, Sweep, SweepRange } from '@/lib/portal/types';
 
 export type FoundKey = keyof Sweep['found'];
@@ -69,7 +70,11 @@ export const slotOf = (sourceIndex: number) => {
   return { side: (slot % 2 === 0 ? -1 : 1) as -1 | 1, row: Math.floor(slot / 2) };
 };
 
-const shortLabel = (id: AccountId) => (id === 'google-calendar' ? 'your calendar' : id === 'google-business' ? 'your Google reviews' : id === 'spreadsheet' ? 'your sheet' : accountInfo(id).label);
+const shortLabel = (id: AccountId) =>
+  id === 'google-calendar' ? tr('your calendar', 'tu calendario')
+  : id === 'google-business' ? tr('your Google reviews', 'tus reseñas de Google')
+  : id === 'spreadsheet' ? tr('your sheet', 'tu hoja de cálculo')
+  : accountInfo(id).label;
 
 function readingDates(range: SweepRange, count: number) {
   const years = SWEEP_RANGES.find((r) => r.id === range)!.years;
@@ -77,7 +82,7 @@ function readingDates(range: SweepRange, count: number) {
   const start = now - years * 365 * 86_400_000;
   return Array.from({ length: count }, (_, i) => {
     const d = new Date(start + ((now - start) * i) / Math.max(1, count - 1));
-    return years <= 1 ? d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : String(d.getFullYear());
+    return years <= 1 ? d.toLocaleDateString(localeOf(), { month: 'long', year: 'numeric' }) : String(d.getFullYear());
   });
 }
 
@@ -110,18 +115,23 @@ export function buildScript(sources: AccountId[], range: SweepRange, found: Swee
   // Four reading lines and up to five finds keeps each line on screen long enough to read (about 1.3s).
   const readCount = 4;
   const dates = readingDates(range, readCount);
-  const reading = dates.map((date, i) => `Reading ${shortLabel(streams[i % Math.max(1, streams.length)] ?? 'gmail')}, ${date}...`);
+  const reading = dates.map((date, i) => {
+    const what = shortLabel(streams[i % Math.max(1, streams.length)] ?? 'gmail');
+    return tr(`Reading ${what}, ${date}...`, `Leyendo ${what}, ${date}...`);
+  });
   const has = (...ids: AccountId[]) => ids.some((id) => sources.includes(id));
   const noticed: string[] = [
-    has('gmail', 'outlook') && 'Sam Whitaker asked for a quote and never heard back',
-    has('quickbooks') && 'Tom Okafor still owes $120',
-    has('google-business') && 'Dev Patel left you 5 stars',
-    has('google-calendar') && 'Rosa Alvarez is overdue, usually every 6 weeks',
-    has('instagram') && 'Grace Kim found you on Instagram',
-    has('square') && 'Priya Nair always tips',
+    has('gmail', 'outlook') && tr('Sam Whitaker asked for a quote and never heard back', 'Sam Whitaker pidió una cotización y nadie le respondió'),
+    has('quickbooks') && tr('Tom Okafor still owes $120', 'Tom Okafor todavía debe $120'),
+    has('google-business') && tr('Dev Patel left you 5 stars', 'Dev Patel te dejó 5 estrellas'),
+    has('google-calendar') && tr('Rosa Alvarez is overdue, usually every 6 weeks', 'Rosa Alvarez ya se pasó, suele venir cada 6 semanas'),
+    has('instagram') && tr('Grace Kim found you on Instagram', 'Grace Kim te encontró en Instagram'),
+    has('square') && tr('Priya Nair always tips', 'Priya Nair siempre deja propina'),
   ].filter((x): x is string => Boolean(x)).slice(0, 4);
   // The headline find goes last, when the counter has caught up with it.
-  if (has('google-calendar', 'square') && found.regulars > 0) noticed.push(`Found ${found.regulars} people who book on a schedule`);
+  if (has('google-calendar', 'square') && found.regulars > 0) noticed.push(found.regulars === 1
+      ? tr('Found 1 person who books on a schedule', 'Encontré 1 persona que reserva con regularidad')
+      : tr(`Found ${found.regulars} people who book on a schedule`, `Encontré ${found.regulars} personas que reservan con regularidad`));
   const texts: string[] = [];
   for (let i = 0; i < Math.max(reading.length, noticed.length); i++) {
     if (reading[i]) texts.push(reading[i]);
@@ -129,7 +139,7 @@ export function buildScript(sources: AccountId[], range: SweepRange, found: Swee
   }
   const span = SORT_SECONDS - 1.2;
   const lines: SweepLine[] = texts.map((text, i) => ({ at: (span * i) / texts.length, text }));
-  lines.push({ at: SORT_SECONDS - 0.9, text: 'Sorting the last few...' });
+  lines.push({ at: SORT_SECONDS - 0.9, text: tr('Sorting the last few...', 'Ordenando los últimos...') });
 
   return { items, lines, perKey };
 }
