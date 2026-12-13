@@ -1,9 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../Icon';
-import { Button, PageHeader, Row, Section, haptic, useToast } from '../ui';
+import { Button, PageHeader, Row, Section, Switch, haptic, useToast } from '../ui';
+import { ambientOn, setAmbientOn, setSoundOn, soundOn } from '../desk/shelf/sfx';
 import { usePortal } from '@/lib/portal/store';
 import { cyclePrice, money, planPrice } from '@/lib/portal/pricing';
 import type { Cycle, PlanId } from '@/lib/portal/types';
@@ -32,6 +33,13 @@ export function Account() {
   // Only the sample business gets a wipe button; a real owner never sees it.
   const isDemo = user?.email === DEMO_EMAIL;
   const [confirmReset, setConfirmReset] = useState(false);
+  const [sounds, setSounds] = useState(true);
+  const [music, setMusic] = useState(true);
+  useEffect(() => {
+    // Saved on this phone only, so read after mount; the server renders the defaults.
+    const id = window.requestAnimationFrame(() => { setSounds(soundOn()); setMusic(ambientOn()); });
+    return () => window.cancelAnimationFrame(id);
+  }, []);
   const owner = state.onboarding.signedName ?? user?.firstName ?? '';
   const business = user?.business ?? tx('Your business', 'Tu negocio');
   const connected = state.connections.filter((c) => c.status === 'connected').length;
@@ -73,6 +81,10 @@ export function Account() {
             end={lang === 'es' ? 'Español' : 'English'}
             chevron
           />
+          <Row icon="bell" title={tx('Sounds', 'Sonidos')} end={<Switch on={sounds} label={tx('Sounds', 'Sonidos')} onChange={(on) => { setSounds(on); setSoundOn(on); }} />} />
+          {sounds && (
+            <Row icon="sparkle" title={tx('Background music', 'Música de fondo')} sub={tx('A soft tune while you work', 'Una melodía suave mientras trabajas')} end={<Switch on={music} label={tx('Background music', 'Música de fondo')} onChange={(on) => { setMusic(on); setAmbientOn(on); }} />} />
+          )}
         </div>
       </Section>
 

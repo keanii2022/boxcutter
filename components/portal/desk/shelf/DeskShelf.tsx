@@ -199,7 +199,7 @@ export function DeskShelf() {
   };
 
   return (
-    <main className={`p-screen ${styles.desk}`}>
+    <main className={`p-screen ${styles.desk}`} data-own-sound>
       <div className={styles.head}>
         <div>
           <h1 className="p-title">{tx('Jack’s desk', 'El escritorio de Jack')}</h1>

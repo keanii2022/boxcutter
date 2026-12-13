@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { DeskBase } from '@/components/portal/desk/DeskBase';
 import { Icon } from '@/components/portal/Icon';
 import { haptic, ToastProvider } from '@/components/portal/ui';
+import { HubSounds } from '@/components/portal/sound/HubSounds';
 import { useLang } from '@/lib/portal/lang';
 import { PortalProvider } from '@/lib/portal/store';
 import { blankToolsState, TOOLS_KEY } from '@/lib/portal/tools/publicTools';
@@ -29,6 +30,7 @@ export function ToolsShell({ children }: { children: ReactNode }) {
             </div>
           </header>
           {children}
+          <HubSounds />
         </DeskBase>
       </ToastProvider>
     </PortalProvider>

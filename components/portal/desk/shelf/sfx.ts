@@ -7,6 +7,10 @@ const KEY = 'bc-desk-sound';
 let ctx: AudioContext | null = null;
 let out: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
+// Where tone() and hiss() send their sound: the desk's level, or the louder bus for the app's little UI sounds.
+let target: AudioNode | null = null;
+let uiBus: GainNode | null = null;
+const UI_LEVEL = 1.8;
 let listening = false;
 
 export const soundOn = () => {
@@ -21,6 +25,26 @@ export function setSoundOn(on: boolean) {
   try {
     localStorage.setItem(KEY, on ? 'on' : 'off');
   } catch {}
+  if (on) startAmbient();
+  else stopAmbient();
+}
+
+const AMBIENT_KEY = 'bc-hub-ambient';
+
+export const ambientOn = () => {
+  try {
+    return localStorage.getItem(AMBIENT_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+};
+
+export function setAmbientOn(on: boolean) {
+  try {
+    localStorage.setItem(AMBIENT_KEY, on ? 'on' : 'off');
+  } catch {}
+  if (on) startAmbient();
+  else stopAmbient();
 }
 
 let stale = false;
@@ -34,7 +58,11 @@ export function markSfxStale() {
 // and sometimes reports "running" afterwards while playing nothing. Rebuilding it inside the next tap is the only
 // reliable way back, and any tap on the page may resume it.
 function listenForInterruptions() {
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stale = true; });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    stale = true;
+    stopAmbient(0.2);
+  });
   const wake = () => { if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {}); };
   document.addEventListener('touchend', wake, { capture: true, passive: true });
   document.addEventListener('click', wake, { capture: true });
@@ -63,7 +91,20 @@ function audio(): AudioContext | null {
     if (!listening) { listening = true; listenForInterruptions(); }
   }
   if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+  target = out;
   return ctx;
+}
+
+function ui(): AudioContext | null {
+  const c = audio();
+  if (!c) return null;
+  if (!uiBus || uiBus.context !== c) {
+    uiBus = c.createGain();
+    uiBus.gain.value = UI_LEVEL;
+    uiBus.connect(out!);
+  }
+  target = uiBus;
+  return c;
 }
 
 interface Tone {
@@ -85,7 +126,7 @@ function tone(c: AudioContext, { f, to, at = 0, dur, gain, type = 'sine' }: Tone
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(out!);
+  o.connect(g).connect(target!);
   o.start(t);
   o.stop(t + dur + 0.02);
 }
@@ -120,7 +161,7 @@ function hiss(c: AudioContext, { at = 0, dur, gain, freq, to, q = 1, type = 'ban
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + swell);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(fl).connect(g).connect(out!);
+  src.connect(fl).connect(g).connect(target!);
   src.start(t, Math.random() * 0.5);
   src.stop(t + dur + 0.02);
 }
@@ -202,3 +243,237 @@ export const sfx = {
     tone(c, { f: 990, at: 0.07, dur: 0.12, gain: 0.08 });
   },
 };
+
+// ---------- Little sounds for the rest of the app ----------
+// A soft marimba-ish note: a sine with a quiet octave on top, quick to fade.
+function mallet(c: AudioContext, f: number, at = 0, gain = 0.09, dur = 0.22) {
+  tone(c, { f, at, dur, gain });
+  tone(c, { f: f * 2, at, dur: dur * 0.5, gain: gain * 0.28 });
+}
+
+/** A water-drop "plip": a sine that bends up as it fades. */
+function plip(c: AudioContext, f: number, at = 0, gain = 0.07) {
+  tone(c, { f, to: f * 1.6, at, dur: 0.07, gain });
+}
+
+// Tabs, left to right, climb a pentatonic so each has its own note.
+const TAB_NOTES = [784, 880, 1047, 1175, 1319];
+const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+
+export const uiSfx = {
+  /** Any ordinary button or link. Pitch drifts a little so a run of taps doesn't sound like a machine. */
+  tap() {
+    const c = ui();
+    if (c) plip(c, pick([620, 660, 700, 740]), 0, 0.06);
+  },
+  /** Main buttons: a rounder two-note boop. */
+  boop() {
+    const c = ui();
+    if (!c) return;
+    tone(c, { f: 392, to: 523, dur: 0.09, gain: 0.08 });
+    mallet(c, 1047, 0.07, 0.07, 0.26);
+  },
+  tab(index: number) {
+    const c = ui();
+    if (!c) return;
+    const f = TAB_NOTES[Math.min(index, TAB_NOTES.length - 1)];
+    mallet(c, f * 0.75, 0, 0.06, 0.12);
+    mallet(c, f, 0.06, 0.08, 0.24);
+  },
+  /** Chips and pick tiles: a pop that goes up when picked, down when unpicked. */
+  pop(picked: boolean) {
+    const c = ui();
+    if (!c) return;
+    if (picked) tone(c, { f: 560, to: 1180, dur: 0.08, gain: 0.08 });
+    else tone(c, { f: 900, to: 480, dur: 0.08, gain: 0.06 });
+    hiss(c, { dur: 0.012, gain: 0.03, freq: 5000, type: 'highpass' });
+  },
+  switchTo(on: boolean) {
+    const c = ui();
+    if (!c) return;
+    if (on) { plip(c, 660, 0, 0.06); plip(c, 990, 0.07, 0.07); }
+    else { tone(c, { f: 740, to: 440, dur: 0.1, gain: 0.06 }); }
+  },
+  sheetUp() {
+    const c = ui();
+    if (!c) return;
+    hiss(c, { dur: 0.26, gain: 0.04, freq: 700, to: 2400, q: 1.1, swell: 0.14 });
+    tone(c, { f: 330, to: 660, dur: 0.18, gain: 0.05 });
+    mallet(c, 1319, 0.16, 0.045, 0.3);
+  },
+  sheetDown() {
+    const c = ui();
+    if (!c) return;
+    hiss(c, { dur: 0.22, gain: 0.03, freq: 2000, to: 600, q: 1.1, swell: 0.05 });
+    tone(c, { f: 620, to: 310, dur: 0.16, gain: 0.04 });
+  },
+  /** Something got done (the toast that follows approving, sending, saving): a tiny happy chime. */
+  done() {
+    const c = ui();
+    if (!c) return;
+    [1047, 1319, 1568].forEach((f, i) => mallet(c, f, 0.05 + i * 0.07, 0.05, 0.3));
+  },
+  sent() {
+    const c = ui();
+    if (!c) return;
+    hiss(c, { dur: 0.16, gain: 0.05, freq: 1200, to: 4200, q: 1.4, swell: 0.05 });
+    plip(c, 880, 0.08, 0.06);
+  },
+  /** A message from Jack lands. */
+  received() {
+    const c = ui();
+    if (!c) return;
+    mallet(c, 1175, 0, 0.06, 0.22);
+    mallet(c, 1568, 0.09, 0.06, 0.34);
+  },
+};
+
+// ---------- Background: "the hub" ----------
+// A warm, slow room tone so the app feels lived-in: a soft four-chord pad that drifts every ~10s,
+// with a music-box note now and then drifting through an echo. Everything sits above ~170 Hz because
+// phone speakers lose the low end. The site's box hum is a drone; this one moves, so it reads as music.
+const CHORDS = [
+  [174.61, 220, 261.63, 329.63, 392], // Fmaj9
+  [146.83 * 2, 220, 261.63, 349.23, 440], // Dm9 voiced up
+  [233.08, 293.66, 349.23, 440, 523.25], // Bbmaj7
+  [196, 261.63, 329.63, 392, 440], // C6/9 over G
+];
+// Music-box notes: F major pentatonic, two octaves up.
+const BELLS = [698.46, 783.99, 880, 1046.5, 1174.66, 1396.91, 1567.98, 1760];
+const CHORD_SECONDS = 10;
+const AMBIENT_LEVEL = 0.6;
+
+interface Ambient {
+  c: AudioContext;
+  bus: GainNode;
+  echo: GainNode;
+  chordTimer: number;
+  bellTimer: number;
+  voices: { osc: OscillatorNode[]; gain: GainNode }[];
+  step: number;
+}
+let amb: Ambient | null = null;
+
+function padChord(a: Ambient) {
+  const { c, bus } = a;
+  const t = c.currentTime;
+  const notes = CHORDS[a.step % CHORDS.length];
+  a.step++;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.11, t + 3.5);
+  gain.connect(bus);
+  const osc: OscillatorNode[] = [];
+  notes.forEach((f, i) => {
+    // Two voices a few cents apart per note give a slow chorus shimmer.
+    [-4, 4].forEach((cents) => {
+      const o = c.createOscillator();
+      o.type = i === 0 ? 'sine' : 'triangle';
+      o.frequency.value = f;
+      o.detune.value = cents;
+      const g = c.createGain();
+      g.gain.value = i === 0 ? 0.5 : 0.22;
+      o.connect(g).connect(gain);
+      o.start(t);
+      osc.push(o);
+    });
+  });
+  const old = a.voices.shift();
+  if (old) {
+    old.gain.gain.cancelScheduledValues(t);
+    old.gain.gain.setValueAtTime(Math.max(old.gain.gain.value, 0.0001), t);
+    old.gain.gain.exponentialRampToValueAtTime(0.0001, t + 4.5);
+    old.osc.forEach((o) => o.stop(t + 4.6));
+  }
+  a.voices.push({ osc, gain });
+}
+
+function bell(a: Ambient) {
+  const { c, bus, echo } = a;
+  const t = c.currentTime + 0.05;
+  const f = pick(BELLS);
+  [[f, 0.05, 1.6], [f * 3, 0.012, 0.5], [f * 4.2, 0.006, 0.25]].forEach(([hz, peak, len]) => {
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.frequency.value = hz;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g);
+    g.connect(bus);
+    g.connect(echo);
+    o.start(t);
+    o.stop(t + len + 0.05);
+  });
+}
+
+function scheduleBell(a: Ambient) {
+  a.bellTimer = window.setTimeout(() => {
+    if (amb !== a) return;
+    bell(a);
+    scheduleBell(a);
+  }, 2600 + Math.random() * 5200);
+}
+
+/** Starts the room tone if it's wanted and allowed; call from inside a tap. Safe to call on every tap. */
+export function startAmbient() {
+  if (!soundOn() || !ambientOn() || typeof document === 'undefined' || document.hidden) return;
+  const c = audio();
+  if (!c) return;
+  if (amb?.c === c) return;
+  if (amb) stopAmbient(0);
+  const t = c.currentTime;
+  const bus = c.createGain();
+  bus.gain.setValueAtTime(0.0001, t);
+  bus.gain.exponentialRampToValueAtTime(AMBIENT_LEVEL, t + 4);
+  // A slow filter sweep keeps the pad breathing instead of sitting still.
+  const warm = c.createBiquadFilter();
+  warm.type = 'lowpass';
+  warm.frequency.value = 1100;
+  warm.Q.value = 0.7;
+  const lfo = c.createOscillator();
+  const lfoDepth = c.createGain();
+  lfo.frequency.value = 0.05;
+  lfoDepth.gain.value = 450;
+  lfo.connect(lfoDepth).connect(warm.frequency);
+  lfo.start();
+  bus.connect(warm).connect(out!);
+  // The echo: a soft, darkening repeat for the music-box notes only.
+  const echo = c.createGain();
+  echo.gain.value = 0.5;
+  const delay = c.createDelay(1);
+  delay.delayTime.value = 0.38;
+  const feedback = c.createGain();
+  feedback.gain.value = 0.38;
+  const dark = c.createBiquadFilter();
+  dark.type = 'lowpass';
+  dark.frequency.value = 2400;
+  echo.connect(delay).connect(dark).connect(feedback).connect(delay);
+  dark.connect(warm);
+  const a: Ambient = { c, bus, echo, chordTimer: 0, bellTimer: 0, voices: [], step: Math.floor(Math.random() * CHORDS.length) };
+  amb = a;
+  padChord(a);
+  a.chordTimer = window.setInterval(() => padChord(a), CHORD_SECONDS * 1000);
+  scheduleBell(a);
+}
+
+export function stopAmbient(fade = 1.2) {
+  const a = amb;
+  if (!a) return;
+  amb = null;
+  window.clearInterval(a.chordTimer);
+  window.clearTimeout(a.bellTimer);
+  const t = a.c.currentTime;
+  try {
+    a.bus.gain.cancelScheduledValues(t);
+    a.bus.gain.setValueAtTime(Math.max(a.bus.gain.value, 0.0001), t);
+    a.bus.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(fade, 0.02));
+    a.voices.forEach((v) => v.osc.forEach((o) => o.stop(t + fade + 0.1)));
+  } catch {}
+}
+
+/** For the hub's tap listener: browsers only start audio inside a tap, so every tap (re)starts the room
+ * tone if it isn't playing: the first visit, after the lock screen, after the mic took the audio. */
+export function wakeAmbient() {
+  if (!amb || amb.c !== ctx || amb.c.state !== 'running') startAmbient();
+}

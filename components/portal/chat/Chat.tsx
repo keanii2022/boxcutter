@@ -8,6 +8,7 @@ import { Icon } from '../Icon';
 import { SupportSheet } from '../support/SupportSheet';
 import { Bubble } from './Bubble';
 import { Composer } from './Composer';
+import { uiSfx } from '../desk/shelf/sfx';
 import { DAILY_LIMIT, jackReply, quickReplies, typingMs, type JackReply, type Pending } from './mockJack';
 import { both, localeOf, tr, useLang } from '@/lib/portal/lang';
 import styles from './Chat.module.css';
@@ -110,6 +111,7 @@ export function Chat() {
       setTyping(true);
       const timer = setTimeout(() => {
         inFlight.current = null;
+        uiSfx.received();
         deliverRef.current(reply);
         setPending(reply.pending);
         setTyping(queue.current.length > 0);
@@ -135,6 +137,7 @@ export function Chat() {
 
   const say = (text: string) => {
     if (left <= 0) return;
+    uiSfx.sent();
     update((s) => ({ ...s, chat: [...s.chat, { id: newId(), from: 'you', text, at: nowIso() }] }));
     queue.current.push(text);
     pump();

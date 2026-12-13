@@ -10,6 +10,7 @@ import { useLang } from '@/lib/portal/lang';
 import { Icon } from './Icon';
 import { haptic } from './ui';
 import { SupportSheet } from './support/SupportSheet';
+import { HubSounds } from './sound/HubSounds';
 import type { IconName } from '@/lib/portal/types';
 
 const TABS: { href: string; label: string; es: string; icon: IconName }[] = [
@@ -71,6 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
 
       <SupportSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <HubSounds />
     </>
   );
 }
