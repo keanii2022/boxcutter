@@ -41,13 +41,18 @@ vec3 wallScreen(float tile, vec2 v, float bias) {
   vec2 vc = clamp(v, vec2(0.004, 0.002), vec2(0.996, 0.998));
   vec2 atlas = vec2((tile + vc.x) / 3.0, vc.y);
   // Only the very darkest grey is pulled down, so the app's grey cards still read like a lit phone.
-  vec3 screen = max(texture2D(uVideo, atlas, bias).rgb - 0.02, 0.0) * 1.5 * e.x * e.y;
+  vec3 screen = max(texture2D(uVideo, atlas, bias).rgb - 0.02, 0.0) * 1.3 * e.x * e.y;
   // The app screens sit back a little so the page's own words over them stay easy to read.
   screen *= mix(0.9, 1.0, smoothstep(0.78, 0.81, v.y));
   // Distance from the phone itself (not the whole tile), so the glow hugs the phone instead of lighting a flat panel.
   vec2 outside = max(max(vec2(0.07, 0.03) - v, v - vec2(0.93, 0.77)), 0.0) * vec2(1.0, 0.5625);
   vec3 blur = texture2D(uVideo, atlas, bias + 7.0).rgb;
-  vec3 spill = blur * exp(-length(outside) * 7.0) * 0.6;
+  vec3 spill = blur * exp(-length(outside) * 11.0) * 0.22;
+  // The films carry a warm halo baked in around each phone; in the room it lit the walls brown. Dim, warm
+  // pixels are that halo (the app's own darks are neutral, its orange is bright), so only they sink to black.
+  float lum = dot(screen, vec3(0.333));
+  float halo = smoothstep(0.15, 0.9, (screen.r - screen.b) / (lum + 0.03)) * (1.0 - smoothstep(0.2, 0.45, lum));
+  screen *= 1.0 - 0.85 * halo;
   // A real panel: a thin dark frame with a lit lip where it meets the glass, and a faint diagonal
   // reflection across the face.
   float inside = e.x * e.y;
@@ -77,7 +82,7 @@ vec3 roomAmbient(vec3 p, float w) {
   // A touch warm, like lamplight, but not tinted: the screens should be the only colour in the room.
   vec3 warm = dot(average, vec3(0.333)) * vec3(1.0, 0.86, 0.7);
   float nearBack = exp(-(p.z - uRoom.y) / (2.2 * w));
-  return vec3(0.007, 0.0055, 0.0045) + warm * (0.03 + 0.22 * nearBack);
+  return vec3(0.004, 0.0032, 0.0026) + warm * (0.012 + 0.09 * nearBack);
 }
 // Each screen's own light thrown onto the ceiling and floor, coloured by what it's showing right now and
 // falling off quickly away from it, like a real screen in a dark room.
@@ -121,7 +126,7 @@ vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
     float leftEdge = dot(p - leftCorner, leftNormal);
     float rightEdge = dot(p - rightCorner, rightNormal);
     float edge = min(min(leftEdge, rightEdge), p.z - uRoom.y);
-    return ambient * (0.18 + 1.6 * exp(-edge / (0.12 * w))) + castGlow(p, w);
+    return ambient * (0.18 + 1.0 * exp(-edge / (0.12 * w))) + castGlow(p, w);
   }
   // Distance from the back corner, along the wall.
   float fromCorner = tile == 0.0 ? dot(p - leftCorner, vec3(-s, 0.0, c))
@@ -146,7 +151,7 @@ vec3 roomWall(vec3 ro, vec3 rd, float bias, out float t) {
   // Warm rim light where walls meet each other and the ceiling: near-black walls, lit edges.
   float rim = exp(-fromCorner / (0.06 * w)) + exp(-(ceilingY - p.y) / (0.08 * w)) * 0.8;
   rim *= smoothstep(0.0, 0.3 * w, p.y - uRoom.w);
-  return ambient * ao + col + ambient * rim * 2.0;
+  return ambient * ao + col + ambient * rim * 1.2;
 }
 `;
 
@@ -541,7 +546,7 @@ void main() {
       float grazing = pow(1.0 - abs(rd.y), 3.0);
       // Warm light pools where the floor meets the screen walls, the same glow the ceiling seams get.
       float seamGlow = 0.15 + 1.2 * exp(-seenT * length(rd.xz) / (0.12 * uWallPanel.z));
-      vec3 gloss = roomAmbient(floorPoint, uWallPanel.z) * seamGlow + castGlow(floorPoint, uWallPanel.z) * 0.8 + seen * (0.32 + 0.6 * grazing);
+      vec3 gloss = roomAmbient(floorPoint, uWallPanel.z) * seamGlow + castGlow(floorPoint, uWallPanel.z) * 0.8 + seen * (0.22 + 0.45 * grazing);
       // The near floor sinks into the dark at the bottom of the screen.
       gloss *= smoothstep(0.0, 0.3, uv.y) * 0.7 + 0.3;
       floorCol = mix(floorCol, gloss, uVideoOn);
