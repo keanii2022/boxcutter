@@ -122,6 +122,10 @@ export function QuoteDoc({ quote, from, column, look = {} }: { quote: Quote; fro
           {detailsAt === 'bottom' && detailLine}
         </footer>
       )}
+
+      <p className={s.made}>
+        <a href="https://boxcuttersf.com" target="_blank" rel="noopener">{say('Made with Boxcutter', 'Hecho con Boxcutter')}</a>
+      </p>
     </article>
   );
 }

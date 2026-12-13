@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { QuoteDoc } from '@/components/portal/desk/quote/QuoteDoc';
 import { getLang } from '@/lib/portal/lang';
@@ -81,7 +80,6 @@ export function SharedQuoteView() {
           </p>
         )}
       </div>
-      <p className={s.made}>{say('Made with the free', 'Hecha con el')} <Link href="/tools/quote">{say('Quote maker', 'Cotizador gratis')}</Link></p>
     </main>
   );
 }
