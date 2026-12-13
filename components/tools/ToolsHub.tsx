@@ -191,9 +191,9 @@ export function ToolsHub() {
               {hasToolWork(state) ? tx("Bring my work to Jack", "Llevar mi trabajo a Jack") : tx("Meet Jack", "Conoce a Jack")}
               <Icon name="arrowRight" size={18} />
             </Link>
-            <Link href="/" className={s.jackSecondary} onClick={() => haptic()}>
+            <a href="/" className={s.jackSecondary} onClick={() => haptic()}>
               {tx("How BoxCutter works", "Cómo funciona BoxCutter")}
-            </Link>
+            </a>
           </div>
         </div>
         <JackDay

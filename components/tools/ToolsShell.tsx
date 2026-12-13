@@ -14,16 +14,24 @@ import { blankToolsState, TOOLS_KEY } from '@/lib/portal/tools/publicTools';
 export function ToolsShell({ children }: { children: ReactNode }) {
   const onHub = usePathname() === '/tools';
   const { tx } = useLang();
+  const brand = (
+    <>
+      <span className="p-brand-mark"><Icon name="box" size={16} stroke={2} /></span>
+      BoxCutter
+    </>
+  );
   return (
     <PortalProvider storageKey={TOOLS_KEY} seed={blankToolsState}>
       <ToastProvider>
         <DeskBase base="/tools">
           <header className="p-header">
             <div className="p-header-inner" style={{ maxWidth: 980 }}>
-              <Link href={onHub ? '/' : '/tools'} className="p-brand" onClick={() => haptic()}>
-                <span className="p-brand-mark"><Icon name="box" size={16} stroke={2} /></span>
-                BoxCutter
-              </Link>
+              {onHub ? (
+                // The home page is plain HTML outside the Next app: a Link would prefetch it and log a 404.
+                <a href="/" className="p-brand" onClick={() => haptic()}>{brand}</a>
+              ) : (
+                <Link href="/tools" className="p-brand" onClick={() => haptic()}>{brand}</Link>
+              )}
               <div className="p-header-actions">
                 <span className="p-status-pill" data-tools="">{tx('Free tools', 'Herramientas gratis')}</span>
               </div>
