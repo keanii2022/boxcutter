@@ -32,7 +32,7 @@ export function planPrice(id: PlanId, { founding = false } = {}): PlanPrice {
 /** The one tap question picks the hire: phone calls need Jacques; past ~15 a day Keani quotes it. */
 export function planFor(calls: CallsPerDay | undefined): PlanId | 'quote' {
   if (calls === 'packed') return 'quote';
-  if (calls === 'some' || calls === 'busy') return 'jacques';
+  if (calls === 'some' || calls === 'busy') return 'jacques'; // 'busy' only in older saved answers
   return 'jack';
 }
 

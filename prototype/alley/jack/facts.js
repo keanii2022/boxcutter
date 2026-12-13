@@ -10,7 +10,7 @@ export const PLANS = [
   {
     id: 'jack', name: 'Jack', role: 'the part-timer', monthly: [250, 250], setup: 500, phone: false,
     fits: 'a few days a week; researches your market, builds lists of people to reach, drafts your emails, posts, follow-ups and cold-call scripts, answers your texts, DMs and email, asks happy customers for reviews and keeps your Google listing up to date; everything waits for your OK; no phone line',
-    setupIncludes: ['he learns your business from a short form', 'live in about a week'],
+    setupIncludes: ['he learns your business from a short form', 'live in 5–7 business days'],
   },
   {
     id: 'jacques', name: 'Jacques', role: 'the pro', monthly: [450, 450], setup: 1000, phone: true, maxCallsPerDay: 15,
@@ -20,6 +20,7 @@ export const PLANS = [
       'his own local number, or he takes over yours',
       'connected to your calendar and booking tools',
       'you hear him on a test call before you pay setup',
+      'live in 10–15 business days, sometimes longer while the phone carriers approve texting',
       'tuned weekly for the first 30 days',
       'changes within one business day, straight from Keani',
     ],

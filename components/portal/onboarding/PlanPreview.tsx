@@ -17,8 +17,7 @@ const MORNING_TIMES = ['06:30', '07:00', '07:30', '08:00', '08:30', '09:00'];
 
 const callOptions = (): { id: CallsPerDay; label: string; line: string }[] => [
   { id: 'none', label: tr('No calls', 'Sin llamadas'), line: tr('Jack: texts, email and DMs', 'Jack: textos, correo y mensajes directos') },
-  { id: 'some', label: tr('A few a day', 'Unas cuantas al día'), line: tr('Jacques picks up', 'Jacques contesta') },
-  { id: 'busy', label: tr('Up to 15 a day', 'Hasta 15 al día'), line: tr('Jacques picks up', 'Jacques contesta') },
+  { id: 'some', label: tr('Up to 15 a day', 'Hasta 15 al día'), line: tr('Jacques picks up', 'Jacques contesta') },
   { id: 'packed', label: tr('More than 15', 'Más de 15'), line: tr('Priced with you', 'El precio lo vemos contigo') },
 ];
 
@@ -36,7 +35,8 @@ const yearFromToday = () => {
 };
 
 export function PlanPreview({ ob, set, next, gift }: StepProps) {
-  const calls = ob.callsPerDay ?? 'none';
+  // 'busy' was its own choice once and cost the same as 'some', so older saved answers show as 'some'.
+  const calls = ob.callsPerDay === 'busy' ? 'some' : ob.callsPerDay ?? 'none';
   const planId = planFor(calls);
   const quote = planId === 'quote';
   const plan = planPrice(quote ? 'jacques' : planId);
@@ -246,10 +246,10 @@ export function PlanPreview({ ob, set, next, gift }: StepProps) {
         <div className={styles.note}>
           <span className={styles.noteIcon}><Icon name="hourglass" size={22} /></span>
           <div>
-            <p className={styles.noteTitle}>{plan.phone ? tx('About a week, sometimes longer', 'Como una semana, a veces más') : tx('About a week', 'Como una semana')}</p>
+            <p className={styles.noteTitle}>{plan.phone ? tx('10–15 business days, sometimes longer', '10 a 15 días hábiles, a veces más') : tx('5–7 business days', '5 a 7 días hábiles')}</p>
             <p className={styles.noteSub}>
               {plan.phone
-                ? tx('His phone line needs a texting registration with the phone carriers. That can add a few days to a few weeks.', 'Su línea de teléfono necesita un registro de textos con las compañías telefónicas. Eso puede sumar de unos días a unas semanas.')
+                ? tx('His phone line needs a texting registration with the phone carriers. That can add 5–15 business days.', 'Su línea de teléfono necesita un registro de textos con las compañías telefónicas. Eso puede sumar de 5 a 15 días hábiles.')
                 : tx('He reads the apps you connect (read-only), learns who your clients are, then gets to work.', 'Lee las apps que conectes (solo lectura), aprende quiénes son tus clientes y se pone a trabajar.')}
             </p>
           </div>
