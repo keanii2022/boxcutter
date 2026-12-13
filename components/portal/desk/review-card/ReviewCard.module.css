@@ -46,6 +46,10 @@
 /* No download glyph in the icon set; the arrow turned down reads as one. */
 .downloadIcon svg { transform: rotate(90deg); }
 
+.printShop { margin-top: 10px; padding: 16px; border-radius: var(--p-radius); background: var(--p-surface); border: 1px solid var(--p-hairline); }
+.printShopLine { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: var(--p-text-2); }
+.printShop .actions { margin-top: 14px; }
+
 .jackLine { margin: 16px 6px 0; font-size: 13px; color: var(--p-text-3); text-align: center; }
 .outs { display: flex; justify-content: center; margin-top: 14px; }
 

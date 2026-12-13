@@ -18,10 +18,23 @@ import {
 import { shortBusiness } from '@/lib/portal/trades';
 import { CardFace } from './CardFace';
 import { cardPng } from './cardPng';
+import { cardPrintPdf } from './printPdf';
 import s from './ReviewCard.module.css';
 import { useDeskHref } from '@/components/portal/desk/DeskBase';
 
 type Step = 'link' | 'card' | 'message';
+
+// A plain Maps search: no accounts or partners to keep up, and on iPhone it opens in Maps.
+const PRINT_SHOPS_URL = 'https://www.google.com/maps/search/?api=1&query=print+shop+near+me';
+
+function saveFile(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 async function copyText(text: string) {
   try {
@@ -113,6 +126,8 @@ export function ReviewCardTool() {
     window.scrollTo({ top: 0 });
   };
 
+  const [printOpen, setPrintOpen] = useState(false);
+  const slug = words.business.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const downloading = useRef(false);
   const download = async () => {
     if (!qr || downloading.current) return;
@@ -122,14 +137,21 @@ export function ReviewCardTool() {
       toast(tx('Couldn’t make the picture. Try Print instead.', 'No se pudo hacer la imagen. Mejor prueba Imprimir.'));
       return;
     }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    const slug = words.business.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    a.download = slug ? `review-card-${slug}.png` : 'review-card.png';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveFile(blob, slug ? `review-card-${slug}.png` : 'review-card.png');
     toast(tx('Card saved', 'Tarjeta guardada'));
+  };
+
+  const downloadPdf = async () => {
+    if (!qr || downloading.current) return;
+    downloading.current = true;
+    haptic();
+    const blob = await cardPrintPdf(words, link, qr, lang).finally(() => { downloading.current = false; });
+    if (!blob) {
+      toast(tx('Couldn’t make the print file. Try Download PNG instead.', 'No se pudo hacer el archivo. Mejor prueba Descargar PNG.'));
+      return;
+    }
+    saveFile(blob, slug ? `review-cards-print-${slug}.pdf` : 'review-cards-print.pdf');
+    toast(tx('Print file saved', 'Archivo guardado'));
   };
 
   const back =
@@ -219,6 +241,31 @@ export function ReviewCardTool() {
             <Button block variant="secondary" icon="arrowRight" className={s.downloadIcon} onClick={download}>{tx('Download PNG', 'Descargar PNG')}</Button>
             <Button block variant="secondary" icon="message" onClick={() => go('message')}>{tx('Send the ask by message', 'Pedirla por mensaje')}</Button>
           </div>
+
+          <div className={s.outs}>
+            <Button variant="ghost" small icon="receipt" aria-expanded={printOpen} onClick={() => { haptic(); setPrintOpen((o) => !o); }}>
+              {tx('Get these printed', 'Mandarlas a imprimir')}
+            </Button>
+          </div>
+          {printOpen && (
+            <div className={s.printShop}>
+              <p className={s.helpTitle}>{tx('At a print shop', 'En una imprenta')}</p>
+              <p className={s.printShopLine}>
+                {tx(
+                  'Bring this file on your phone or a USB stick and say “print these on cardstock and cut them.” Eight business-size cards per sheet, with the cut marks already on it.',
+                  'Lleva este archivo en tu teléfono o una memoria USB y di “imprímanlas en cartulina y córtenlas.” Son ocho tarjetas tamaño de presentación por hoja, con las marcas de corte ya puestas.',
+                )}
+              </p>
+              <div className={s.actions}>
+                <Button block variant="secondary" icon="arrowRight" className={s.downloadIcon} onClick={downloadPdf}>
+                  {tx('Download print file (PDF)', 'Descargar archivo (PDF)')}
+                </Button>
+                <a className="p-btn p-btn--secondary" href={PRINT_SHOPS_URL} target="_blank" rel="noopener noreferrer" onClick={() => haptic()}>
+                  <Icon name="arrowRight" size={19} />{tx('Find a print shop near me', 'Buscar una imprenta cerca')}
+                </a>
+              </div>
+            </div>
+          )}
 
           <p className={s.jackLine}>{jackLine(tx, visit, person)}</p>
 
