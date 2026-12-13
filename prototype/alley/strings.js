@@ -213,6 +213,8 @@ const es = {
   'corner.brand': 'CortaCajas',
   'foot.else': 'Qué más hago →',
   'foot.tools': 'Herramientas gratis',
+  'foot.privacy': 'Privacidad',
+  'foot.terms': 'Términos',
   'top.portal': 'Entrar', 'top.portalLabel': 'Acceso para clientes',
   // The small-business corner
   'corner.back': 'Volver',

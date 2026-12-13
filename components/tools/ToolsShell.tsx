@@ -10,6 +10,7 @@ import { HubSounds } from '@/components/portal/sound/HubSounds';
 import { useLang } from '@/lib/portal/lang';
 import { PortalProvider } from '@/lib/portal/store';
 import { blankToolsState, TOOLS_KEY } from '@/lib/portal/tools/publicTools';
+import { LegalLinks } from './LegalLinks';
 
 export function ToolsShell({ children }: { children: ReactNode }) {
   const onHub = usePathname() === '/tools';
@@ -38,6 +39,7 @@ export function ToolsShell({ children }: { children: ReactNode }) {
             </div>
           </header>
           {children}
+          <LegalLinks />
           <HubSounds />
         </DeskBase>
       </ToastProvider>
