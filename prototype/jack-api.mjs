@@ -75,7 +75,11 @@ The visitor is on the Spanish version of the site. Reply in natural, casual Lati
 
 // Usage limits live in memory: on the live site each server instance keeps its own count, so they
 // slow a script down rather than stop it. The real cap is the monthly spend limit in the Anthropic console.
-export function createJackApi({ env = process.env, saveRecord, log = console.log } = {}) {
+// meter (optional, live site): books each message in the database so the caps hold across server
+// instances, and logs what it cost. claim(ip) gives a ticket, null when over a cap, undefined when
+// the database is down (the in-memory caps still apply).
+/** @param {{ env?: NodeJS.ProcessEnv, saveRecord?: Function, log?: typeof console.log, meter?: { claim: (ip: string) => Promise<number | null | undefined>, record: (ticket: number, usage: object) => Promise<void>, release: (ticket: number) => Promise<void> } }} [options] */
+export function createJackApi({ env = process.env, saveRecord, log = console.log, meter } = {}) {
   const client = env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }) : null;
   const leadMail = createLeadMail({
     apiKey: env.RESEND_API_KEY,
@@ -118,54 +122,63 @@ export function createJackApi({ env = process.env, saveRecord, log = console.log
     if (now - (usage.lastAt.get(ip) ?? 0) < MIN_GAP_MS) return [200, { text: lines.slow }];
     usage.lastAt.set(ip, now);
     if (!countMessage(ip)) return [200, { text: starting ? lines.starterLong : lines.long, book: true }];
+    const ticket = meter ? await meter.claim(ip) : undefined;
+    if (ticket === null) return [200, { text: starting ? lines.starterLong : lines.long, book: true }];
 
     const reply = { text: '' };
     const conversation = [...messages];
-    for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-      const result = await client.messages.create({
-        model: MODEL,
-        max_tokens: MAX_TOKENS,
-        output_config: { effort: 'low' },
-        system: systemBlocks(starting, body.lang),
-        tools: TOOLS,
-        messages: conversation,
-        // Caches the growing conversation, so each tool round and the visitor's next message reread it cheaply.
-        cache_control: { type: 'ephemeral' },
-      });
-      const { cache_read_input_tokens: cacheRead = 0, cache_creation_input_tokens: cacheWrite = 0, input_tokens: fresh = 0 } = result.usage ?? {};
-      log(`[jack] tokens · cache read ${cacheRead} · cache write ${cacheWrite} · uncached ${fresh}`);
-      if (result.stop_reason === 'refusal') return [200, { text: lines.refusal, book: true }];
+    const spent = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+    try {
+      for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+        const result = await client.messages.create({
+          model: MODEL,
+          max_tokens: MAX_TOKENS,
+          output_config: { effort: 'low' },
+          system: systemBlocks(starting, body.lang),
+          tools: TOOLS,
+          messages: conversation,
+          // Caches the growing conversation, so each tool round and the visitor's next message reread it cheaply.
+          cache_control: { type: 'ephemeral' },
+        });
+        const { cache_read_input_tokens: cacheRead = 0, cache_creation_input_tokens: cacheWrite = 0, input_tokens: fresh = 0, output_tokens: out = 0 } = result.usage ?? {};
+        Object.assign(spent, { input_tokens: spent.input_tokens + fresh, output_tokens: spent.output_tokens + out, cache_creation_input_tokens: spent.cache_creation_input_tokens + (cacheWrite ?? 0), cache_read_input_tokens: spent.cache_read_input_tokens + (cacheRead ?? 0) });
+        log(`[jack] tokens · cache read ${cacheRead} · cache write ${cacheWrite} · uncached ${fresh}`);
+        if (result.stop_reason === 'refusal') return [200, { text: lines.refusal, book: true }];
 
-      const text = result.content.filter((block) => block.type === 'text').map((block) => block.text).join(' ').trim();
-      if (text) reply.text = reply.text ? `${reply.text} ${text}` : text;
-      const toolCalls = result.content.filter((block) => block.type === 'tool_use');
-      if (result.stop_reason !== 'tool_use' || toolCalls.length === 0) break;
+        const text = result.content.filter((block) => block.type === 'text').map((block) => block.text).join(' ').trim();
+        if (text) reply.text = reply.text ? `${reply.text} ${text}` : text;
+        const toolCalls = result.content.filter((block) => block.type === 'tool_use');
+        if (result.stop_reason !== 'tool_use' || toolCalls.length === 0) break;
 
-      conversation.push({ role: 'assistant', content: result.content });
-      const toolResults = toolCalls.map((call) => {
-        if (call.name === 'estimate') {
-          reply.estimate = estimate(call.input);
-          return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(reply.estimate) };
-        }
-        if (call.name === 'strike') {
-          const strikes = (usage.strikes.get(chatId) ?? 0) + 1;
-          usage.strikes.set(chatId, strikes);
-          console.log(`[jack] strike ${strikes} · ${String(call.input.reason || '').slice(0, 120)}`);
-          if (strikes >= STRIKES_TO_LOCK) {
-            reply.locked = true;
-            if (name) usage.lockedNames.set(ip, name);
+        conversation.push({ role: 'assistant', content: result.content });
+        const toolResults = toolCalls.map((call) => {
+          if (call.name === 'estimate') {
+            reply.estimate = estimate(call.input);
+            return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(reply.estimate) };
           }
-          return { type: 'tool_result', tool_use_id: call.id, content: strikes >= STRIKES_TO_LOCK ? 'Second strike: the chat is closing. Say nothing more.' : 'First strike noted. Steer back to their business in one friendly line.' };
-        }
-        if (call.name === 'offer_booking') {
-          reply.book = true;
-          reply.summary = String(call.input.summary || '').slice(0, 200);
-          return { type: 'tool_result', tool_use_id: call.id, content: 'The booking form is now showing under your message. Say one short line to hand off.' };
-        }
-        return { type: 'tool_result', tool_use_id: call.id, content: 'Unknown tool', is_error: true };
-      });
-      if (reply.locked || (reply.book && reply.text)) break;
-      conversation.push({ role: 'user', content: toolResults });
+          if (call.name === 'strike') {
+            const strikes = (usage.strikes.get(chatId) ?? 0) + 1;
+            usage.strikes.set(chatId, strikes);
+            console.log(`[jack] strike ${strikes} · ${String(call.input.reason || '').slice(0, 120)}`);
+            if (strikes >= STRIKES_TO_LOCK) {
+              reply.locked = true;
+              if (name) usage.lockedNames.set(ip, name);
+            }
+            return { type: 'tool_result', tool_use_id: call.id, content: strikes >= STRIKES_TO_LOCK ? 'Second strike: the chat is closing. Say nothing more.' : 'First strike noted. Steer back to their business in one friendly line.' };
+          }
+          if (call.name === 'offer_booking') {
+            reply.book = true;
+            reply.summary = String(call.input.summary || '').slice(0, 200);
+            return { type: 'tool_result', tool_use_id: call.id, content: 'The booking form is now showing under your message. Say one short line to hand off.' };
+          }
+          return { type: 'tool_result', tool_use_id: call.id, content: 'Unknown tool', is_error: true };
+        });
+        if (reply.locked || (reply.book && reply.text)) break;
+        conversation.push({ role: 'user', content: toolResults });
+      }
+    } finally {
+      // A model call that failed before answering gives the message back to the visitor's cap.
+      if (ticket) await (spent.output_tokens ? meter.record(ticket, spent) : meter.release(ticket));
     }
     if (reply.locked) return [200, { text: lines.locked, book: true, locked: true }];
     if (SELF_WORDS.test(reply.text)) reply.text = lines.selfCheck;
