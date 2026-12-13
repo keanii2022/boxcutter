@@ -1,5 +1,6 @@
 'use client';
 
+import type { Session } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { usePortal } from '@/lib/portal/store';
@@ -7,6 +8,7 @@ import { both, tr, useLang } from '@/lib/portal/lang';
 import { auth, realSignIn, signedInAs, startSignupEmails } from '@/lib/portal/auth';
 import { demoState, freshClient } from '@/lib/portal/seed';
 import { carryToolsInto } from '@/lib/portal/tools/publicTools';
+import { watchGoogleReturn } from '@/lib/portal/googleReturn';
 import { Icon } from '../Icon';
 import { Button, haptic, useToast } from '../ui';
 import { CODE_LENGTH, CodeInput } from './CodeInput';
@@ -102,13 +104,25 @@ export function SignIn() {
     // The ?code= only exists in the browser, so the spinner can't be the first render's state.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setGoogleBusy(true);
-    const { data } = auth().onAuthStateChange((event, session) => {
-      if (!session?.user || (event !== 'SIGNED_IN' && event !== 'INITIAL_SESSION')) return;
-      data.subscription.unsubscribe();
-      const who = signedInAs(session.user);
-      enter(who.email, who.firstName);
+    return watchGoogleReturn<Session>({
+      subscribe: (listener) => {
+        const { data } = auth().onAuthStateChange(listener);
+        return () => data.subscription.unsubscribe();
+      },
+      onSession: (session) => {
+        const who = signedInAs(session.user);
+        enter(who.email, who.firstName);
+      },
+      onFail: () => {
+        setGoogleBusy(false);
+        toast(tr('Google sign-in didn’t finish. Try again.', 'No se terminó de entrar con Google. Inténtalo otra vez.'));
+        // A dead ?code= would retry and fail again on every reload.
+        const rest = new URLSearchParams(window.location.search);
+        rest.delete('code');
+        const query = rest.toString();
+        router.replace(`${window.location.pathname}${query ? `?${query}` : ''}`);
+      },
     });
-    return () => data.subscription.unsubscribe();
     // Runs once, on the page Google sends them back to.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
