@@ -43,6 +43,7 @@ next-env.d.ts
 
 # internal planning notes — not meant for repo visitors
 /PLAN.md
+/ON-YOU.md
 
 # scroll-craft's own workspace: brief, fingerprint registry, build notes
 /scrollcraft/
