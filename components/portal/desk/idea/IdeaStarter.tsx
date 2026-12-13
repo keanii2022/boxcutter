@@ -2,6 +2,7 @@
 
 // Idea starter: free for anyone, built for people who signed up with just an idea.
 // An overview of three parts (what to charge, first 10 customers, launch checklist), one question per screen inside each.
+// Signed in with a confirmed email, they can get one plan built for their exact idea (IdeaBuild.tsx); it saves here too.
 // Everything saves to state.freeTools.idea as they go; the math and copy live in lib/portal/tools/idea.ts.
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +12,7 @@ import { IDEA_KIND, kindName, kindOf, type Kind } from '@/lib/portal/kinds';
 import { tr, useLang } from '@/lib/portal/lang';
 import { usePortal } from '@/lib/portal/store';
 import {
-  aVisit, askMessage, checksFor, cleanWhat, countLimits, countPeople, CUSHIONS, forPerson, formatHours, guessWhat, hasPriceLine,
+  aVisit, askMessage, checksFor, cleanWhat, countLimits, countPeople, CUSHIONS, emptyPlan, forPerson, formatHours, guessWhat, hasPriceLine,
   hoursInMinutes, MAX_PRICE, MIN_HOURS, money, parseProblem, perUnit, plural, priceFor, priceSentence, priceTooBig, readNumber,
   readPlan, slotGroups, statuses, unitOf, unitsForGoal, unitWord, withoutPriceLine, withPriceLine,
   type AskStatus, type CheckId, type IdeaPlan, type PriceResult, type Unit,
@@ -20,11 +21,17 @@ import {
 import type { IconName } from '@/lib/portal/types';
 import s from './IdeaStarter.module.css';
 import { useDeskHref } from '@/components/portal/desk/DeskBase';
+import { LimitNote } from '@/components/portal/desk/LimitNote';
+import { BuildStep, ContextStep, PitchStep, UnlockLine, useBuildAccess, type BuildAccess, type BuildEnd } from './IdeaBuild';
+import { BuiltPlanView } from './BuiltPlanView';
+import type { BuiltPlan } from './builtPlan';
 
-const STEPS = ['overview', 'what', 'hours', 'costs', 'batchCost', 'perBatch', 'minutes', 'pay', 'price', 'people', 'ask', 'checklist'] as const;
+const STEPS = ['overview', 'idea', 'context', 'build', 'what', 'hours', 'costs', 'batchCost', 'perBatch', 'minutes', 'pay', 'price', 'people', 'ask', 'checklist'] as const;
 type Step = (typeof STEPS)[number];
 
 const isStep = (v: string | null): v is Step => STEPS.includes(v as Step);
+/** Steps that lead to a built plan; once one is saved they show the overview instead. */
+const BUILD_STEPS: Step[] = ['idea', 'context', 'build'];
 
 function backOf(step: Exclude<Step, 'overview'>, product: boolean): { to: Step; label: string } {
   switch (step) {
@@ -33,6 +40,8 @@ function backOf(step: Exclude<Step, 'overview'>, product: boolean): { to: Step; 
     case 'minutes': return { to: 'perBatch', label: tr('Batch size', 'Tamaño de tanda') };
     case 'pay': return product ? { to: 'minutes', label: tr('Minutes', 'Minutos') } : { to: 'costs', label: tr('Costs', 'Costos') };
     case 'ask': return { to: 'people', label: tr('First 10', 'Primeros 10') };
+    case 'context': return { to: 'idea', label: tr('Your idea', 'Tu idea') };
+    case 'build': return { to: 'context', label: tr('About you', 'Sobre ti') };
     default: return { to: 'overview', label: tr('Idea starter', 'Arranca tu idea') };
   }
 }
@@ -55,6 +64,7 @@ export function IdeaStarter() {
   const { state, update } = usePortal();
   const toast = useToast();
   const { tx } = useLang();
+  const access = useBuildAccess();
 
   // On the sample desk the free tool still speaks as them, not as the made-up owner.
   const me = state.planRequest?.user ?? state.user;
@@ -76,7 +86,8 @@ export function IdeaStarter() {
   const firstPriceStep: Step = product ? 'batchCost' : 'hours';
 
   // A skipped idea is saved as '', so only a plan that never answered opens on the question.
-  const [step, setStep] = useState<Step>(() => (plan.what === undefined && !guess ? 'what' : 'overview'));
+  const [rawStep, setStep] = useState<Step>(() => (plan.what === undefined && !guess && !plan.pitch ? 'idea' : 'overview'));
+  const step: Step = plan.built && BUILD_STEPS.includes(rawStep) ? 'overview' : rawStep;
   // Steps this visit came through, so the on-screen back can pop history instead of stacking a new entry.
   const trail = useRef<Step[]>([]);
 
@@ -122,10 +133,13 @@ export function IdeaStarter() {
   const setPerson = (i: number, change: (p: IdeaPlan['people'][number]) => IdeaPlan['people'][number]) =>
     save((p) => ({ ...p, people: p.people.map((x, j) => (j === i ? change(x) : x)) }));
 
+  // A built plan is their one free plan, so starting over clears only the written-in parts around it.
   const startOver = () => {
     const before = state.freeTools?.idea;
-    update((st) => ({ ...st, freeTools: { ...st.freeTools, idea: undefined } }));
-    if (!guess) go('what');
+    const { built, builtDone, usedUp, pitch, context } = plan;
+    const kept = built || usedUp ? { ...emptyPlan(), what: plan.what, built, builtDone, usedUp, pitch, context } : undefined;
+    update((st) => ({ ...st, freeTools: { ...st.freeTools, idea: kept } }));
+    if (!guess && !kept) go('idea');
     toast(tx('Started over', 'Empezaste de nuevo'), {
       label: tx('Undo', 'Deshacer'),
       run: () => {
@@ -135,6 +149,40 @@ export function IdeaStarter() {
       },
     });
   };
+
+  const copy = async (text: string) => {
+    const ok = await copyText(text);
+    toast(ok ? tx('Copied', 'Copiado') : tx('Couldn’t copy. Press and hold the message to copy it.', 'No se pudo copiar. Mantén presionado el mensaje para copiarlo.'));
+  };
+
+  const savePitch = (pitch: string) => {
+    save((p) => ({ ...p, pitch }));
+    go('context');
+  };
+
+  const saveContext = (context: IdeaPlan['context']) => {
+    save((p) => ({ ...p, context }));
+    if (access === 'ready' && !plan.usedUp) go('build');
+    else goUp('overview');
+  };
+
+  const onBuilt = (built: BuiltPlan) => {
+    haptic();
+    save((p) => ({ ...p, built, builtDone: [], usedUp: true, what: p.what || cleanWhat(built.name) }));
+    goUp('overview');
+  };
+
+  // Any other end keeps the written-in plan; 'used' also shows the limit note.
+  const onBuildEnd = (end: BuildEnd) => {
+    if (end === 'used') save((p) => ({ ...p, usedUp: true }));
+    goUp('overview');
+  };
+
+  const toggleBuilt = (i: number) =>
+    save((p) => {
+      const was = p.builtDone ?? [];
+      return { ...p, builtDone: was.includes(i) ? was.filter((d) => d !== i) : [...was, i] };
+    });
 
   return (
     <main className={`p-screen ${s.screen}`}>
@@ -151,6 +199,7 @@ export function IdeaStarter() {
       {step === 'overview' && (
         <Overview
           plan={plan}
+          access={access}
           what={what}
           priceLine={price ? `${money(price.price)} ${perUnit(word)}` : null}
           checks={checks.map((c) => c.id)}
@@ -158,7 +207,19 @@ export function IdeaStarter() {
           firstName={owner}
           go={(next) => go(next === 'price' && !price ? firstPriceStep : next)}
           onStartOver={startOver}
+          onCopy={copy}
+          onToggleBuilt={toggleBuilt}
         />
+      )}
+
+      {step === 'idea' && <PitchStep initial={plan.pitch ?? ''} onSave={savePitch} />}
+
+      {step === 'context' && <ContextStep initial={plan.context} onSave={saveContext} />}
+
+      {step === 'build' && (
+        plan.pitch && plan.context && access === 'ready' && !plan.usedUp
+          ? <BuildStep pitch={plan.pitch} context={plan.context} onBuilt={onBuilt} onEnd={onBuildEnd} />
+          : <BuildBlocked access={access} onDone={() => goUp('overview')} />
       )}
 
       {step === 'what' && (
@@ -335,9 +396,19 @@ export function IdeaStarter() {
   );
 }
 
-function Overview({ plan, what, priceLine, checks, product, firstName, go, onStartOver }: {
-  plan: IdeaPlan; what: string; priceLine: string | null; checks: CheckId[]; product: boolean; firstName: string;
-  go: (s: Step) => void; onStartOver: () => void;
+/** Reached the build step without a way to build (reload, signed out, keys missing): back to the overview. */
+function BuildBlocked({ access, onDone }: { access: BuildAccess; onDone: () => void }) {
+  const done = useRef(onDone);
+  useEffect(() => { done.current = onDone; });
+  useEffect(() => {
+    if (access !== 'checking') done.current();
+  }, [access]);
+  return null;
+}
+
+function Overview({ plan, access, what, priceLine, checks, product, firstName, go, onStartOver, onCopy, onToggleBuilt }: {
+  plan: IdeaPlan; access: BuildAccess; what: string; priceLine: string | null; checks: CheckId[]; product: boolean; firstName: string;
+  go: (s: Step) => void; onStartOver: () => void; onCopy: (text: string) => void; onToggleBuilt: (i: number) => void;
 }) {
   const { tx } = useLang();
   const people = countPeople(plan);
@@ -367,20 +438,44 @@ function Overview({ plan, what, priceLine, checks, product, firstName, go, onSta
     },
   ];
   const started = priceLine !== null || people.named > 0 || plan.done.length > 0 || filled > 0;
+  const buildFrom: Step = plan.pitch && plan.context ? 'build' : plan.pitch ? 'context' : 'idea';
 
   return (
     <>
       <header className="p-page-header">
         <span className="p-eyebrow">{tx('Idea starter · Free', 'Arranca tu idea · Gratis')}</span>
         <h1 className="p-title">
-          {firstName ? tx(`${firstName}, let’s get it going`, `${firstName}, vamos a arrancar`) : tx('Let’s get it going', 'Vamos a arrancar')}
+          {plan.built
+            ? firstName ? tx(`${firstName}, here’s your plan`, `${firstName}, aquí está tu plan`) : tx('Here’s your plan', 'Aquí está tu plan')
+            : firstName ? tx(`${firstName}, let’s get it going`, `${firstName}, vamos a arrancar`) : tx('Let’s get it going', 'Vamos a arrancar')}
         </h1>
-        <p className="p-body-2">{tx('Three parts, any order. It all saves as you go.', 'Tres partes, en el orden que quieras. Todo se guarda solo.')}</p>
+        {!plan.built && <p className="p-body-2">{tx('Three parts, any order. It all saves as you go.', 'Tres partes, en el orden que quieras. Todo se guarda solo.')}</p>}
         <button type="button" className={s.idea} onClick={() => go('what')}>
           {what ? <>{tx('I’m starting', 'Estoy empezando')} <strong>{what}</strong></> : <strong>{tx('Add your idea', 'Agrega tu idea')}</strong>}
           <span aria-hidden="true">·</span> <span className={s.ideaChange}>{what ? tx('change', 'cambiar') : tx('add', 'agregar')}</span>
         </button>
       </header>
+
+      {plan.built ? (
+        <>
+          <BuiltPlanView plan={plan.built} done={plan.builtDone ?? []} onToggle={onToggleBuilt} onCopy={onCopy} onTrack={() => go('people')} />
+          <LimitNote feature="idea" />
+          <div className="p-section-head"><h2 className="p-section-title">{tx('Work it out yourself', 'Hazlo a tu manera')}</h2></div>
+        </>
+      ) : plan.usedUp ? (
+        <div className={s.buildSlot}><LimitNote feature="idea" /></div>
+      ) : access === 'signin' ? (
+        <div className={s.buildSlot}><UnlockLine /></div>
+      ) : access === 'ready' ? (
+        <button type="button" className={`${s.part} ${s.buildCard}`} onClick={() => go(buildFrom)}>
+          <span className={s.partIcon}><Icon name="sparkle" size={22} /></span>
+          <span className={s.partMain}>
+            <span className={s.partTitle}>{tx('A plan made for your exact idea', 'Un plan hecho para tu idea exacta')}</span>
+            <span className={s.partLine}>{tx('Tell us the idea and your week. One free plan, yours to keep.', 'Cuéntanos la idea y tu semana. Un plan gratis, para quedártelo.')}</span>
+          </span>
+          <Icon name="chevronRight" size={18} />
+        </button>
+      ) : null}
 
       <div className={s.parts}>
         {parts.map((part, i) => (

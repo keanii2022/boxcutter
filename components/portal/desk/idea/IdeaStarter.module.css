@@ -184,3 +184,46 @@
 .helpLine a { color: var(--p-orange-soft); font-weight: 600; }
 
 .footnote { margin: 18px 6px 0; font-size: 12px; color: var(--p-text-3); text-align: center; }
+
+/* ---------- Plan built for their idea ---------- */
+.pitch { min-height: 96px; resize: vertical; line-height: 1.45; }
+.buildSlot { margin-bottom: 14px; }
+.buildCard { width: 100%; margin-bottom: 14px; border-color: rgba(255, 154, 60, 0.35); }
+.unlock {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; border-radius: var(--p-radius);
+  background: var(--p-surface); border: 1px dashed var(--p-hairline-strong); font-size: 14px; color: var(--p-text-2);
+  transition: transform var(--p-fast) var(--p-spring), background var(--p-fast);
+}
+.unlock span { flex: 1; }
+.unlock svg { flex: none; color: var(--p-orange-soft); }
+.unlock:active { transform: scale(0.98); background: var(--p-surface-press); }
+
+.building { display: grid; justify-items: center; gap: 12px; padding: 48px 8px; text-align: center; }
+.buildingIcon {
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px;
+  background: var(--p-orange-tint); color: var(--p-orange-soft); animation: building-pulse 1.6s var(--p-smooth) infinite;
+}
+@keyframes building-pulse { 50% { transform: scale(0.9); opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .buildingIcon { animation: none; } }
+
+.built { display: grid; margin-bottom: 18px; }
+.summary { font-size: 16px; line-height: 1.5; color: var(--p-text); margin: 0 2px 4px; }
+.why { font-size: 14px; line-height: 1.45; color: var(--p-text-2); }
+.math strong { color: var(--p-text); font-weight: 600; }
+
+.leads { display: grid; gap: 8px; }
+.leads li {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--p-radius);
+  background: var(--p-surface); border: 1px solid var(--p-hairline);
+}
+.leadNum {
+  flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+  font: 700 12px/1 var(--p-mono); background: var(--p-orange-tint); color: var(--p-orange-soft);
+}
+.sayText { font-size: 17px; line-height: 1.5; color: var(--p-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.weeks { display: grid; gap: 8px; }
+.weeks li {
+  display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--p-radius); font-size: 14px; line-height: 1.45;
+  background: var(--p-surface); border: 1px solid var(--p-hairline); color: var(--p-text);
+}

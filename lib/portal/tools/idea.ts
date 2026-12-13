@@ -1,6 +1,8 @@
 // Idea starter: the free tool for someone with an idea and no business yet.
 // Everything here is pure: the price math, the first-10 prompts, the checklist and the ask message.
 // Prices come only from the owner's own numbers; nothing here claims a market rate.
+import type { BuiltPlan, IdeaContext } from '@/components/portal/desk/idea/builtPlan';
+import { readBuilt, readContext, readPitch } from '@/components/portal/desk/idea/builtPlan';
 import type { Kind } from '@/lib/portal/kinds';
 import { getLang, localeOf, tr } from '@/lib/portal/lang';
 
@@ -35,6 +37,16 @@ export interface IdeaPlan {
   sharePrice: boolean;
   /** Their edited "What to say" message, without a name. Missing means use the suggested one. */
   message?: string;
+  /** The idea in their own words, however messy. */
+  pitch?: string;
+  /** The plain form's answers, saved so the plan can be built after they sign in. */
+  context?: IdeaContext;
+  /** The plan built for their exact idea. Once saved, every later click reads this; nothing calls again. */
+  built?: BuiltPlan;
+  /** Indexes of the built checklist they've ticked. */
+  builtDone?: number[];
+  /** Their one free built plan is used (here or on another device). */
+  usedUp?: boolean;
 }
 
 export const CUSHIONS = [0, 0.1, 0.2, 0.3];
@@ -201,6 +213,11 @@ export function readPlan(saved: unknown): IdeaPlan {
     done: list(raw.done).filter((id): id is CheckId => CHECK_IDS.includes(id as CheckId)),
     sharePrice: typeof raw.sharePrice === 'boolean' ? raw.sharePrice : true,
     message: typeof raw.message === 'string' ? raw.message : undefined,
+    pitch: readPitch(raw.pitch) || undefined,
+    context: readContext(raw.context) ?? undefined,
+    built: readBuilt(raw.built) ?? undefined,
+    builtDone: list(raw.builtDone).filter((i): i is number => Number.isInteger(i) && i >= 0),
+    usedUp: raw.usedUp === true || undefined,
   };
 }
 
