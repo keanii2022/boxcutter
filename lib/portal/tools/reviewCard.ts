@@ -165,10 +165,10 @@ export function cardText(w: AskWords, lang: CardLang = 'en'): CardText {
 
 export function askMessage(w: AskWords, link: string, lang: CardLang = 'en') {
   const en =
-    `Hi! Thanks again for your ${w.visit}${w.business ? ` with ${w.business}` : ''}. Would you leave a quick review? ` +
+    `Hi! Thanks again for choosing ${w.business || 'us'}. Would you leave a quick review? ` +
     'Honest feedback really helps a small business like mine, and it only takes a minute.';
   const es =
-    `¡Hola! Gracias de nuevo por su ${VISIT_ES[w.visit]}${w.business ? ` con ${w.business}` : ''}. ¿Nos dejaría una reseña rápida? ` +
+    `¡Hola! Gracias de nuevo por ${w.business ? `elegir ${w.business}` : 'elegirnos'}. ¿Nos dejaría una reseña rápida? ` +
     'Su opinión sincera ayuda mucho a un negocio pequeño como el mío, y solo toma un minuto.';
   const thanks = lang === 'es' ? 'Mil gracias' : lang === 'both' ? 'Thank you / Mil gracias' : 'Thanks so much';
   const sign = w.owner ? `\n\n${thanks},\n${w.owner}` : `\n\n${thanks}!`;

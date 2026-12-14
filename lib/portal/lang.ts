@@ -1,7 +1,7 @@
 'use client';
 
 // English or Spanish for the portal and the free tools. The choice comes from ?lang=es (the site's
-// Log in link carries it when the site is in Spanish), then the saved choice, then English, and the
+// Log in link carries it when the site is in Spanish), then the saved choice, then the phone's language, and the
 // switch in Account changes it. Module-level so screens, helpers and stored text all agree.
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
@@ -27,7 +27,8 @@ function startingLang(): Lang {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'es' || saved === 'en') return saved;
   } catch {}
-  return 'en';
+  // Someone who lands straight on a tool link has no switch in view, so a Spanish phone gets Spanish.
+  return navigator.languages?.some((l) => l.toLowerCase().startsWith('es')) ? 'es' : 'en';
 }
 
 /** The current language, for code outside React (helpers, event handlers, stored text). */

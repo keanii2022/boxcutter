@@ -921,7 +921,9 @@ body {
   opacity: 0;
   transform: translateY(10px);
   pointer-events: none;
-  transition: opacity 0.5s 0.3s ease, transform 0.6s 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Hidden from screen readers too until it shows; visibility flips after the fade out. */
+  visibility: hidden;
+  transition: opacity 0.5s 0.3s ease, transform 0.6s 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s 0.8s;
 }
 
 #talk svg {
@@ -934,11 +936,14 @@ body {
   opacity: 1;
   transform: none;
   pointer-events: auto;
+  visibility: visible;
+  transition: opacity 0.5s 0.3s ease, transform 0.6s 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s 0.3s;
 }
 
 .chatting #talk {
   opacity: 0;
   pointer-events: none;
+  visibility: hidden;
 }
 
 #talk:active {
@@ -2815,6 +2820,14 @@ body.lost #meet {
   font: 400 12px/1 "Space Mono", ui-monospace, monospace;
   letter-spacing: 0.04em;
   cursor: pointer;
+}
+
+/* Phones: centered, it lands on the Log in pill. The logo is hidden here, so its corner is free. */
+@media (max-width: 600px) {
+  .ideas-back {
+    left: calc(16px + env(safe-area-inset-left));
+    transform: none;
+  }
 }
 
 /* The arrow nudges up now and then, so the way back reads at a glance. */

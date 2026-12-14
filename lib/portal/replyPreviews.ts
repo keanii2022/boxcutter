@@ -46,7 +46,7 @@ export const CARD_PREVIEWS: Record<string, [string, string]> = {
   'bad-review': ['Answer a bad review well', 'Responde bien a una mala reseña'],
   'referral': ['Thank them for sending a friend', 'Agradece que te recomendaran'],
   'tip': ['A warm thank-you for the tip', 'Un gracias sincero por la propina'],
-  'first-timer': ['Welcome a first-time customer', 'Da la bienvenida a un cliente nuevo'],
+  'first-timer': ['Make their first visit count', 'Que su primera visita cuente'],
   // Saying no or changing prices
   'price-up': ['Share a new price kindly', 'Comparte un precio nuevo con amabilidad'],
   'not-a-fit': ['Turn down the job nicely', 'Rechaza el trabajo con amabilidad'],
@@ -58,7 +58,7 @@ export const CARD_PREVIEWS: Record<string, [string, string]> = {
   'miss-you': ['Say you’d love to see them again', 'Diles que te encantaría verlos de nuevo'],
   'quote-quiet': ['Follow up on your quote', 'Da seguimiento a tu cotización'],
   'went-quiet': ['A gentle nudge to reply', 'Un empujoncito para que respondan'],
-  'opening': ['Offer the spot to past customers', 'Ofrece el espacio a clientes anteriores'],
+  'opening': ['Offer the spot to people you know', 'Ofrece el espacio a quien ya conoces'],
   'went-elsewhere': ['Leave the door open', 'Deja la puerta abierta'],
 };
 

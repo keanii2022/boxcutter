@@ -104,7 +104,7 @@ export const checks = (): { id: CheckId; title: string; line: string; links?: Ch
   },
   {
     id: 'ein', title: tr('Get an EIN if you need one', 'Saca un EIN si lo necesitas'), line: tr('It’s a free tax number from the IRS. You need it if you’ll hire, or if your bank asks.', 'Es un número de impuestos gratis del IRS. Lo necesitas si vas a contratar, o si tu banco lo pide.'),
-    links: [{ label: tr('IRS: do you need an EIN?', 'IRS: ¿necesitas un EIN? (en inglés)'), href: 'https://www.irs.gov/businesses/small-businesses-self-employed/do-you-need-an-ein' }],
+    links: [{ label: tr('IRS: getting an EIN', 'IRS: cómo sacar un EIN (en inglés)'), href: 'https://www.irs.gov/businesses/small-businesses-self-employed/get-an-employer-identification-number' }],
   },
   {
     id: 'insurance', title: tr('Ask about simple insurance', 'Pregunta por un seguro sencillo'), line: tr('A basic liability policy can be cheap. Ask an agent what fits your kind of work.', 'Una póliza básica de responsabilidad puede ser barata. Pregúntale a un agente cuál va con tu trabajo.'),
