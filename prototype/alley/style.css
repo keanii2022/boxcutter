@@ -3373,6 +3373,10 @@ body.lost #meet {
   text-decoration: none;
   transform: scale(var(--sx, 1), var(--sy, 1));
 }
+/* Phones: centered, it lands on the Log in pill. */
+@media (max-width: 600px) {
+  #corner .back { left: calc(16px + env(safe-area-inset-left)); translate: none; }
+}
 #corner .back::before {
   content: "\2190";
   display: inline-block;

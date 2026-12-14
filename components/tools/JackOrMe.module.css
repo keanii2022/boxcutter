@@ -12,18 +12,19 @@
 .choiceName { display: flex; align-items: center; justify-content: space-between; gap: 10px; font: 650 18px/1.25 var(--p-font); letter-spacing: -0.01em; }
 .choiceLine { font-size: 14.5px; line-height: 1.45; }
 
-.jack {
+.me {
   color: #160b00; background: var(--p-orange);
   box-shadow: 0 14px 36px -12px var(--p-orange-glow);
 }
-.jack .choiceLine { color: rgba(22, 11, 0, 0.72); }
-.jack svg { transition: transform 0.25s; }
-.jack:hover svg { transform: translateX(3px); }
+.me .choiceLine { color: rgba(22, 11, 0, 0.72); }
+.me svg { transition: transform 0.25s; }
+.me:hover svg { transform: translateX(3px); }
 
-.me { color: var(--p-text-2); background: var(--p-surface-2); border: 1px solid var(--p-hairline); }
-.me .choiceName { font-weight: 600; }
-.me .choiceLine { color: var(--p-text-3); }
-.me:hover { border-color: var(--p-hairline-strong); }
+/* The paid route stays visible but quiet: a link under the free one, not a second card. */
+.jack { gap: 3px; padding: 12px 4px; color: var(--p-text-2); text-decoration: none; }
+.jack .choiceName { justify-content: flex-start; gap: 6px; font-size: 15.5px; font-weight: 600; }
+.jack .choiceLine { font-size: 13.5px; color: var(--p-text-3); }
+.jack:hover { color: var(--p-text); }
 
 /* The tool's own screen pads for the fixed header; the way back sits in a strip just under it. */
 .withTool { position: relative; padding-top: 30px; }

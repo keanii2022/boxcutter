@@ -98,14 +98,6 @@ export function JackOrMe({ tool, children }: { tool: FreeTool; children: ReactNo
         {tx('Either way works. You can always do it by hand.', 'Cualquiera de las dos funciona. Siempre puedes hacerlo a mano.')}
       </p>
       <div className={s.choices}>
-        {/* Signing in leads into the setup questions and the plan page, which is where Jack gets hired. */}
-        <a href="/portal/sign-in" className={s.jack} onClick={() => haptic()}>
-          <span className={s.choiceName}>
-            {tx('Let Jack do this for you', 'Deja que Jack lo haga por ti')}
-            <Icon name="arrowRight" size={18} stroke={2.2} />
-          </span>
-          <span className={s.choiceLine}>{jackLine}</span>
-        </a>
         <button
           type="button"
           className={s.me}
@@ -114,9 +106,20 @@ export function JackOrMe({ tool, children }: { tool: FreeTool; children: ReactNo
             writeMyself(tool, true);
           }}
         >
-          <span className={s.choiceName}>{tx('I’ll do this myself', 'Lo hago yo')}</span>
+          <span className={s.choiceName}>
+            {tx('I’ll do this myself', 'Lo hago yo')}
+            <Icon name="arrowRight" size={18} stroke={2.2} />
+          </span>
           <span className={s.choiceLine}>{tx('Free, right here.', 'Gratis, aquí mismo.')}</span>
         </button>
+        {/* Signing in leads into the setup questions and the plan page, which is where Jack gets hired. */}
+        <a href="/portal/sign-in" className={s.jack} onClick={() => haptic()}>
+          <span className={s.choiceName}>
+            {tx('Or let Jack do it for you', 'O deja que Jack lo haga por ti')}
+            <Icon name="arrowRight" size={15} stroke={2} />
+          </span>
+          <span className={s.choiceLine}>{jackLine}</span>
+        </a>
       </div>
     </main>
   );

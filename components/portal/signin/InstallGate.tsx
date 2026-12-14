@@ -89,7 +89,7 @@ function Card({ title, line, children }: { title: string; line?: string; childre
 /** What a visitor sees on /portal/sign-in outside the installed app: how to get BoxCutter onto their home screen. */
 export function InstallGate() {
   const mode = useSyncExternalStore(noSubscribe, currentInstallMode, unknownOnServer);
-  const { tx } = useLang();
+  const { tx, lang } = useLang();
   const { state } = usePortal();
 
   // The installed app opens at the manifest's start address, so an invite has to be written into it.
@@ -104,10 +104,25 @@ export function InstallGate() {
     <main className={`p-screen p-screen--bare ${signIn.screen} ${styles.gate}`}>
       {mode && (
         <>
+          <a
+            href={lang === 'es' ? '/?lang=es' : '/'}
+            className={styles.back}
+            onClick={(event) => {
+              haptic();
+              // Back to the page they came from (a tool, the home page); a shared link has none, so home.
+              if (document.referrer.startsWith(location.origin) && history.length > 1) {
+                event.preventDefault();
+                history.back();
+              }
+            }}
+          >
+            <Icon name="arrowLeft" size={16} />
+            {tx('Back', 'Volver')}
+          </a>
           <header className={signIn.hero}>
             <span className={signIn.mark}><Icon name="box" size={34} stroke={2} /></span>
             <h1 className={signIn.title}>{tx('Your Jack, in your pocket.', 'Tu Jack, en tu bolsillo.')}</h1>
-            <p className={`p-body-2 ${signIn.lede}`}>{tx('BoxCutter opens from your phone’s home screen, like any app.', 'BoxCutter se abre desde la pantalla de inicio de tu teléfono, como cualquier app.')}</p>
+            <p className={`p-body-2 ${signIn.lede} ${styles.lede}`}>{tx('BoxCutter opens from your phone’s home screen, like any app.', 'BoxCutter se abre desde la pantalla de inicio de tu teléfono, como cualquier app.')}</p>
           </header>
 
           {(mode === 'ios-safari' || mode === 'ios-other') && <IosGuide safari={mode === 'ios-safari'} />}

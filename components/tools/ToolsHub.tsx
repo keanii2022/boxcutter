@@ -19,7 +19,7 @@ const BUSINESS_MAX = 60;
 
 export function ToolsHub() {
   const { state, update } = usePortal();
-  const { tx } = useLang();
+  const { tx, lang } = useLang();
   const [kindOpen, setKindOpen] = useState(false);
   // iPhone Safari has no install prompt, so say how; the hub only renders in the browser.
   const [homeTip] = useState(() => /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches);
@@ -191,7 +191,7 @@ export function ToolsHub() {
               {hasToolWork(state) ? tx("Bring my work to Jack", "Llevar mi trabajo a Jack") : tx("Meet Jack", "Conoce a Jack")}
               <Icon name="arrowRight" size={18} />
             </Link>
-            <a href="/" className={s.jackSecondary} onClick={() => haptic()}>
+            <a href={lang === 'es' ? '/?lang=es' : '/'} className={s.jackSecondary} onClick={() => haptic()}>
               {tx("How BoxCutter works", "Cómo funciona BoxCutter")}
             </a>
           </div>

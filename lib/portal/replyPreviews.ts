@@ -53,6 +53,7 @@ export const CARD_PREVIEWS: Record<string, [string, string]> = {
   'too-busy': ['Say you’re full for now', 'Di que ahora no tienes espacio'],
   'extra-work': ['Price the extra work', 'Cobra el trabajo extra'],
   'policy': ['Announce a new cancel policy', 'Anuncia una nueva regla de cancelación'],
+  'after-hours': ['Set your hours, kindly', 'Pon tu horario con amabilidad'],
   'part-ways': ['End things on good terms', 'Termina en buenos términos'],
   // Winning them back
   'miss-you': ['Say you’d love to see them again', 'Diles que te encantaría verlos de nuevo'],

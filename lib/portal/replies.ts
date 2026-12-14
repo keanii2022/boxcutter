@@ -11,7 +11,7 @@ export type Channel = 'text' | 'email';
 export type CategoryId = 'money' | 'schedule' | 'upset' | 'thanks' | 'no' | 'winback';
 export type FieldId =
   | 'name' | 'amount' | 'payBy' | 'when' | 'late' | 'newTime' | 'opening' | 'offer'
-  | 'price' | 'starting' | 'service' | 'what' | 'request' | 'friend' | 'item';
+  | 'price' | 'starting' | 'service' | 'what' | 'request' | 'friend' | 'item' | 'hours';
 
 const TONE_IDS: Tone[] = ['friendly', 'firm', 'short'];
 
@@ -58,6 +58,7 @@ const FIELDS: Record<FieldId, Field> = {
   request: { label: 'What they asked for', placeholder: 'an extra room' },
   friend: { label: 'Who they sent your way', placeholder: 'Jordan' },
   item: { label: 'What the quote was for', placeholder: 'the fence repair' },
+  hours: { label: 'Your hours', placeholder: '8am to 6pm', chips: ['8 to 5', '9 to 6', 'weekdays, 9 to 5'] },
 };
 
 const FIELDS_ES: Record<FieldId, Field> = {
@@ -76,6 +77,7 @@ const FIELDS_ES: Record<FieldId, Field> = {
   request: { label: 'Lo que te pidieron', placeholder: 'un cuarto extra' },
   friend: { label: 'A quién te recomendó', placeholder: 'Jordan' },
   item: { label: 'De qué era la cotización', placeholder: 'la reparación de la cerca' },
+  hours: { label: 'Tu horario', placeholder: '8am a 6pm', chips: ['8 a 5', '9 a 6', 'lunes a viernes, 9 a 5'] },
 };
 
 /** A detail's label, placeholder and chips in the current language. */
@@ -99,6 +101,7 @@ interface W {
   request: string;
   friend: string;
   item: string;
+  hours: string;
   visit: Visit;
   /** "job", "jobs": fine as a count ("every job"), never as "your job", which reads like employment. */
   v: string;
@@ -306,6 +309,7 @@ function words(d: Details, c: Context, lang: Lang): W {
     request: lowerStart(clean(d.request)),
     friend: cap(clean(d.friend)),
     item: lowerStart(clean(d.item)),
+    hours: clean(d.hours),
     visit: c.visit,
     v: local.v,
     vs: vw.plural,
@@ -823,6 +827,23 @@ export const SITUATIONS: Situation[] = [
         `Late cancels and no-shows will be charged a fee. This keeps things fair for every ${w.p}.`,
       ],
       short: (w) => [`Heads up, starting ${w.starting || 'next month'} I need 24 hours’ notice to cancel or move ${w.aAppt}. Thanks!`],
+    },
+  },
+  {
+    id: 'after-hours', category: 'no', title: () => 'They text you late at night', fields: ['name', 'hours'], tones: ALL,
+    keywords: ['night', 'midnight', 'texting', 'texts', 'hours', 'boundary', 'boundaries', 'weekend', 'calling', 'nonstop', 'constantly', 'messaging'],
+    subject: () => 'My hours',
+    write: {
+      friendly: (w) => [
+        'Thanks for reaching out, I always want to help.',
+        `Just a heads up, I answer messages ${w.hours ? `during my hours, ${w.hours}` : 'during business hours'}.`,
+        'Anything that comes in late at night, I’ll get to first thing the next morning.',
+      ],
+      firm: (w) => [
+        `I answer messages ${w.hours ? `during my hours, ${w.hours}` : 'during business hours'}.`,
+        'Messages sent after that will get a reply the next morning. Thanks for understanding.',
+      ],
+      short: (w) => [`Heads up, I reply ${w.hours ? `during my hours (${w.hours})` : 'during business hours'}. Late texts get an answer the next morning!`],
     },
   },
   {
@@ -1364,6 +1385,23 @@ const ES: Record<string, SituationEs> = {
         `Las cancelaciones tardías y las faltas tendrán un cargo. Esto lo mantiene justo para cada ${w.p}.`,
       ],
       short: (w) => [`Un aviso: a partir de ${w.starting || 'el próximo mes'}, necesito 24 horas de aviso para cancelar o mover ${w.aAppt}. ¡Gracias!`],
+    },
+  },
+  'after-hours': {
+    title: () => 'Te escribe tarde en la noche',
+    keywords: ['noche', 'medianoche', 'mensajes', 'textos', 'horario', 'horas', 'limite', 'limites', 'semana', 'llamando', 'escribiendo'],
+    subject: () => 'Mi horario',
+    write: {
+      friendly: (w) => [
+        'Gracias por escribirme, siempre quiero ayudarte.',
+        `Solo un aviso: contesto mensajes ${w.hours ? `en mi horario, ${w.hours}` : 'en horario de trabajo'}.`,
+        'Lo que llegue tarde en la noche, lo contesto a primera hora del día siguiente.',
+      ],
+      firm: (w) => [
+        `Contesto mensajes ${w.hours ? `en mi horario, ${w.hours}` : 'en horario de trabajo'}.`,
+        'Los mensajes que lleguen después los contesto a la mañana siguiente. Gracias por entender.',
+      ],
+      short: (w) => [`Un aviso: contesto ${w.hours ? `en mi horario (${w.hours})` : 'en horario de trabajo'}. ¡Lo que llegue tarde lo contesto a la mañana siguiente!`],
     },
   },
   'part-ways': {

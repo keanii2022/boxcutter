@@ -71,7 +71,10 @@ export function IdeaStarter() {
   const me = state.planRequest?.user ?? state.user;
   const kind = kindOf(me);
   const plan = readPlan(state.freeTools?.idea);
-  const guess = kind === IDEA_KIND ? '' : guessWhat(kindName(kind));
+  // Only guess from a kind they picked: with nothing picked, kindOf falls back to a trade guessed from
+  // a blank business name, which read as "a handyman business" to someone selling candles.
+  const pickedKind = Boolean(me?.kinds?.length || me?.kind || me?.trade);
+  const guess = !pickedKind || kind === IDEA_KIND ? '' : guessWhat(kindName(kind));
   const what = plan.what ?? guess;
   const unit = unitOf(plan, kind);
   const word = unitWord(unit, kind);

@@ -1,6 +1,21 @@
 /* This page only shows in a browser, whose bottom toolbar floats over the page; keep the footer clear of it. */
 .gate.gate { padding-bottom: calc(var(--p-safe-bottom) + 96px); }
 
+/* The sign-in screen caps its lede at two lines to fold it for the keyboard; the Spanish line needs three. */
+.lede.lede { max-height: none; }
+
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--p-text-2);
+  font-size: 15px;
+  text-decoration: none;
+}
+
 .card {
   display: grid;
   gap: 16px;
