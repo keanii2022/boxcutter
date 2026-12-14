@@ -130,6 +130,22 @@ export function InstallGate() {
           {mode === 'in-app' && <InAppGuide />}
           {mode === 'desktop' && <DesktopGuide />}
 
+          {/* Every Jack button on the free tools lands here, so a visitor who's only looking sees the price. */}
+          {!state.invite && (
+            <a href={lang === 'es' ? '/?lang=es#point' : '/#point'} className={styles.price} onClick={() => haptic()}>
+              <span className={styles.priceHead}>
+                {tx('New here? Jack is $250 a month.', '¿Eres nuevo? Jack cuesta $250 al mes.')}
+              </span>
+              <span className={styles.priceLine}>
+                {tx('Setup from $500. He takes the texts, quotes and follow-ups off your plate.', 'Instalación desde $500. Se encarga de tus mensajes, cotizaciones y seguimientos.')}
+              </span>
+              <span className={styles.priceLink}>
+                {tx('See what Jack does', 'Mira lo que hace Jack')}
+                <Icon name="arrowRight" size={15} stroke={2} />
+              </span>
+            </a>
+          )}
+
           <p className={signIn.fine}>
             <Icon name="lock" size={14} />
             {tx('No passwords. Keani never sees your accounts’ passwords.', 'Sin contraseñas. Keani nunca ve las contraseñas de tus cuentas.')}

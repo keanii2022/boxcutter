@@ -20,6 +20,8 @@
     // Analytics stub: swap the body for Plausible or Vercel Analytics later.
     window.bcTrack = () => {};
   </script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
   <script type="importmap">
     {
       "imports": {
@@ -35,7 +37,8 @@
   <!-- The way in (entry.js): shown on every load of the landing until a tap, a swipe or a key. -->
   <div id="entry" role="button" tabindex="0">
     <div class="entry-floaties" aria-hidden="true"></div>
-    <p class="entry-title"></p>
+    <!-- Written here, not only by entry.js, so the line shows before three.js finishes downloading. -->
+    <p class="entry-title"><span style="--i:0">I&#x27;m</span> <span style="--i:1">Jack.</span> <span style="--i:2">I</span> <span style="--i:3">run</span> <span style="--i:4">the</span> <span style="--i:5">busy</span> <span style="--i:6">part</span> <span style="--i:7">of</span> <span style="--i:8">your</span> <span style="--i:9">business.</span></p>
     <p class="entry-hint" aria-hidden="true"></p>
   </div>
   <header id="intro">
@@ -154,16 +157,16 @@
     </div>
     <div class="ideas-field" aria-label="Tap one to read more" data-t-attr="aria-label:ideas.fieldLabel">
       <button type="button" class="idea big" data-detail="He researches your area and builds a list of people who'd want what you sell. Then he writes to them." data-shot="leads" data-t="card.grow" data-t-attr="data-detail:card.grow.d">New customers, found</button>
-      <button type="button" class="idea big" data-source="1" data-detail="Only 1 in 7 callers leave a voicemail. The rest just hang up. Jacques picks up." data-t="card.oneIn7" data-t-attr="data-detail:card.oneIn7.d">1 in 7 leave a voicemail</button>
+      <button type="button" class="idea big" data-source="1" data-detail="Only 1 in 7 callers leave a voicemail. The rest just hang up. Jacques, the every-day plan, picks up." data-t="card.oneIn7" data-t-attr="data-detail:card.oneIn7.d">1 in 7 leave a voicemail</button>
       <button type="button" class="idea" data-detail="Emails, posts, follow-ups and cold-call scripts, in your voice. Ready when you are." data-shot="script" data-t="card.writes" data-t-attr="data-detail:card.writes.d">Writes it for you</button>
       <button type="button" class="idea" data-detail="Who your competitors are, what they charge, and where your customers are. In plain words." data-t="card.market" data-t-attr="data-detail:card.market.d">Knows your market</button>
       <button type="button" class="idea" data-detail="Open quotes and leads get followed up, so work doesn't go quiet on you." data-shot="quotes" data-t="card.slips" data-t-attr="data-detail:card.slips.d">Nothing slips</button>
-      <button type="button" class="idea" data-detail="Jacques picks up day and night, gets the details and books the job." data-t="card.calls" data-t-attr="data-detail:card.calls.d">Every call, even at 9pm</button>
+      <button type="button" class="idea" data-detail="Jacques ($450 a month) picks up day and night, gets the details and books the job." data-t="card.calls" data-t-attr="data-detail:card.calls.d">Every call, even at 9pm</button>
       <button type="button" class="idea" data-detail="Reminders go out and no-shows get a nudge, all after your OK. Jacques books the appointments too, so nobody plays phone tag." data-t="card.booked" data-t-attr="data-detail:card.booked.d">Booked and reminded</button>
       <button type="button" class="idea" data-detail="He doesn't replace your people. He frees them up for the work only they can do." data-t="card.people" data-t-attr="data-detail:card.people.d">Frees your people up</button>
       <button type="button" class="idea" data-detail="Everything starts as a draft for your OK. You decide what he's allowed to send on his own." data-shot="home" data-t="card.asks" data-t-attr="data-detail:card.asks.d">He asks first</button>
       <button type="button" class="idea" data-detail="He asks happy customers for a review and keeps your Google listing up to date." data-shot="reviews" data-t="card.reviews" data-t-attr="data-detail:card.reviews.d">Reviews, handled</button>
-      <button type="button" class="idea small two-card" data-keep data-detail="Jack works a few days a week for $250. Jacques works every day for $450, runs it all and answers your phone. Same quality, different hours." data-t="card.two" data-t-attr="data-detail:card.two.d">Jack or Jacques</button>
+      <button type="button" class="idea small two-card" data-keep data-detail="Jack works a few days a week for $250: texts, quotes and follow-ups. Jacques works every day for $450 and answers your phone too. Same quality, different hours." data-t="card.two" data-t-attr="data-detail:card.two.d">Jack or Jacques</button>
       <button type="button" class="idea small" data-detail="One tap stops everything going out. Stopping him is never harder than starting him." data-shot="levels" data-t="card.pause" data-t-attr="data-detail:card.pause.d">Pause in one tap</button>
       <button type="button" class="idea small" data-detail="He speaks English or Spanish, whichever your customer writes in." data-t="card.spanish" data-t-attr="data-detail:card.spanish.d">Habla español</button>
       <button type="button" class="idea small" data-detail="Every morning he texts you what he did and what needs you." data-shot="morning" data-t="card.morning" data-t-attr="data-detail:card.morning.d">Morning check-in</button>
@@ -347,7 +350,7 @@
         <p class="setup-line">Setup from <strong>$500</strong>, in payments if you want.</p>
         <div class="voicemail">
           <div class="callers" aria-hidden="true"><i class="left"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div>
-          <p>Only <strong>1 in 7</strong> callers leave a voicemail.<sup>1</sup> The rest just hang up. Jacques picks up.</p>
+          <p>Only <strong>1 in 7</strong> callers leave a voicemail.<sup>1</sup> The rest just hang up. Jacques, the every-day plan, picks up.</p>
         </div>
         <button type="button" class="ask" data-talk>Ask Jack what yours would cost</button>
       </section>

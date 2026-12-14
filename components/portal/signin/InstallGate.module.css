@@ -4,6 +4,23 @@
 /* The sign-in screen caps its lede at two lines to fold it for the keyboard; the Spanish line needs three. */
 .lede.lede { max-height: none; }
 
+.price {
+  display: grid;
+  gap: 5px;
+  margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: var(--p-radius-l);
+  border: 1px solid var(--p-hairline);
+  background: var(--p-surface);
+  color: var(--p-text-2);
+  font-size: 14.5px;
+  line-height: 1.45;
+  text-decoration: none;
+}
+.price:active { transform: scale(0.985); }
+.priceHead { color: var(--p-text); font-weight: 650; font-size: 16px; }
+.priceLink { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--p-orange); font-weight: 600; }
+
 .back {
   align-self: flex-start;
   display: inline-flex;

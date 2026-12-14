@@ -6,11 +6,12 @@ import { t, onLangChange, retext, staggerFor } from './i18n.js';
 // Where the tasks drift, as fractions of the screen, kept clear of the welcome line and the box.
 const FLOATY_SPOTS = [
   [0.26, 0.33], [0.74, 0.37], [0.2, 0.52], [0.8, 0.5], [0.3, 0.66],
-  [0.72, 0.64], [0.5, 0.73], [0.24, 0.79], [0.74, 0.855],
+  [0.72, 0.64], [0.5, 0.73], [0.26, 0.8],
 ];
 // Gap kept between a task and the screen's side, with room for its drift, so none gets cut off.
 const FLOATY_EDGE_PX = 30;
-const HINT_AFTER_MS = 3000;
+// Testers waited on a blank screen not knowing to tap, so the hint shows as soon as the line lands.
+const HINT_AFTER_MS = 1600;
 // Long enough for the language scramble (and its sweep down the screen) to finish.
 const LANG_SETTLE_MS = 1700;
 const DIVE_MS = 2800;
@@ -98,7 +99,8 @@ export function createEntry({ canvas, skip, reducedMotion, onEnter }) {
   }
 
   function writeText() {
-    title.innerHTML = wordsOf(t('entry.title'));
+    // The page already holds the English line, mid-animation; rewriting it would restart the words.
+    if (title.textContent !== t('entry.title')) title.innerHTML = wordsOf(t('entry.title'));
     veil.querySelector('.entry-hint').textContent = t('entry.hint');
     veil.setAttribute('aria-label', t('entry.hint'));
   }

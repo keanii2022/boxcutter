@@ -3941,8 +3941,8 @@ body.entering #lang {
   opacity: 0;
   filter: blur(12px);
   translate: 0 18px;
-  animation: entry-word 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
-  animation-delay: calc(0.35s + var(--i) * 0.13s);
+  animation: entry-word 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  animation-delay: calc(0.2s + var(--i) * 0.07s);
 }
 
 @keyframes entry-word {
@@ -3963,10 +3963,11 @@ body.entering #lang {
   bottom: max(9vh, calc(env(safe-area-inset-bottom) + 40px));
   margin: 0;
   translate: -50% 0;
-  font: 400 12px/1 "Space Mono", ui-monospace, monospace;
+  font: 400 13px/1 "Space Mono", ui-monospace, monospace;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: rgba(251, 246, 239, 0.62);
+  white-space: nowrap;
+  color: rgba(251, 246, 239, 0.9);
   opacity: 0;
   transition: opacity 1.2s ease;
 }
@@ -3974,6 +3975,7 @@ body.entering #lang {
 #entry.hinted .entry-hint {
   opacity: 1;
   animation: entry-breathe 2.8s ease-in-out 1.2s infinite;
+  z-index: 1;
 }
 
 #entry.diving .entry-hint {
@@ -3983,7 +3985,7 @@ body.entering #lang {
 }
 
 @keyframes entry-breathe {
-  50% { opacity: 0.35; }
+  50% { opacity: 0.55; }
 }
 
 .entry-floaties {
