@@ -10,12 +10,12 @@ import { Button, Chip, haptic, Row, useToast } from '@/components/portal/ui';
 import { ANY_KIND, hasOwnKind, isHealthKind, isSoloKind, kindByLabel, kindName, kindNames, kindOf, type Kind } from '@/lib/portal/kinds';
 import {
   CATEGORIES, detailProblem, fieldOf, fieldsFor, hintFor, matchSituations, MAX_SAVED, readDraft, situationById, situationsIn, situationTitle, tones, writeReply,
-  type CategoryId, type Channel, type Context, type Details, type FieldId, type ReplyDraft, type SavedReply, type Situation, type Tone, type WordPair,
+  type Channel, type Context, type Details, type FieldId, type ReplyDraft, type SavedReply, type Situation, type Tone, type WordPair,
 } from '@/lib/portal/replies';
 import { useLang, type Lang } from '@/lib/portal/lang';
+import { cardPreview, SHELF_STAMP, shelfImage } from '@/lib/portal/replyPreviews';
 import { usePortal } from '@/lib/portal/store';
 import { shortBusiness } from '@/lib/portal/trades';
-import type { IconName } from '@/lib/portal/types';
 import { focusWithoutScroll } from './focusWithoutScroll';
 import { KindSheet } from './KindSheet';
 import { PasteReply } from './PasteReply';
@@ -31,10 +31,6 @@ const stepUrl = (step: Step) => (step === 'pick' ? window.location.pathname : `?
 const urlStep = (): Step => {
   const wanted = new URLSearchParams(window.location.search).get('step');
   return isStep(wanted) ? wanted : 'pick';
-};
-
-const CATEGORY_ICONS: Record<CategoryId, IconName> = {
-  money: 'dollar', schedule: 'calendar', upset: 'alert', thanks: 'star', no: 'shield', winback: 'repeat',
 };
 
 const stamp = () => {
@@ -217,7 +213,10 @@ export function Replies() {
                 style={{ '--i': i } as React.CSSProperties}
                 onClick={() => { save({ category: c.id }); go('category'); }}
               >
-                <span className={s.tileIcon}><Icon name={CATEGORY_ICONS[c.id]} size={24} /></span>
+                <span className={s.shelf} aria-hidden="true">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- prerendered square tiles, already sized for 2x phones */}
+                  <img src={shelfImage(c.id)} alt="" width={320} height={320} loading={i < 4 ? 'eager' : 'lazy'} decoding="async" />
+                </span>
                 <span className={s.tileLabel}>{c.label(context)}</span>
                 <span className={s.tileLine}>{c.line()}</span>
               </button>
@@ -250,13 +249,30 @@ export function Replies() {
 
       {shown === 'category' && (
         <>
-          <header className="p-page-header">
-            <h1 className="p-title">{categoryLabel}</h1>
-            <p className="p-body-2">{tx('Which one is closest?', '¿Cuál se parece más?')}</p>
+          <header className={`p-page-header ${s.shelfHeader}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- same prerendered tile as the shelf they tapped */}
+            <img className={s.shelfThumb} src={shelfImage(category)} alt="" width={160} height={160} />
+            <div>
+              <h1 className="p-title">{categoryLabel}</h1>
+              <p className="p-body-2">{tx('Which one is closest?', '¿Cuál se parece más?')}</p>
+            </div>
           </header>
-          <div className="p-list">
-            {situationsIn(category).map((sit) => (
-              <Row key={sit.id} title={situationTitle(sit, context)} chevron onClick={() => openSituation(sit)} />
+          <div className={s.labels} style={{ '--stamp': SHELF_STAMP[category] } as React.CSSProperties}>
+            {situationsIn(category).map((sit, i) => (
+              <button
+                key={sit.id}
+                type="button"
+                className={s.label}
+                style={{ '--i': i } as React.CSSProperties}
+                onClick={() => openSituation(sit)}
+              >
+                <span className={s.cardTop}>
+                  <span className={s.cardNo}>{tx('No.', 'Núm.')} {String(i + 1).padStart(2, '0')}</span>
+                  <span className={s.stamp} aria-hidden="true" />
+                </span>
+                <span className={s.cardTitle}>{situationTitle(sit, context)}</span>
+                <span className={s.cardPreview}>{cardPreview(sit.id, lang)}</span>
+              </button>
             ))}
           </div>
         </>

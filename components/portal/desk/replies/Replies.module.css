@@ -22,10 +22,40 @@
   animation: tile-in 520ms var(--p-spring) backwards; animation-delay: calc(var(--i) * 45ms);
 }
 .tile:active { transform: scale(0.96); background: var(--p-surface-press); border-color: rgba(255, 154, 60, 0.45); }
-.tileIcon {
-  display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px;
-  background: var(--p-orange-tint); color: var(--p-orange-soft);
+.tile { padding: 8px 8px 14px; }
+/* The shelf renders sit on a near-black sweep; the frame blends them into the tile instead of a hard square. */
+.shelf {
+  display: block; aspect-ratio: 1; overflow: hidden; border-radius: calc(var(--p-radius) - 6px); background: #0b0b0d;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
+.shelf img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 600ms var(--p-spring); }
+.tile:active .shelf img { transform: scale(1.04); }
+.tile .tileLabel, .tile .tileLine { padding: 0 6px; }
+
+/* ---------- One shelf: its cards ---------- */
+.shelfHeader { grid-template-columns: 72px 1fr; align-items: center; column-gap: 14px; }
+.shelfThumb { width: 72px; height: 72px; border-radius: 16px; object-fit: cover; background: #0b0b0d; }
+.labels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.label {
+  display: grid; grid-template-rows: auto auto 1fr; align-content: start; gap: 8px; min-height: 168px; padding: 12px 13px 14px;
+  text-align: left; color: #1d1a16; border-radius: 10px;
+  background: linear-gradient(175deg, #fbf7ef, #f2ecdf); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 14px 30px -18px rgba(0, 0, 0, 0.9);
+  transition: transform var(--p-fast) var(--p-spring), box-shadow var(--p-fast);
+  animation: tile-in 520ms var(--p-spring) backwards; animation-delay: calc(var(--i) * 40ms);
+}
+.label:active { transform: scale(0.96) rotate(-0.6deg); }
+.label:focus-visible { outline: 2px solid var(--p-orange); outline-offset: 3px; }
+/* The orange cut line from the shipping label (65.15), right under the number and stamp. */
+.cardTop { display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 9px; border-bottom: 1.5px dashed #ff9a3c; }
+.cardNo { font: 600 10.5px/1 var(--p-mono); letter-spacing: 0.08em; text-transform: uppercase; color: #8a8173; padding-top: 3px; }
+.stamp {
+  /* Paper-colored dots over the stamp's edge read as perforations. */
+  width: 22px; height: 26px; background: var(--stamp); border: 2px dotted #f7f2e8;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.8); transform: rotate(4deg);
+}
+.cardTitle { font-weight: 650; font-size: 15.5px; line-height: 1.25; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.cardPreview { align-self: end; font-size: 12.5px; line-height: 1.35; color: #6b6357; }
+@media (min-width: 640px) { .labels { grid-template-columns: repeat(3, 1fr); } }
 .tileLabel { font-weight: 650; font-size: 16.5px; line-height: 1.2; letter-spacing: -0.01em; }
 .tileLine { font-size: 12.5px; line-height: 1.35; color: var(--p-text-2); }
 @keyframes tile-in { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
