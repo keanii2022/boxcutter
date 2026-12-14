@@ -158,6 +158,16 @@
 .editHint { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12px; color: var(--p-text-3); }
 .reset { margin-left: auto; min-height: 32px; font-size: 13px; font-weight: 600; color: var(--p-orange-soft); }
 .chips + .card, .idea + .card { margin-top: 12px; }
+.tones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tones button {
+  min-height: 40px; padding: 0 6px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--p-text-3);
+  background: var(--p-surface); border: 1px solid var(--p-hairline);
+  transition: background var(--p-fast), color var(--p-fast), transform var(--p-fast) var(--p-spring);
+}
+.tones button:active { transform: scale(0.95); }
+.tones button[aria-checked="true"] { color: var(--p-orange-soft); background: var(--p-orange-tint); border-color: rgba(255, 154, 60, 0.35); }
+.tones + .idea, .tones + .chips, .tones + .card { margin-top: 12px; }
+@media (max-width: 400px) { .tones { grid-template-columns: repeat(2, 1fr); } }
 
 /* ---------- Checklist ---------- */
 .checks { display: grid; gap: 8px; }

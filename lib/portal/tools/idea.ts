@@ -5,6 +5,9 @@ import type { BuiltPlan, IdeaContext } from '@/components/portal/desk/idea/built
 import { readBuilt, readContext, readPitch } from '@/components/portal/desk/idea/builtPlan';
 import type { Kind } from '@/lib/portal/kinds';
 import { getLang, localeOf, tr } from '@/lib/portal/lang';
+import { DEFAULT_TONE, forPersonIn, isTone, toneMessage, type Tone } from '@/lib/portal/tools/askMessage';
+
+export { hasPriceLine, TONES, toneLabel, withoutPriceLine, withPriceLine, type Tone } from '@/lib/portal/tools/askMessage';
 
 export type AskStatus = 'not' | 'asked' | 'yes' | 'later';
 export type CheckId =
@@ -37,6 +40,8 @@ export interface IdeaPlan {
   sharePrice: boolean;
   /** Their edited "What to say" message, without a name. Missing means use the suggested one. */
   message?: string;
+  /** Which suggested message they picked. Missing means friendly. */
+  tone?: Tone;
   /** The idea in their own words, however messy. */
   pitch?: string;
   /** The plain form's answers, saved so the plan can be built after they sign in. */
@@ -213,6 +218,7 @@ export function readPlan(saved: unknown): IdeaPlan {
     done: list(raw.done).filter((id): id is CheckId => CHECK_IDS.includes(id as CheckId)),
     sharePrice: typeof raw.sharePrice === 'boolean' ? raw.sharePrice : true,
     message: typeof raw.message === 'string' ? raw.message : undefined,
+    tone: isTone(raw.tone) ? raw.tone : undefined,
     pitch: readPitch(raw.pitch) || undefined,
     context: readContext(raw.context) ?? undefined,
     built: readBuilt(raw.built) ?? undefined,
@@ -424,45 +430,11 @@ export function cleanWhat(raw: string): string {
 export const priceSentence = (price: number, word: string) =>
   tr(`My starting price is ${money(price)} ${perUnit(word)}.`, `Mi precio inicial es ${money(price)} ${perUnit(word)}.`);
 
-export function askMessage({ what, owner, price, unit }: { what: string; owner: string; price?: number; unit: string }): string {
-  const lines = [
-    tr(
-      `Hi! I’m starting ${what || 'something new'} and I’m looking for my first few customers.`,
-      `¡Hola! Estoy empezando ${what || 'algo nuevo'} y busco a mis primeros clientes.`,
-    ),
-    price ? priceSentence(price, unit) : '',
-    tr(
-      'If you or someone you know could use it, I’d love the chance. Honest feedback is welcome too.',
-      'Si tú o alguien que conoces lo necesita, me encantaría la oportunidad. También me sirven tus comentarios sinceros.',
-    ),
-  ].filter(Boolean);
-  return `${lines.join(' ')}${owner ? `\n\n${owner}` : ''}`;
-}
-
-const GREETING = /^(hi|hey|hello|¡?hola)( there| all| everyone| a todos)?[!,.]\s*/i;
-const PRICE_LINE = /[^\S\n]*(?:My starting price is|Mi precio inicial es) \$[\d,.]+[^.!?\n]*[.!?]/i;
-
-export const hasPriceLine = (text: string) => PRICE_LINE.test(text);
-
-export const withoutPriceLine = (text: string) => text.replace(PRICE_LINE, '');
-
-/** Puts the price line back where the suggested message has it: right after the first sentence. */
-export function withPriceLine(text: string, sentence: string): string {
-  if (hasPriceLine(text)) return text.replace(PRICE_LINE, ` ${sentence}`);
-  const start = text.match(GREETING)?.[0].length ?? 0;
-  const end = text.slice(start).search(/[.!?](?=\s|$)/);
-  const paragraph = text.indexOf('\n');
-  const at = end >= 0 ? start + end + 1 : paragraph >= 0 ? paragraph : text.length;
-  return `${text.slice(0, at)} ${sentence}${text.slice(at)}`;
+export function askMessage({ what, owner, price, unit, tone = DEFAULT_TONE }: {
+  what: string; owner: string; price?: number; unit: string; tone?: Tone;
+}): string {
+  return toneMessage({ tone, what, owner, priceLine: price ? priceSentence(price, unit) : '', lang: getLang() });
 }
 
 /** The shared message with their name in the greeting: "Hi Sam! I'm starting…". */
-export function forPerson(text: string, name: string): string {
-  const who = name.trim();
-  if (!who) return text;
-  const greeting = text.match(GREETING);
-  if (!greeting) return tr(`Hi ${who}! ${text}`, `¡Hola, ${who}! ${text}`);
-  if (/hola/i.test(greeting[1])) return `¡Hola, ${who}! ${text.slice(greeting[0].length)}`;
-  const word = greeting[1].charAt(0).toUpperCase() + greeting[1].slice(1).toLowerCase();
-  return `${word} ${who}! ${text.slice(greeting[0].length)}`;
-}
+export const forPerson = (text: string, name: string) => forPersonIn(text, name, getLang());

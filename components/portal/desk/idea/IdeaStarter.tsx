@@ -14,8 +14,8 @@ import { usePortal } from '@/lib/portal/store';
 import {
   aVisit, askMessage, checksFor, cleanWhat, countLimits, countPeople, CUSHIONS, emptyPlan, forPerson, formatHours, guessWhat, hasPriceLine,
   hoursInMinutes, MAX_PRICE, MIN_HOURS, money, parseProblem, perUnit, plural, priceFor, priceSentence, priceTooBig, readNumber,
-  readPlan, slotGroups, statuses, unitOf, unitsForGoal, unitWord, withoutPriceLine, withPriceLine,
-  type AskStatus, type CheckId, type IdeaPlan, type PriceResult, type Unit,
+  readPlan, slotGroups, statuses, toneLabel, TONES, unitOf, unitsForGoal, unitWord, withoutPriceLine, withPriceLine,
+  type AskStatus, type CheckId, type IdeaPlan, type PriceResult, type Tone, type Unit,
 } from '@/lib/portal/tools/idea';
 
 import type { IconName } from '@/lib/portal/types';
@@ -82,7 +82,7 @@ export function IdeaStarter() {
   const hasCosts = costs.ok && costs.value > 0;
   const checks = checksFor(kind, what);
   const owner = me?.firstName ?? '';
-  const suggested = askMessage({ what, owner, price: plan.sharePrice ? price?.price : undefined, unit: word });
+  const suggested = askMessage({ what, owner, price: plan.sharePrice ? price?.price : undefined, unit: word, tone: plan.tone });
   const shared = plan.message ?? suggested;
   const firstPriceStep: Step = product ? 'batchCost' : 'hours';
 
@@ -371,6 +371,17 @@ export function IdeaStarter() {
           price={price?.price}
           priceLine={price ? priceSentence(price.price, word) : ''}
           sharePrice={plan.sharePrice}
+          tone={plan.tone ?? 'friendly'}
+          onTone={(tone) => {
+            const before = { tone: plan.tone, message: plan.message, sharePrice: plan.sharePrice };
+            // A new tone starts from its suggested text, keeping the price choice their edit had made.
+            save((p) => ({ ...p, tone, message: undefined, sharePrice: p.message === undefined ? p.sharePrice : hasPriceLine(p.message) }));
+            if (before.message !== undefined) {
+              toast(tx('Switched tone. Your edits were replaced.', 'Cambiaste el tono. Se reemplazaron tus cambios.'), {
+                label: tx('Undo', 'Deshacer'), run: () => save((p) => ({ ...p, ...before })),
+              });
+            }
+          }}
           onEdit={(text) => save((p) => ({ ...p, message: text === suggested ? undefined : text }))}
           onSharePrice={(on, text) => save((p) => ({ ...p, sharePrice: on, message: text }))}
           onReset={() => save((p) => ({ ...p, message: undefined }))}
@@ -850,12 +861,13 @@ function PeopleStep({ plan, message, onName, onStatus, onTexted, onAsk }: {
   );
 }
 
-function AskStep({ what, text, edited, price, priceLine, sharePrice, onEdit, onSharePrice, onReset, onCopied, onFixIdea }: {
+function AskStep({ what, text, edited, price, priceLine, sharePrice, tone, onTone, onEdit, onSharePrice, onReset, onCopied, onFixIdea }: {
   what: string; text: string; edited: boolean; price?: number; priceLine: string; sharePrice: boolean;
+  tone: Tone; onTone: (tone: Tone) => void;
   onEdit: (text: string) => void; onSharePrice: (on: boolean, text: string | undefined) => void; onReset: () => void;
   onCopied: (ok: boolean) => void; onFixIdea: () => void;
 }) {
-  const { tx } = useLang();
+  const { lang, tx } = useLang();
   const sms = `sms:?&body=${encodeURIComponent(text)}`;
   // Once edited, the chip follows what the message actually says and edits the price line in place.
   const included = edited ? hasPriceLine(text) : sharePrice;
@@ -873,6 +885,20 @@ function AskStep({ what, text, edited, price, priceLine, sharePrice, onEdit, onS
         <h1 className="p-title-m">{tx('Here’s your message', 'Aquí está tu mensaje')}</h1>
         <p className="p-body-2">{tx('Edit it once here. Each Text button on your list adds that person’s name.', 'Edítalo una vez aquí. Cada botón de mensaje en tu lista le pone el nombre de esa persona.')}</p>
       </header>
+
+      <div className={s.tones} role="radiogroup" aria-label={tx('Tone of your message', 'Tono de tu mensaje')}>
+        {TONES.map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="radio"
+            aria-checked={tone === t}
+            onClick={() => { if (t === tone) return; haptic(); onTone(t); }}
+          >
+            {toneLabel(t, lang)}
+          </button>
+        ))}
+      </div>
 
       {!what && (
         <button type="button" className={s.idea} onClick={onFixIdea}>
