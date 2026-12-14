@@ -11,7 +11,10 @@ import { carryToolsInto } from '@/lib/portal/tools/publicTools';
 import { watchGoogleReturn } from '@/lib/portal/googleReturn';
 import { Icon } from '../Icon';
 import { Button, haptic, useToast } from '../ui';
+import { inApp } from '../appOnly';
 import { CODE_LENGTH, CodeInput } from './CodeInput';
+import { isIos } from './device';
+import { InstallGate } from './InstallGate';
 import styles from './SignIn.module.css';
 
 type Stage = 'choose' | 'email' | 'code' | 'done';
@@ -34,7 +37,16 @@ export function SignIn() {
   const toast = useToast();
   const { state, update } = usePortal();
   const { tx, txt } = useLang();
-  const [stage, setStage] = useState<Stage>('choose');
+  const [installed] = useState(inApp);
+  // The sample business opens from a ?demo link in any browser; everyone else signs in inside the app.
+  const [demoLink] = useState(() => new URLSearchParams(window.location.search).has('demo'));
+  // On Android, Google can hand back to a browser tab instead of the installed app; they share storage there,
+  // so finishing the sign-in in the tab still signs the app in.
+  const [googleReturn] = useState(() => new URLSearchParams(window.location.search).has('code'));
+  // In an iPhone home-screen app, Google's page opens in a separate browser sheet that can't hand the
+  // session back to the app, so the app signs in with an emailed code only.
+  const [googleOffered] = useState(() => demoLink || !(installed && isIos()));
+  const [stage, setStage] = useState<Stage>(googleOffered ? 'choose' : 'email');
   const [direction, setDirection] = useState<'forward' | 'back'>('forward');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState(emptyCode);
@@ -94,7 +106,7 @@ export function SignIn() {
 
   // Coming back from Google: the client has already traded the code in the URL for a session.
   useEffect(() => {
-    if (!realSignIn) return;
+    if (!realSignIn || !(installed || googleReturn)) return;
     const params = new URLSearchParams(window.location.search);
     if (params.has('error_description')) {
       toast(tr('Google sign-in didn’t finish. Try again.', 'No se terminó de entrar con Google. Inténtalo otra vez.'));
@@ -127,17 +139,23 @@ export function SignIn() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const continueWithGoogle = async () => {
-    setGoogleBusy(true);
-    // The sample business opens only from a ?demo link.
-    const demo = new URLSearchParams(window.location.search).has('demo');
-    if (demo) {
-      setTimeout(() => {
-        update(() => demoState());
-        router.push('/portal');
-      }, 650);
+  // A ?demo link only ever opens the sample business: no real account, no emails. On Android the browser and
+  // the installed app share storage, so a real owner's desk is never swapped for the sample.
+  const openSample = () => {
+    if (state.user && !state.demo && !state.signedOut) {
+      toast(tx('You’re already signed in. Open BoxCutter from your home screen.', 'Ya entraste. Abre BoxCutter desde tu pantalla de inicio.'));
       return;
     }
+    setGoogleBusy(true);
+    setTimeout(() => {
+      update(() => demoState());
+      router.push('/portal');
+    }, 650);
+  };
+
+  const continueWithGoogle = async () => {
+    if (demoLink) return openSample();
+    setGoogleBusy(true);
     if (!realSignIn) {
       setTimeout(() => enter('owner@gmail.example'), 650);
       return;
@@ -215,6 +233,8 @@ export function SignIn() {
 
   const compact = stage !== 'choose';
 
+  if (!installed && !demoLink && !googleReturn) return <InstallGate />;
+
   return (
     <main className={`p-screen p-screen--bare ${styles.screen}`}>
       <header className={styles.hero} data-compact={compact || undefined}>
@@ -242,13 +262,13 @@ export function SignIn() {
                 {googleBusy ? <span className={styles.spinner} aria-label={tx('Signing in', 'Entrando')} /> : <><GMark /> {tx('Continue with Google', 'Seguir con Google')}</>}
               </button>
               <div className={styles.or} aria-hidden="true"><span>{tx('or', 'o')}</span></div>
-              <Button variant="secondary" block icon="mail" onClick={() => go('email')}>{tx('Continue with email', 'Seguir con correo')}</Button>
+              <Button variant="secondary" block icon="mail" onClick={() => (demoLink ? openSample() : go('email'))}>{tx('Continue with email', 'Seguir con correo')}</Button>
             </div>
           )}
 
           {stage === 'email' && (
             <form className={styles.stack} onSubmit={sendCode} noValidate>
-              <BackButton onClick={() => go('choose')} />
+              {googleOffered && <BackButton onClick={() => go('choose')} />}
               <div className={styles.faceHead}>
                 <h2 className="p-title-m">{tx('What’s your email?', '¿Cuál es tu correo?')}</h2>
                 <p className="p-small">{tx('I’ll send you a 6-digit code. Nothing to remember.', 'Te mando un código de 6 dígitos. Nada que recordar.')}</p>
@@ -292,7 +312,7 @@ export function SignIn() {
                 ) : (
                   <button type="button" className={styles.resend} onClick={resend}>{tx('Resend code', 'Reenviar código')}</button>
                 )}
-                <span className={styles.demoNote}>{realSignIn ? tx('Got a link instead? Tap it on this device.', '¿Te llegó un enlace? Tócalo en este dispositivo.') : tx('Demo: any 6 digits work', 'Demo: sirve cualquier código de 6 dígitos')}</span>
+                <span className={styles.demoNote}>{realSignIn ? tx('Use the 6-digit code from the email, not the link.', 'Usa el código de 6 dígitos del correo, no el enlace.') : tx('Demo: any 6 digits work', 'Demo: sirve cualquier código de 6 dígitos')}</span>
               </div>
             </form>
           )}

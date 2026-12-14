@@ -1,0 +1,83 @@
+/* This page only shows in a browser, whose bottom toolbar floats over the page; keep the footer clear of it. */
+.gate.gate { padding-bottom: calc(var(--p-safe-bottom) + 96px); }
+
+.card {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border-radius: var(--p-radius-l);
+  background: linear-gradient(160deg, rgba(255, 154, 60, 0.1), var(--p-surface) 55%);
+  animation: card-in var(--p-slow) var(--p-spring) both;
+}
+.cardHead { display: grid; gap: 4px; }
+@keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+
+.steps li { animation: step-in var(--p-med) var(--p-smooth) both; }
+.stepText { display: grid; gap: 2px; padding: 4px 0; }
+.hint { font-size: 12.5px; color: var(--p-text-3); }
+@keyframes step-in { from { opacity: 0; transform: translateX(-8px); } }
+
+/* Holds the card's height while Chrome decides whether to offer its install prompt. */
+.waiting { min-height: 52px; }
+
+.doneCheck {
+  justify-self: start;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 99px;
+  background: var(--p-green);
+  color: #04130b;
+  animation: done-pop var(--p-slow) var(--p-spring) both;
+}
+@keyframes done-pop { from { transform: scale(0.3); } }
+
+/* ---------- Pointer toward the browser's Share button ---------- */
+.pointer {
+  position: fixed;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 99px;
+  background: var(--p-orange);
+  color: #160b00;
+  box-shadow: 0 0 0 0 var(--p-orange-glow);
+  pointer-events: none;
+}
+.pointer[data-at="bottom"] {
+  left: calc(50% - 20px);
+  bottom: calc(var(--p-safe-bottom) + 10px);
+  animation: bob-down 1.6s var(--p-smooth) infinite, pulse 1.6s ease-out infinite;
+}
+.pointer[data-at="top"] {
+  right: 14px;
+  top: calc(var(--p-safe-top) + 10px);
+  transform: rotate(-90deg);
+  animation: bob-up 1.6s var(--p-smooth) infinite, pulse 1.6s ease-out infinite;
+}
+@keyframes bob-down { 50% { transform: translateY(6px); } }
+@keyframes bob-up { 0%, 100% { transform: rotate(-90deg); } 50% { transform: rotate(-90deg) translateX(6px); } }
+@keyframes pulse { 70%, 100% { box-shadow: 0 0 0 14px rgba(255, 154, 60, 0); } }
+
+/* The portal's global reduced-motion rule shortens animations to 1ms, which would strobe an infinite one. */
+@media (prefers-reduced-motion: reduce) {
+  .pointer[data-at] { animation: none !important; }
+}
+
+/* ---------- Desktop QR ---------- */
+.qrTile {
+  justify-self: center;
+  width: min(240px, 70vw);
+  padding: 8px;
+  border-radius: var(--p-radius-l);
+  background: #fff;
+  box-shadow: 0 18px 50px -18px rgba(255, 255, 255, 0.25);
+}
+.qrTile svg { display: block; width: 100%; height: auto; border-radius: calc(var(--p-radius-l) - 8px); }
+.scan { text-align: center; font-weight: 600; }
+.typed { text-align: center; font-size: 13px; color: var(--p-text-3); }
+.url { font-family: var(--p-mono); color: var(--p-text-2); user-select: all; word-break: break-all; }
+.already { margin: 12px 0 0; font-size: 12.5px; color: var(--p-text-3); text-align: center; }

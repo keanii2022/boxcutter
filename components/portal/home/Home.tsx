@@ -11,7 +11,6 @@ import { PauseCard } from './PauseCard';
 import { Timeline } from './Timeline';
 import { HomeScoreboard } from '../desk/money/HomeScoreboard';
 import { MissedCalls } from '../desk/calls/MissedCalls';
-import { InstallPrompt } from '../signin/InstallPrompt';
 import { NotifyPrompt } from '../signin/NotifyPrompt';
 import styles from './Home.module.css';
 
@@ -58,6 +57,9 @@ export function Home() {
         <div className={`p-list ${styles.rise}`} style={rise(2)}>
           {!state.onboarding.done && <Row title={tx('Answer the setup questions', 'Responde las preguntas')} chevron href="/portal/welcome" />}
           <Row title={tx('Use the free tools', 'Usa las herramientas gratis')} chevron href="/portal/desk" />
+        </div>
+        <div className={`${styles.setup} ${styles.rise}`} style={rise(3)}>
+          <NotifyPrompt />
         </div>
       </main>
     );
@@ -119,7 +121,6 @@ export function Home() {
       </div>
 
       <div className={`${styles.setup} ${styles.rise}`} style={rise(5)}>
-        <InstallPrompt />
         <NotifyPrompt />
       </div>
     </main>
