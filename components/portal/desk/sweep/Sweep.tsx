@@ -4,7 +4,7 @@
 // Four beats on one full-screen flow: pick apps, pick how far back, watch him sort, keep or skip who he found.
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/portal/Icon';
 import { haptic, useToast } from '@/components/portal/ui';
 import { accountInfo } from '@/lib/portal/catalog';
@@ -22,6 +22,8 @@ import { rhythms } from '../regulars/regularsLogic';
 import { buildScript, slotOf } from './script';
 import type { SweepClock } from './SweepCanvas';
 import { appNames } from './words';
+import { useReducedMotion } from './motion';
+import { RealSweep } from './RealSweep';
 import s from './sweep.module.css';
 
 const SweepCanvas = dynamic(() => import('./SweepCanvas'), { ssr: false });
@@ -31,13 +33,15 @@ const BEAT_DOT: Record<Beat, number> = { pick: 0, range: 1, sort: 2, cards: 3, s
 const LEAVE_MS = 200;
 const ZOOM_MS = 1150;
 
-const motionQuery = () => window.matchMedia('(prefers-reduced-motion: reduce)');
-const subscribeMotion = (cb: () => void) => { const q = motionQuery(); q.addEventListener('change', cb); return () => q.removeEventListener('change', cb); };
-const useReducedMotion = () => useSyncExternalStore(subscribeMotion, () => motionQuery().matches, () => false);
-
 const withSweep = (st: PortalState, sweep: Partial<SweepState>): PortalState => ({ ...st, desk: { ...st.desk, sweep: { ...st.desk.sweep, ...sweep } } });
 
+/** The sample business watches the scripted sweep; a real owner's reads their Gmail. */
 export function Sweep() {
+  const { state } = usePortal();
+  return state.demo ? <SampleSweep /> : <RealSweep />;
+}
+
+function SampleSweep() {
   const { state, update, logActivity, logHistory } = usePortal();
   const toast = useToast();
   const reduced = useReducedMotion();

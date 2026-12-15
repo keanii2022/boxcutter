@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { JackItem } from '@/lib/jackWork/types';
 import type { GmailStatus } from '@/lib/jackWork/connect';
+import type { SweepResult } from '@/lib/jackWork/sweep';
 import { auth, realSignIn } from './auth';
 
 export type JackWorkAction = 'approve' | 'skip' | 'cancel' | 'edit';
@@ -78,6 +79,16 @@ export async function connectGmail(profile: { businessName: string; language: 'e
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Jack reads the owner's recent Gmail headers and says who he found. Nothing is kept until the owner swipes. */
+export async function runGmailSweep(): Promise<SweepResult> {
+  try {
+    const res = await fetch('/api/jack-work/sweep', { method: 'POST', headers: await headers(), cache: 'no-store' });
+    return (await res.json()) as SweepResult;
+  } catch {
+    return { ok: false, reason: 'error' };
   }
 }
 

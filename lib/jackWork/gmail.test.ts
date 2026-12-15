@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { starterConfig } from './config.ts';
 import { disconnectGmail, finishGmail, gmailDeps, gmailStatus, startGmail, type GoogleClient } from './connect.ts';
 import { CALENDAR_SCOPES } from './calendar.ts';
-import { GMAIL_SCOPES, SignedOut, gmailChannel, googleAuthUrl, newText, parseAddress, replyRaw, toInbound, type GmailMessage } from './gmail.ts';
+import { GMAIL_SCOPES, SignedOut, gmailChannel, gmailHeaders, googleAuthUrl, newText, parseAddress, parseAddressList, replyRaw, toInbound, toMailHeader, type GmailMessage } from './gmail.ts';
 import { emptyData, memoryStore } from './memoryStore.ts';
 import { openToken, sealToken, signState, verifyState } from './secrets.ts';
 import { runTick } from './tick.ts';
@@ -320,5 +320,43 @@ describe('Jack on Gmail', () => {
     await store.saveOwner({ ownerId: OWNER, config: starterConfig(OWNER, 'Harborline Bikes'), live: ['gmail'] });
     await store.saveConnection({ ownerId: OWNER, account: 'gmail', status: 'connected', tokenCipher: sealToken('{}', randomBytes(32).toString('base64')), scopes: [] });
     assert.equal(await gmailDeps(store, client).account(OWNER), null);
+  });
+});
+
+describe('headers for the sweep', () => {
+  test('an address list splits on commas, but not inside a quoted name', () => {
+    assert.deepEqual(parseAddressList('"Park, Leo" <Leo@example.com>, ana@example.com, not an address'), [
+      { name: 'Park, Leo', address: 'leo@example.com' },
+      { name: '', address: 'ana@example.com' },
+    ]);
+  });
+
+  test('sent and received mail both come back as headers, newsletters marked', () => {
+    const out = toMailHeader(gmailMessage('s1', { From: OWNER_EMAIL, To: 'Ana <ana@example.com>, noreply@bank.example', Cc: 'leo@example.com', Subject: 'Estimate' }, 'x', { labels: ['SENT'] }));
+    assert.equal(out.sent, true);
+    assert.deepEqual(out.to.map((a) => a.address), ['ana@example.com', 'leo@example.com']);
+    assert.equal(out.at, T0);
+    const news = toMailHeader(gmailMessage('n1', { From: 'News <news@shop.example>', 'List-Unsubscribe': '<mailto:x>' }, 'x'));
+    assert.equal(news.automated, true);
+    assert.equal(news.sent, false);
+  });
+
+  test('reads metadata only, within the window and the cap, and never writes', async () => {
+    const messages = [
+      gmailMessage('r1', { From: 'Ana <ana@example.com>', Subject: 'Flat tire' }, 'private body'),
+      gmailMessage('s1', { From: OWNER_EMAIL, To: 'ana@example.com', Subject: 'Re: Flat tire' }, 'private body', { labels: ['SENT'] }),
+    ];
+    const { http, calls } = fakeGoogle({ messages });
+    const store = await connectedStore(http);
+    const after = T0 - 90 * 24 * 60 * 60_000;
+    const result = await gmailHeaders(gmailDeps(store, client, http)).recent(OWNER, { after, max: 300 });
+    assert.equal(result.email, OWNER_EMAIL);
+    assert.deepEqual(result.mail.map((m) => [m.id, m.sent]), [['r1', false], ['s1', true]]);
+    const gmailCalls = calls.filter((c) => c.url.includes('gmail.googleapis.com') && c.url.includes('/messages'));
+    const list = decodeURIComponent(gmailCalls[0].url);
+    assert.match(list, new RegExp(`after:${Math.floor(after / 1000)} `));
+    assert.match(list, /maxResults=300/);
+    for (const c of gmailCalls.slice(1)) assert.match(c.url, /format=metadata/);
+    assert.ok(gmailCalls.every((c) => !c.init?.method || c.init.method === 'GET'));
   });
 });

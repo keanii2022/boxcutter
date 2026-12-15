@@ -100,13 +100,60 @@ export function messageBody(payload: Part | undefined) {
 
 const NO_REPLY = /^(no-?reply|do-?not-?reply|notifications?|mailer-daemon|postmaster|bounce)/i;
 
+const isNoReplyAddress =(address: string) => NO_REPLY.test(address.split('@')[0] ?? '');
+
 /** Mail no person is waiting on: newsletters, receipts, alerts, auto-replies. Jack leaves those alone. */
 export function isAutomated(headers: Header[] | undefined, replyAddress: string) {
   if (header(headers, 'List-Unsubscribe') || header(headers, 'List-Id')) return true;
   if (/bulk|list|junk/i.test(header(headers, 'Precedence'))) return true;
   const auto = header(headers, 'Auto-Submitted');
   if (auto && auto.toLowerCase() !== 'no') return true;
-  return NO_REPLY.test(replyAddress.split('@')[0] ?? '');
+  return isNoReplyAddress(replyAddress);
+}
+
+// ---- Headers only, for the inbox sweep ----
+
+export type Address = { name: string; address: string };
+
+/** One message as the sweep sees it: who, when, which way, the subject. No body. */
+export interface MailHeader {
+  id: string;
+  threadId: string;
+  at: number;
+  /** The owner sent it. */
+  sent: boolean;
+  from: Address;
+  replyTo: Address | null;
+  /** To and Cc together, no-reply addresses left out. */
+  to: Address[];
+  subject: string;
+  automated: boolean;
+}
+
+const SWEEP_HEADERS = ['From', 'To', 'Cc', 'Reply-To', 'Subject', 'List-Unsubscribe', 'List-Id', 'Precedence', 'Auto-Submitted'];
+
+/** `Ana <ana@x.com>, "Park, Leo" <leo@x.com>` → each address; commas inside quotes don't split. */
+export function parseAddressList(value: string): Address[] {
+  return (value.match(/("[^"]*"|<[^>]*>|[^,])+/g) ?? [])
+    .map(parseAddress)
+    .filter((a) => a.address.includes('@'));
+}
+
+export function toMailHeader(message: GmailMessage): MailHeader {
+  const headers = message.payload?.headers;
+  const from = parseAddress(header(headers, 'From'));
+  const replyTo = header(headers, 'Reply-To') ? parseAddress(header(headers, 'Reply-To')) : null;
+  return {
+    id: message.id,
+    threadId: message.threadId,
+    at: Number(message.internalDate) || 0,
+    sent: (message.labelIds ?? []).includes('SENT'),
+    from,
+    replyTo: replyTo?.address.includes('@') ? replyTo : null,
+    to: [...parseAddressList(header(headers, 'To')), ...parseAddressList(header(headers, 'Cc'))].filter((a) => !isNoReplyAddress(a.address)),
+    subject: header(headers, 'Subject'),
+    automated: isAutomated(headers, (replyTo?.address.includes('@') ? replyTo : from).address),
+  };
 }
 
 /**
@@ -171,9 +218,9 @@ export interface GmailDeps {
   now?: () => number;
 }
 
-export function gmailChannel(deps: GmailDeps): Channel {
+/** A signed-in Gmail API for one run: refreshes the access token once per owner and marks dead sign-ins. */
+function gmailApi(deps: GmailDeps) {
   const http = deps.fetch ?? fetch;
-  const now = deps.now ?? Date.now;
   // One access token per owner per run: they last an hour, a run takes seconds.
   const tokens = new Map<string, Promise<{ token: string; email: string; since: number }>>();
 
@@ -214,6 +261,37 @@ export function gmailChannel(deps: GmailDeps): Channel {
     if (!res.ok) throw new Error(`Gmail ${path.split('?')[0]} failed (${res.status})`);
     return (await res.json()) as T;
   }
+
+  return { http, session, api };
+}
+
+/** How many messages the sweep asks Google about at once: well under Gmail's per-user rate limit. */
+const SWEEP_PARALLEL = 10;
+
+/** Read-only and headers only: the sweep never opens a body and never writes. */
+export function gmailHeaders(deps: GmailDeps) {
+  const { session, api } = gmailApi(deps);
+  return {
+    /** The newest `max` messages after `after` (ms), sent and received, with chats, spam and promotions left out. */
+    async recent(ownerId: string, opts: { after: number; max: number }): Promise<{ email: string; mail: MailHeader[]; capped: boolean }> {
+      const { email } = await session(ownerId);
+      const q = encodeURIComponent(`after:${Math.floor(opts.after / 1000)} -in:chats -category:promotions -category:social -category:updates -category:forums`);
+      const list = await api<{ messages?: { id: string }[]; nextPageToken?: string }>(ownerId, `/messages?q=${q}&maxResults=${opts.max}`);
+      const ids = (list.messages ?? []).slice(0, opts.max).map((m) => m.id);
+      const fields = SWEEP_HEADERS.map((h) => `metadataHeaders=${h}`).join('&');
+      const mail: MailHeader[] = [];
+      for (let i = 0; i < ids.length; i += SWEEP_PARALLEL) {
+        const batch = await Promise.all(ids.slice(i, i + SWEEP_PARALLEL).map((id) => api<GmailMessage>(ownerId, `/messages/${id}?format=metadata&${fields}`)));
+        mail.push(...batch.map(toMailHeader));
+      }
+      return { email, mail, capped: Boolean(list.nextPageToken) };
+    },
+  };
+}
+
+export function gmailChannel(deps: GmailDeps): Channel {
+  const { http, session, api } = gmailApi(deps);
+  const now = deps.now ?? Date.now;
 
   // "Written to before" = the owner has sent this address mail. Enough to tell a regular from someone new.
   async function kindOf(ownerId: string, address: string): Promise<InboundKind> {

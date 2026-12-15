@@ -39,6 +39,9 @@ export type TagTone = 'good' | 'warm' | 'owed' | 'quiet';
 
 /** The one tag that matters most about this person, in a few words. */
 export function customerTag(c: Omit<Customer, 'kept'>): { text: string; tone: TagTone } {
+  if (c.mailSeen?.kind === 'quote') return { text: tr('Quote, no reply yet', 'Cotización sin respuesta'), tone: 'warm' };
+  if (c.mailSeen?.kind === 'regular') return { text: tr(`Emailed on ${c.mailSeen.days} days`, `Correos en ${c.mailSeen.days} días`), tone: 'good' };
+  if (c.mailSeen) return { text: tr('You wrote back', 'Le respondiste'), tone: 'quiet' };
   const note = c.note ?? '';
   // Notes come in either language (the demo pool is built in the current one).
   const owes = note.match(/(?:Owes|Debe) \$(\d+)/i);

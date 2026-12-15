@@ -159,13 +159,15 @@ function PersonCard({ person, sources }: { person: Person; sources: AccountId[] 
         <span className={s.avatar} aria-hidden="true">{initials(person.name)}</span>
         <span className={s.personName}>
           <strong>{person.name}</strong>
-          {person.address && <span>{person.address}</span>}
+          {person.address ? <span>{person.address}</span> : person.mailSeen && person.email && <span>{person.email}</span>}
         </span>
       </header>
       <span className={s.tag} data-tone={tag.tone}>{tag.text}</span>
       {person.note && <p className={s.note}>{person.note}</p>}
       <dl className={s.facts}>
-        <div><dt>{tx('Last job', 'Último trabajo')}</dt><dd>{agoWords(person.lastJob)}</dd></div>
+        {person.mailSeen
+          ? <div><dt>{tx('Last email', 'Último correo')}</dt><dd>{agoWords(person.mailSeen.lastAt)}</dd></div>
+          : <div><dt>{tx('Last job', 'Último trabajo')}</dt><dd>{agoWords(person.lastJob)}</dd></div>}
         {person.avgTicket != null && <div><dt>{tx('Usually', 'Normalmente')}</dt><dd>{money(person.avgTicket)}</dd></div>}
         {person.totalSpent != null && <div><dt>{tx('In all', 'En total')}</dt><dd>{money(person.totalSpent)}</dd></div>}
       </dl>

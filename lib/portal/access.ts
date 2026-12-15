@@ -20,12 +20,17 @@ const LIVE_WIRES: readonly Connection['account'][] = ['gmail'];
 export const jackChats = (state: PortalState): boolean =>
   jackRuns(state) || state.connections.some((c) => c.status === 'connected' && LIVE_WIRES.includes(c.account));
 
+/** The inbox sweep: the sample's scripted one, or a real owner's once their Gmail is connected (the one sweep that's real). */
+export const jackSweeps = (state: PortalState): boolean =>
+  jackRuns(state) || state.connections.some((c) => c.status === 'connected' && c.account === 'gmail');
+
 // Jack's own screens: scripted, so sample only.
-const JACK_ONLY = [/^\/portal\/sweep/, /^\/portal\/permissions/, /^\/portal\/desk\/(leads|quotes|regulars|reviews|posts|money)(\/|$)/];
+const JACK_ONLY = [/^\/portal\/permissions/, /^\/portal\/desk\/(leads|quotes|regulars|reviews|posts|money)(\/|$)/];
 const APPROVED_ONLY = [/^\/portal\/connect(\/|$)/];
 
 export function canOpen(path: string, state: PortalState): boolean {
   if (/^\/portal\/chat/.test(path)) return jackChats(state);
+  if (/^\/portal\/sweep/.test(path)) return jackSweeps(state);
   if (JACK_ONLY.some((re) => re.test(path))) return jackRuns(state);
   if (APPROVED_ONLY.some((re) => re.test(path))) return canPickAccounts(state);
   return true;

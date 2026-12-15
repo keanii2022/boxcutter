@@ -238,6 +238,8 @@ export interface Customer {
   note?: string;
   /** null = still waiting for the owner's swipe after a sweep. Only kept customers are used. */
   kept: boolean | null;
+  /** Found by the real Gmail sweep: what the mail showed. The sample's people don't have this. */
+  mailSeen?: { kind: 'quote' | 'regular' | 'customer'; days: number; lastAt: string; quoteSubject?: string };
 }
 
 export type LeadStatus = 'new' | 'called' | 'voicemail' | 'no-answer' | 'not-interested' | 'walkthrough' | 'booked' | 'won';
