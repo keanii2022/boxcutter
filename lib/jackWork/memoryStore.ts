@@ -11,9 +11,11 @@ export interface MemoryData {
   connections: Record<string, JackConnection>;
   /** The fake test inbox: mail waiting to be read, and what Jack "sent". */
   testMail: Record<string, { inbox: Inbound[]; sent: { to: string; subject: string; body: string; at: number }[] }>;
+  /** Morning check-ins taken, keyed "owner|YYYY-MM-DD". */
+  checkIns: Record<string, true>;
 }
 
-export const emptyData = (): MemoryData => ({ owners: {}, items: {}, seen: {}, log: {}, spend: {}, connections: {}, testMail: {} });
+export const emptyData = (): MemoryData => ({ owners: {}, items: {}, seen: {}, log: {}, spend: {}, connections: {}, testMail: {}, checkIns: {} });
 
 const seenKey = (ownerId: string, channel: JackChannel, id: string) => `${ownerId}|${channel}|${id}`;
 const copy = <T>(value: T): T => structuredClone(value);
@@ -42,5 +44,11 @@ export function memoryStore(data: MemoryData = emptyData()): JackStore {
     async connection(ownerId, account) { const c = data.connections[`${ownerId}|${account}`]; return c ? copy(c) : null; },
     async saveConnection(connection) { data.connections[`${connection.ownerId}|${connection.account}`] = copy(connection); },
     async removeConnection(ownerId, account) { delete data.connections[`${ownerId}|${account}`]; },
+    async claimCheckIn(ownerId, day) {
+      if (data.checkIns[`${ownerId}|${day}`]) return false;
+      data.checkIns[`${ownerId}|${day}`] = true;
+      return true;
+    },
+    async releaseCheckIn(ownerId, day) { delete data.checkIns[`${ownerId}|${day}`]; },
   };
 }

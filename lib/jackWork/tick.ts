@@ -1,4 +1,5 @@
 import { onDoNotContact } from '../agent/contacts.ts';
+import { runCheckIn, type CheckInDeps } from './checkIn.ts';
 import { DRAFT_MONTH_CAP_USD, monthStart } from './config.ts';
 import type { Channel, Drafter, Inbound, JackChannel, JackItem, JackStore, Owner } from './types.ts';
 
@@ -6,6 +7,7 @@ export interface TickResult {
   drafted: number;
   sent: number;
   stopped: number;
+  checkIns: number;
   errors: string[];
 }
 
@@ -16,6 +18,8 @@ export interface TickDeps {
   now: number;
   /** Per owner per month, in dollars. */
   monthCapUsd?: number;
+  /** Left out where there's no real owner or mail service, e.g. local dev. */
+  checkIn?: CheckInDeps;
 }
 
 const say = (owner: Owner, en: string, es: string) => (owner.config.language === 'es' ? es : en);
@@ -72,6 +76,7 @@ async function draftNew(deps: TickDeps, owner: Owner, channel: Channel, result: 
       approvedBy: null,
       sentAt: null,
       note: null,
+      ...(message.kind ? { kind: message.kind } : {}),
     };
     await store.saveItem(item);
     await store.markSeen(owner.ownerId, channel.id, message.id);
@@ -108,9 +113,9 @@ async function sendDue(deps: TickDeps, owner: Owner, result: TickResult) {
   }
 }
 
-/** One pass of Jack's work for every owner with a live account: read new mail, draft replies, send what's due. */
+/** One pass of Jack's work for every owner with a live account: read new mail, draft replies, send what's due, morning check-in. */
 export async function runTick(deps: TickDeps): Promise<TickResult> {
-  const result: TickResult = { drafted: 0, sent: 0, stopped: 0, errors: [] };
+  const result: TickResult = { drafted: 0, sent: 0, stopped: 0, checkIns: 0, errors: [] };
   for (const owner of await deps.store.owners()) {
     for (const id of owner.live) {
       const channel = deps.channels[id];
@@ -122,6 +127,12 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
       }
     }
     await sendDue(deps, owner, result);
+    if (!deps.checkIn) continue;
+    try {
+      if ((await runCheckIn(deps.store, deps.checkIn, owner, deps.now)) === 'sent') result.checkIns++;
+    } catch (error) {
+      result.errors.push(`check-in ${owner.ownerId}: ${(error as Error).message}`);
+    }
   }
   return result;
 }

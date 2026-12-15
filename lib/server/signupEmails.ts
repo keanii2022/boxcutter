@@ -41,6 +41,45 @@ const unsubscribeToken = (signingKey: string, userId: string) =>
 const unsubscribeUrl = (token: string, userId: string, lang: EmailLang, path = '/unsubscribe') =>
   `${SITE}${path}?u=${userId}&t=${token}${lang === 'es' ? '&lang=es' : ''}`;
 
+/** True when owner emails can go out: the mail service and the link-signing key are both set. */
+export const canEmailOwners = () => mailConfig() !== null;
+
+/** They used an unsubscribe link from any BoxCutter email. */
+export const hasUnsubscribed = (user: User) => Boolean(stateOf(user)?.unsubscribedAt);
+
+type OwnerEmail = { subject: string; html: string; text: string };
+
+/** One email to an owner from the welcome emails' sender: same from address, reply-to and signed unsubscribe link. Throws if it didn't go. */
+export async function sendOwnerEmail(input: {
+  userId: string;
+  to: string;
+  lang: EmailLang;
+  idempotencyKey: string;
+  render: (unsubscribeUrl: string) => OwnerEmail;
+}): Promise<void> {
+  const config = mailConfig();
+  if (!config) throw new Error('mail is not set up');
+  const token = unsubscribeToken(config.signingKey, input.userId).toString('hex');
+  const mail = input.render(unsubscribeUrl(token, input.userId, input.lang));
+  const response = await fetch(RESEND, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': input.idempotencyKey },
+    body: JSON.stringify({
+      from: config.from,
+      to: [input.to],
+      reply_to: config.replyTo,
+      subject: mail.subject,
+      html: mail.html,
+      text: mail.text,
+      headers: {
+        'List-Unsubscribe': `<${unsubscribeUrl(token, input.userId, input.lang, '/api/signup-emails/unsubscribe')}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+    }),
+  });
+  if (!response.ok) throw new Error(`mail ${response.status} ${(await response.text()).slice(0, 200)}`);
+}
+
 export type StartResult = 'off' | 'not-new' | 'already' | 'sent' | 'failed';
 
 export async function startSignupEmails(user: User, lang: EmailLang): Promise<StartResult> {
@@ -110,7 +149,14 @@ export async function unsubscribe(userId: string, token: string): Promise<boolea
   const { data, error } = await config.db.auth.admin.getUserById(userId);
   if (error || !data.user) return false;
   const state = stateOf(data.user);
-  if (!state || state.unsubscribedAt) return true;
+  if (state?.unsubscribedAt) return true;
+  if (!state) {
+    // No welcome series to cancel, but Jack's morning email reads this mark too.
+    const now = new Date().toISOString();
+    const marked = await config.db.auth.admin.updateUserById(userId, { app_metadata: { signup_emails: { startedAt: now, ids: [], unsubscribedAt: now } } });
+    if (marked.error) console.error(`[signup-emails] couldn't mark ${userId} unsubscribed: ${marked.error.message}`);
+    return true;
+  }
 
   const startedAt = new Date(state.startedAt).getTime();
   await Promise.allSettled(

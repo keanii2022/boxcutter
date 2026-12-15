@@ -2,12 +2,12 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ClientConfig } from '../agent/config';
 import type { ApprovedBy, SendLogEntry } from '../agent/sendLog';
-import type { ItemStatus, JackChannel, JackItem, JackStore, Owner } from './types';
+import type { InboundKind, ItemStatus, JackChannel, JackItem, JackStore, Owner } from './types';
 
 type ItemRow = {
   id: string; owner_id: string; channel: JackChannel; status: ItemStatus; to_address: string; to_name: string;
   subject: string; body: string; why: string; reply_to: string | null; created_at: string; updated_at: string;
-  send_at: string | null; approved_by: ApprovedBy | null; sent_at: string | null; note: string | null;
+  send_at: string | null; approved_by: ApprovedBy | null; sent_at: string | null; note: string | null; kind: InboundKind | null;
 };
 
 const ms = (iso: string | null) => (iso ? Date.parse(iso) : null);
@@ -16,13 +16,13 @@ const iso = (at: number | null) => (at === null ? null : new Date(at).toISOStrin
 const toItem = (r: ItemRow): JackItem => ({
   id: r.id, ownerId: r.owner_id, channel: r.channel, status: r.status, to: r.to_address, toName: r.to_name,
   subject: r.subject, body: r.body, why: r.why, replyTo: r.reply_to, createdAt: ms(r.created_at)!, updatedAt: ms(r.updated_at)!,
-  sendAt: ms(r.send_at), approvedBy: r.approved_by, sentAt: ms(r.sent_at), note: r.note,
+  sendAt: ms(r.send_at), approvedBy: r.approved_by, sentAt: ms(r.sent_at), note: r.note, ...(r.kind ? { kind: r.kind } : {}),
 });
 
 const toRow = (i: JackItem): ItemRow => ({
   id: i.id, owner_id: i.ownerId, channel: i.channel, status: i.status, to_address: i.to, to_name: i.toName,
   subject: i.subject, body: i.body, why: i.why, reply_to: i.replyTo, created_at: iso(i.createdAt)!, updated_at: iso(i.updatedAt)!,
-  send_at: iso(i.sendAt), approved_by: i.approvedBy, sent_at: iso(i.sentAt), note: i.note,
+  send_at: iso(i.sendAt), approved_by: i.approvedBy, sent_at: iso(i.sentAt), note: i.note, kind: i.kind ?? null,
 });
 
 const toOwner = (r: { owner_id: string; config: ClientConfig; live: JackChannel[] }): Owner => ({ ownerId: r.owner_id, config: r.config, live: r.live ?? [] });
@@ -88,6 +88,14 @@ export function supabaseStore(db: SupabaseClient): JackStore {
     },
     async removeConnection(ownerId, account) {
       must(await db.from('jack_connections').delete().eq('owner_id', ownerId).eq('account', account));
+    },
+    async claimCheckIn(ownerId, day) {
+      // "on conflict do nothing" returns no row when another tick took the day first.
+      const rows = must(await db.from('jack_check_ins').upsert({ owner_id: ownerId, day }, { onConflict: 'owner_id,day', ignoreDuplicates: true }).select('owner_id'));
+      return (rows ?? []).length > 0;
+    },
+    async releaseCheckIn(ownerId, day) {
+      must(await db.from('jack_check_ins').delete().eq('owner_id', ownerId).eq('day', day));
     },
   };
 }
