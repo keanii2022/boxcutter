@@ -4,6 +4,7 @@ import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { usePortal } from '@/lib/portal/store';
 import { tr, useLang } from '@/lib/portal/lang';
+import { isPlanApproved } from '@/lib/portal/admin';
 import { Icon } from '../Icon';
 import { Button, Row, Section, useToast } from '../ui';
 import { NeedsYou } from './NeedsYou';
@@ -41,8 +42,8 @@ export function Home() {
     : '';
   const name = state.user?.firstName;
 
-  // A real owner has nothing for Jack to show until Keani sets them up; the sample business never reaches here.
-  if (!state.demo && !state.plan) {
+  // A real owner has nothing for Jack to show until Keani approves their plan; the sample business never reaches here.
+  if (!state.plan || !isPlanApproved(state)) {
     return (
       <main className={`p-screen ${styles.home}`}>
         <header className={`p-page-header ${styles.rise}`} style={rise(0)}>

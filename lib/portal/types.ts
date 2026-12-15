@@ -184,6 +184,8 @@ export interface PortalState {
   };
   onboarding: Onboarding;
   plan: { id: PlanId; cycle: Cycle; since: string } | null;
+  /** When Keani approved the plan from the admin view. Until then a real owner's home says Keani is setting them up. */
+  planApprovedAt?: string;
   paused: boolean;
   drafts: Draft[];
   activity: Activity[];

@@ -1,0 +1,117 @@
+.card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.planHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.planName {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.answers {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.answer {
+  display: grid;
+  gap: 2px;
+}
+
+.answer dt {
+  font-size: 12px;
+  color: var(--p-text-3);
+}
+
+.answer dd {
+  margin: 0;
+  font-size: 15px;
+  color: var(--p-text);
+}
+
+.count {
+  font-size: 13px;
+  color: var(--p-text-2);
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.form {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.request {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.requestTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.requestLabel {
+  margin: 0;
+  font-weight: 600;
+}
+
+.quiet {
+  margin: 0;
+  font-size: 14px;
+  color: var(--p-text-2);
+}
+
+.event {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 16px;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--p-surface-2);
+  color: var(--p-text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.avatar[data-who='Keani'] {
+  background: var(--p-orange-tint);
+  color: var(--p-orange);
+}
+
+.eventText {
+  margin: 0;
+  font-size: 15px;
+}
+
+.eventMeta {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--p-text-3);
+}

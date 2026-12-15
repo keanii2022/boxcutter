@@ -4,13 +4,15 @@ const BROWSER_PASS_KEY = 'bc-portal-browser';
 
 /**
  * The portal only runs from the home-screen app. Local dev can't fake an installed app on a laptop,
- * so `?browser` on any portal page lets a desktop browser in for the rest of that tab. Never in production.
+ * so `?browser` (or `?admin`, for Keani's admin view) on any portal page lets a desktop browser in for the rest
+ * of that tab. Never in production.
  */
 export function inApp(): boolean {
   if (isStandalone()) return true;
   if (process.env.NODE_ENV === 'production') return false;
   try {
-    if (new URLSearchParams(location.search).has('browser')) sessionStorage.setItem(BROWSER_PASS_KEY, '1');
+    const params = new URLSearchParams(location.search);
+    if (params.has('browser') || params.has('admin')) sessionStorage.setItem(BROWSER_PASS_KEY, '1');
     return sessionStorage.getItem(BROWSER_PASS_KEY) === '1';
   } catch {
     return false;
