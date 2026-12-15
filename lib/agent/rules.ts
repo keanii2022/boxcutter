@@ -46,6 +46,7 @@ const CLAIM_WORDS: Record<ClaimKind, [string, string]> = {
   promise: ['a promise or guarantee', 'una promesa o garantía'],
   legal: ['a legal claim', 'una afirmación legal'],
   medical: ['a medical claim', 'una afirmación médica'],
+  allergy: ['an allergy or ingredient claim', 'una afirmación sobre alergias o ingredientes'],
 };
 
 function sentWithin(log: SendLog, outbox: Outbox, now: number, windowMs: number): number {
@@ -67,7 +68,7 @@ export function decideSend(draft: Draft, config: ClientConfig, state: SendState)
     return blocked('paused', say('Jack is paused. Nothing goes out until the owner turns him back on.', 'Jack está en pausa. No sale nada hasta que el dueño lo vuelva a activar.'));
   }
 
-  if (recipients.length === 0) return blocked('no-recipients', say('This message has no one to send to.', 'Este mensaje no tiene a quién enviarse.'));
+  if (draft.to.length === 0) return blocked('no-recipients', say('This message has no one to send to.', 'Este mensaje no tiene a quién enviarse.'));
 
   const unreachable = draft.to.filter((recipient) => !isReachable(recipient));
   if (unreachable.length > 0) {

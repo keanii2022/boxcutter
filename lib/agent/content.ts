@@ -70,7 +70,7 @@ export function unapprovedAttachments(attachments: readonly string[], approvedAt
   return attachments.filter((attachment) => !approved.has(cleanText(attachment)));
 }
 
-export type ClaimKind = 'price' | 'discount' | 'refund' | 'promise' | 'legal' | 'medical';
+export type ClaimKind = 'price' | 'discount' | 'refund' | 'promise' | 'legal' | 'medical' | 'allergy';
 
 const NUMBER =
   '(?:\\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand' +
@@ -83,12 +83,17 @@ const CLAIM_PATTERNS: [ClaimKind, RegExp][] = [
   ['price', /\d\s*(?:each|apiece|flat|(?:an?|per|por|cada|la|el)\s+(?:hour|hr|visit|job|month|week|day|person|head|hora|visita|trabajo|mes|semana|d[ií]a|persona))\b/],
   ['discount', /\d\s*%|\bpercent\b|\bpor ?ciento\b|\b\d+ off\b|\bhalf off\b|\bbogo\b|\b(?:two|2)[ -]for[ -](?:one|1)\b|\bon the house\b|\bno charge\b|\bcomplimentary\b/],
   ['discount', /\b(?:discount\w*|coupons?|promo\w*|on sale|sale price|descuentos?|cup[oó]n|ofertas?|rebajas?|gratis|sin costo|promoci[oó]n)\b/],
+  ['discount', /\b(?:waiv\w*|sin cargo|no (?:te|le|les) cobr\w*)\b/],
   ['discount', /(?<!feel )\bfree\b(?! to\b| time\b)/],
   ['refund', /\b(?:refund\w*|money back|reimburs\w*|reembols\w*|devoluci[oó]n|devolver\w* (?:el|su|tu) dinero)\b/],
   ['promise', /\b(?:guarantee\w*|promis\w*|warrant(?:y|ies|ied)|i assure|we assure|risk[ -]free|garant\w*|promet\w*|te aseguro|le aseguro|aseguramos)\b/],
+  ['promise', /\b(?:(?:it's|is|are|totally|perfectly|completely) safe|harmless|non-?toxic|es seguro|no es t[oó]xic\w*)\b/],
   ['legal', /\b(?:legal\w*|lawsuit\w*|sued|suing|liab\w*|attorney\w*|lawyer\w*|court|licensed|insured|bonded|certified|compliant|abogad\w*|demanda\w*|licenciad\w*|asegurad\w*|certificad\w*)\b/],
+  ['legal', /\b(?:sue (?:them|him|her|you|us|the|over)|up to code|pass(?:es|ed)? inspection|a c[oó]digo|pasa(?:r[aá])? la inspecci[oó]n)\b/],
   ['medical', /\b(?:cures?|cured|heal(?:s|ed|ing)?|treats?|treatment|treating|diagnos\w*|medical\w*|clinical\w*|therap\w*|prescri\w*|fda|doctors?|symptoms?|pain relief|relieves?)\b/],
   ['medical', /\b(?:cura|curar|curan|sana|m[eé]dic\w*|tratamiento|terapia|receta|s[ií]ntomas?)\b/],
+  ['medical', /\b(?:pregnan\w*|acne|eczema|psoriasis|rash(?:es)?|infection\w*|hair loss|food poisoning|sick|illness)\b|\b(?:acn[eé]|embaraz|infecci|intoxicaci|enferm)|ca[ií]da del (?:cabello|pelo)/],
+  ['allergy', /\b(?:allerg\w*|hypoallergenic|gluten|celiac|peanuts?|nuts?|dairy|lactose|shellfish|(?:soy|egg|allergen|fragrance|paraben|sulfate)[- ]free|al[eé]rg\w*|cel[ií]ac\w*|l[aá]cteos|lactosa|mariscos|nueces|cacahuates?)\b|\bmaní(?![a-zá-úñ])/],
 ];
 
 export function findClaims(body: string, approvedStatements: readonly string[]): ClaimKind[] {

@@ -20,6 +20,8 @@ const STOP_PHRASES = [
   'stop texting', 'stop messaging', 'stop contacting', 'stop emailing', 'stop calling',
   'do not contact', 'dont contact', 'do not text', 'dont text', 'remove me', 'take me off', 'opt out', 'unsubscribe',
   'no me escriban', 'no me escribas', 'no me contacten', 'no me contactes', 'dejen de', 'deja de', 'no mas mensajes', 'no más mensajes',
+  'no me manden', 'no me mandes', 'no me envien', 'no me envíen', 'no me envies', 'no me envíes',
+  'quitenme', 'quítenme', 'sacame', 'sácame', 'saquenme', 'sáquenme',
 ];
 
 export function isStopRequest(text: string): boolean {
