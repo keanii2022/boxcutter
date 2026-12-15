@@ -80,6 +80,7 @@ const CLAIM_PATTERNS: [ClaimKind, RegExp][] = [
   ['price', /[$€£¢]/],
   ['price', /\b(?:usd|dollars?|bucks?|pesos?|d[oó]lares?|euros?|cents?|centavos?)\b|\d\s*grand\b/],
   ['price', new RegExp(`\\b(?:costs?|price[sd]?|pricing|charges?|fees?|precios?|cuesta|cuestan|cobra|cobramos|tarifas?)\\b[^.!?]{0,30}?\\b${NUMBER}`)],
+  ['price', /\d\s*(?:each|apiece|flat|(?:an?|per|por|cada|la|el)\s+(?:hour|hr|visit|job|month|week|day|person|head|hora|visita|trabajo|mes|semana|d[ií]a|persona))\b/],
   ['discount', /\d\s*%|\bpercent\b|\bpor ?ciento\b|\b\d+ off\b|\bhalf off\b|\bbogo\b|\b(?:two|2)[ -]for[ -](?:one|1)\b|\bon the house\b|\bno charge\b|\bcomplimentary\b/],
   ['discount', /\b(?:discount\w*|coupons?|promo\w*|on sale|sale price|descuentos?|cup[oó]n|ofertas?|rebajas?|gratis|sin costo|promoci[oó]n)\b/],
   ['discount', /(?<!feel )\bfree\b(?! to\b| time\b)/],
@@ -94,7 +95,10 @@ export function findClaims(body: string, approvedStatements: readonly string[]):
   let text = cleanText(body);
   for (const statement of approvedStatements) {
     const approved = cleanText(statement).replace(/[.!?]+$/, '');
-    if (approved !== '') text = text.replaceAll(approved, ' ');
+    if (approved === '') continue;
+    // Whole statement only: an approved "$85" must not also clear "$850" or "$85.50".
+    const whole = new RegExp(`(?<![\\w$])${approved.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w%]|[.,]\\d)`, 'g');
+    text = text.replace(whole, ' ');
   }
   const kinds = CLAIM_PATTERNS.filter(([, pattern]) => pattern.test(text)).map(([kind]) => kind);
   return [...new Set(kinds)];

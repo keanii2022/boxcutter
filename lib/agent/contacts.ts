@@ -31,5 +31,15 @@ export function isStopRequest(text: string): boolean {
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return STOP_WORDS.has(plain.replaceAll(' ', '')) || STOP_PHRASES.some((phrase) => plain.includes(phrase));
+  if (STOP_WORDS.has(plain.replaceAll(' ', '')) || STOP_PHRASES.some((phrase) => plain.includes(phrase))) return true;
+  // "Stop please" counts; a longer sentence with "stop" in it ("stop by at 3") does not.
+  const words = plain.split(' ');
+  return words.length <= 3 && words.some((word) => SHORT_STOP_WORDS.has(word));
+}
+
+const SHORT_STOP_WORDS = new Set(['stop', 'unsubscribe', 'parar']);
+
+export function isReachable(raw: string): boolean {
+  const contact = normalizeContact(raw);
+  return contact.includes('@') ? /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact) : contact.length >= 10 && contact.length <= 15;
 }

@@ -1,6 +1,6 @@
 import { formatLocalTime, isQuietTime, quietHoursEnd } from './clock.ts';
 import type { ClientConfig, Draft } from './config.ts';
-import { onDoNotContact, uniqueContacts } from './contacts.ts';
+import { isReachable, onDoNotContact, uniqueContacts } from './contacts.ts';
 import { findClaims, findLinks, isApprovedHost, unapprovedAttachments, type ClaimKind } from './content.ts';
 import { OUTBOX_HOLD_MS, type Outbox } from './outbox.ts';
 import type { ApprovedBy, SendLog } from './sendLog.ts';
@@ -12,6 +12,7 @@ const DAY_MS = 24 * HOUR_MS;
 export type RuleId =
   | 'paused'
   | 'no-recipients'
+  | 'bad-recipient'
   | 'do-not-contact'
   | 'links'
   | 'attachments'
@@ -68,6 +69,11 @@ export function decideSend(draft: Draft, config: ClientConfig, state: SendState)
 
   if (recipients.length === 0) return blocked('no-recipients', say('This message has no one to send to.', 'Este mensaje no tiene a quién enviarse.'));
 
+  const unreachable = draft.to.filter((recipient) => !isReachable(recipient));
+  if (unreachable.length > 0) {
+    return blocked('bad-recipient', say(`Not a phone number or email: ${unreachable.join(', ')}.`, `No es un teléfono ni un correo: ${unreachable.join(', ')}.`));
+  }
+
   const stopped = onDoNotContact(recipients, config.doNotContact, state.optedOut);
   if (stopped.length > 0) {
     return blocked('do-not-contact', say(`On the do-not-contact list: ${stopped.join(', ')}.`, `En la lista de no contactar: ${stopped.join(', ')}.`));
@@ -120,7 +126,8 @@ export function decideSend(draft: Draft, config: ClientConfig, state: SendState)
     if (config.trustLevel === 1) {
       return needsOk('trust-level', say('Level 1: every message waits for your OK.', 'Nivel 1: cada mensaje espera tu OK.'));
     }
-    if (!isReply) {
+    // The signed cold-outreach switch is the only thing that lets Level 2 start a conversation on its own.
+    if (!isReply && config.coldOutreachOkInWriting === null) {
       return needsOk('trust-level', say('Level 2 only sends replies to people who wrote in. This one needs your OK.', 'El nivel 2 solo envía respuestas a quienes escribieron. Este necesita tu OK.'));
     }
   }
