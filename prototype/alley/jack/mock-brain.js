@@ -5,7 +5,8 @@
 // mid-chat retells his lines. Chips are string keys (strings.js).
 import { MESSAGE_CAP, STARTER_MESSAGE_CAP } from './facts.js';
 import { estimate, moneyRange } from './estimate.js';
-import { t } from '../i18n.js';
+import { t, currentLang } from '../i18n.js';
+import { detectTrade, industryReply } from './industry.js';
 
 // Business words (English or Spanish) → a kind key; strings.js has how Jack says it back.
 const KINDS = [
@@ -74,7 +75,7 @@ const line = (build, extra = {}) => ({ text: build(), say: build, ...extra });
 
 export function createMockBrain() {
   const slots = {
-    kind: null, problem: null, topic: null,
+    kind: null, trade: null, problem: null, topic: null,
     callsPerDay: null, missedCallsPerWeek: null, avgJobValue: null, adminHoursPerWeek: null, currentHelpMonthly: null, phone: null,
   };
   let waitingFor = null;
@@ -133,7 +134,15 @@ export function createMockBrain() {
     if (intent === 'thanks') return line(() => t('jack.thanks'), { chips: ['chip.rough', 'chip.book'] });
 
     if (!slots.problem && BUSYWORK.test(text)) return heardProblem(text);
-    if (slots.kind && !pitched) return pitch();
+    // "I run a salon" with no problem yet: lead with what he'd take off a plate in that trade.
+    if (!slots.trade && !pitched) {
+      const trade = detectTrade(text) ?? (slots.kind ? 'other' : null);
+      if (trade) {
+        slots.trade = trade;
+        return line(() => industryReply(trade, currentLang()));
+      }
+    }
+    if ((slots.kind || slots.trade) && !pitched) return pitch();
     if (intent === 'yes') return nextStepToward(goal ?? 'price');
     if (slots.problem && !slots.kind) return line(() => t('jack.whatKind'), { chips: BUSINESS_CHIPS });
     return line(() => t('jack.offTopic'), { chips: PROBLEM_CHIPS });
