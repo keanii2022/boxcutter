@@ -20,9 +20,17 @@ let jobFrame = 0;
 let lang = startingLang();
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Every visit starts in English (Keani 2026-12-07); ?lang=es links straight to Spanish.
+// ?lang= wins, then the visitor's own pick from the button, then the phone's first language
+// (Keani 2026-12-14: Spanish phones open in Spanish). Shares its key with the portal's switch.
+const STORAGE_KEY = 'bc-lang';
 function startingLang() {
-  return new URLSearchParams(location.search).get('lang') === 'es' ? 'es' : 'en';
+  const asked = new URLSearchParams(location.search).get('lang');
+  if (asked === 'es' || asked === 'en') return asked;
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === 'es' || saved === 'en') return saved;
+  } catch {}
+  return navigator.languages?.[0]?.toLowerCase().startsWith('es') ? 'es' : 'en';
 }
 
 export const currentLang = () => lang;
@@ -167,6 +175,7 @@ function carryLangToApp() {
 export function setLang(next) {
   if (next === lang || !STRINGS[next]) return;
   lang = next;
+  try { localStorage.setItem(STORAGE_KEY, lang); } catch {}
   document.documentElement.lang = lang;
   applyPage(true);
   carryLangToApp();
