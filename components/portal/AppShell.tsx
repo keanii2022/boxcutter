@@ -1,11 +1,12 @@
 'use client';
 
 // The frame around the four tabs: header (brand, Jack's status, 24/7 help) and the tab bar.
-// Help and Pause are on every screen so stopping Jack is never more than one tap away.
+// Help is on every screen. Jack's tab and status pill show only where Jack actually runs (see access.ts).
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { usePortal } from '@/lib/portal/store';
+import { jackRuns } from '@/lib/portal/access';
 import { useLang } from '@/lib/portal/lang';
 import { Icon } from './Icon';
 import { haptic } from './ui';
@@ -28,6 +29,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const waiting = state.drafts.filter((d) => d.status === 'waiting').length + state.desk.missedCalls.filter((c) => !c.textedBack).length;
 
   // Nothing he can read yet means nothing to work on, so the pill shouldn't claim he's working.
+  const runs = jackRuns(state);
+  const tabs = runs ? TABS : TABS.filter((tab) => tab.href !== '/portal/chat');
   const settingUp = !state.paused && !state.connections.some((c) => c.status === 'connected');
 
   const activeTab = (href: string) =>
@@ -42,10 +45,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             BoxCutter
           </Link>
           <div className="p-header-actions">
-            <Link href={settingUp ? '/portal/connect' : '/portal'} className="p-status-pill" data-paused={state.paused} data-setup={settingUp || undefined} aria-label={state.paused ? tx('Jack is paused', 'Jack está en pausa') : settingUp ? tx('Jack is getting set up', 'Jack se está preparando') : tx('Jack is working', 'Jack está trabajando')}>
+            {runs && <Link href={settingUp ? '/portal/connect' : '/portal'} className="p-status-pill" data-paused={state.paused} data-setup={settingUp || undefined} aria-label={state.paused ? tx('Jack is paused', 'Jack está en pausa') : settingUp ? tx('Jack is getting set up', 'Jack se está preparando') : tx('Jack is working', 'Jack está trabajando')}>
               <span className="p-dot" />
               {state.paused ? tx('Paused', 'En pausa') : settingUp ? tx('Setting up', 'Preparando') : tx('Working', 'Trabajando')}
-            </Link>
+            </Link>}
             <button type="button" className="p-icon-btn" aria-label={tx('Get help, any time', 'Pide ayuda, a cualquier hora')} onClick={() => { haptic(); setHelpOpen(true); }}>
               <Icon name="lifebuoy" size={20} />
             </button>
@@ -57,7 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav className="p-tabbar" aria-label="Portal">
         <div className="p-tabbar-inner">
-          {TABS.map((tab) => (
+          {tabs.map((tab) => (
             <Link key={tab.href} href={tab.href} className="p-tab" aria-current={activeTab(tab.href) ? 'page' : undefined} onClick={() => haptic()}>
               <Icon name={tab.icon} size={24} stroke={activeTab(tab.href) ? 2 : 1.75} />
               {tx(tab.label, tab.es)}

@@ -160,3 +160,7 @@
 .freeName { font-weight: 600; }
 .freeLine { font-size: 13px; color: var(--p-text-2); }
 .freeTag { flex: none; font: 700 10.5px/1 var(--p-mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 6px 9px; border-radius: 999px; background: var(--p-green-tint); color: var(--p-green); }
+
+/* A real owner's desk: one plain card about Jack under the free tools. */
+.jackSoon { margin-top: 10px; display: grid; gap: 12px; padding: 16px; }
+.jackSoonLink { font-weight: 600; color: var(--p-orange-soft); }

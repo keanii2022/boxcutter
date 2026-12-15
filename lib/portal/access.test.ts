@@ -1,0 +1,86 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { canOpen, jackRuns, keaniSetConnected, markTicketHandled, requestConnection, withoutFakeConnections } from './access.ts';
+import type { Connection, PortalState } from './types.ts';
+
+const AT = '2026-12-14T09:00:00.000Z';
+const owner = (over: Partial<PortalState> = {}): PortalState =>
+  ({ demo: undefined, planApprovedAt: undefined, connections: [], ...over }) as unknown as PortalState;
+const free = owner();
+const approved = owner({ planApprovedAt: AT });
+const sample = owner({ demo: true });
+
+describe('who opens what', () => {
+  test('free owners get home, the free tools and account basics', () => {
+    for (const path of ['/portal', '/portal/desk', '/portal/desk/replies', '/portal/desk/quote', '/portal/desk/review-card', '/portal/desk/idea', '/portal/account', '/portal/welcome']) {
+      assert.equal(canOpen(path, free), true, path);
+    }
+  });
+
+  test('nobody real opens Jack’s scripted screens, approved or not', () => {
+    for (const path of ['/portal/chat', '/portal/sweep', '/portal/permissions', '/portal/desk/leads', '/portal/desk/quotes', '/portal/desk/regulars', '/portal/desk/reviews', '/portal/desk/posts', '/portal/desk/money']) {
+      assert.equal(canOpen(path, free), false, path);
+      assert.equal(canOpen(path, approved), false, path);
+      assert.equal(canOpen(path, sample), true, path);
+    }
+  });
+
+  test('the free quote maker is not mistaken for Jack’s quotes', () => {
+    assert.equal(canOpen('/portal/desk/quote', free), true);
+    assert.equal(canOpen('/portal/desk/quotes', free), false);
+  });
+
+  test('picking accounts waits for an approved plan', () => {
+    assert.equal(canOpen('/portal/connect', free), false);
+    assert.equal(canOpen('/portal/connect', approved), true);
+  });
+
+  test('only the sample business runs Jack', () => {
+    assert.equal(jackRuns(free), false);
+    assert.equal(jackRuns(approved), false);
+    assert.equal(jackRuns(sample), true);
+  });
+});
+
+describe('connections', () => {
+  const fake: Connection = { account: 'quickbooks', status: 'connected', scopes: ['See invoices'], at: AT };
+  const real: Connection = { account: 'gmail', status: 'connected', scopes: ['Read new email'], at: AT, byKeani: true };
+
+  test('a button-press "connected" goes back to to-do on a real account', () => {
+    const cleaned = withoutFakeConnections(owner({ connections: [fake, real] }));
+    assert.deepEqual(cleaned.connections, [{ account: 'quickbooks', status: 'todo', scopes: [] }, real]);
+  });
+
+  test('the sample keeps its made-up connections, and clean states pass through untouched', () => {
+    const demo = owner({ demo: true, connections: [fake] });
+    assert.equal(withoutFakeConnections(demo), demo);
+    const clean = owner({ connections: [real] });
+    assert.equal(withoutFakeConnections(clean), clean);
+  });
+
+  test('asking Keani marks the request without claiming a connection', () => {
+    const next = requestConnection(owner({ connections: [{ account: 'quickbooks', status: 'todo', scopes: [] }] }), 'quickbooks', AT);
+    assert.deepEqual(next.connections[0], { account: 'quickbooks', status: 'todo', scopes: [], requestedAt: AT });
+  });
+
+  test('Keani’s mark survives the cleanup; taking it back returns to to-do', () => {
+    const marked = keaniSetConnected(owner({ connections: [{ account: 'quickbooks', status: 'todo', scopes: [], requestedAt: AT }] }), 'quickbooks', true, ['See invoices'], AT);
+    assert.equal(withoutFakeConnections(marked), marked);
+    assert.equal(marked.connections[0].status, 'connected');
+    const undone = keaniSetConnected(marked, 'quickbooks', false, [], AT);
+    assert.deepEqual(undone.connections[0], { account: 'quickbooks', status: 'todo', scopes: [] });
+  });
+});
+
+describe('Keani’s side', () => {
+  test('marking an account picked during sign-up adds it', () => {
+    const next = keaniSetConnected(owner({ connections: [] }), 'gmail', true, ['Read new email'], AT);
+    assert.deepEqual(next.connections, [{ account: 'gmail', status: 'connected', scopes: ['Read new email'], at: AT, byKeani: true }]);
+  });
+
+  test('a Help message gets marked handled', () => {
+    const ticket = { id: 't1', at: AT, text: 'Hi', urgent: false, actions: [], status: 'open' as const };
+    const next = markTicketHandled(owner({ support: [ticket] }), 't1');
+    assert.equal(next.support[0].status, 'handled');
+  });
+});

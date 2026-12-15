@@ -25,7 +25,7 @@ export function approvePlan(state: PortalState, stamp: Stamp): PortalState {
     ...state,
     planApprovedAt: stamp.at,
     history: [{ id: stamp.id(), at: stamp.at, who: 'Keani', text: { en: 'Approved your plan', es: 'Aprobó tu plan' } }, ...state.history],
-    activity: [{ id: stamp.id(), at: stamp.at, kind: 'system', text: { en: 'Keani approved your plan. Jack starts here.', es: 'Keani aprobó tu plan. Jack empieza aquí.' } }, ...state.activity],
+    activity: [{ id: stamp.id(), at: stamp.at, kind: 'system', text: { en: 'Keani approved your plan. Next: connecting your accounts together.', es: 'Keani aprobó tu plan. Sigue: conectar tus cuentas juntos.' } }, ...state.activity],
   };
 }
 
@@ -65,9 +65,9 @@ export function advanceRequest(state: PortalState, requestId: string, label: { e
 }
 
 /** Every account the client picked or touched, with where it stands. */
-export function accountStatuses(state: PortalState): { account: AccountId; status: Connection['status']; at?: string }[] {
-  const seen = new Map<AccountId, { account: AccountId; status: Connection['status']; at?: string }>();
-  for (const c of state.connections) seen.set(c.account, { account: c.account, status: c.status, at: c.at });
+export function accountStatuses(state: PortalState): { account: AccountId; status: Connection['status']; at?: string; requestedAt?: string }[] {
+  const seen = new Map<AccountId, { account: AccountId; status: Connection['status']; at?: string; requestedAt?: string }>();
+  for (const c of state.connections) seen.set(c.account, { account: c.account, status: c.status, at: c.at, ...(c.requestedAt ? { requestedAt: c.requestedAt } : {}) });
   for (const id of state.onboarding.accounts) if (!seen.has(id)) seen.set(id, { account: id, status: 'todo' });
   return [...seen.values()];
 }

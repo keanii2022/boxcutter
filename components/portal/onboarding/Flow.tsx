@@ -62,7 +62,7 @@ export function Flow() {
   if (doneOnArrival) {
     return (
       <AllSet
-        onRestart={() => {
+        onRestart={!state.demo ? undefined : () => {
           update((st) => ({ ...st, onboarding: { ...FRESH_ONBOARDING } }));
           setDoneOnArrival(false);
         }}
@@ -156,19 +156,19 @@ export function Flow() {
   );
 }
 
-function AllSet({ onRestart }: { onRestart: () => void }) {
+function AllSet({ onRestart }: { onRestart?: () => void }) {
   const router = useRouter();
   const { tx } = useLang();
   return (
     <main className={`p-screen p-screen--bare ${s.allSet}`}>
       <div className={s.allSetBody}>
         <span className={s.allSetMark}><Icon name="check" size={30} stroke={2.2} /></span>
-        <h1 className="p-title">{tx('You’re all set up', 'Ya quedó todo listo')}</h1>
-        <p className="p-body-2">{tx('Your sign-up is done. Jack is already working from your answers.', 'Tu registro está completo. Jack ya está trabajando con tus respuestas.')}</p>
+        <h1 className="p-title">{tx('Your sign-up is done', 'Tu registro está completo')}</h1>
+        <p className="p-body-2">{tx('Keani has your answers and takes it from here.', 'Keani tiene tus respuestas y sigue desde aquí.')}</p>
       </div>
       <div className="p-step-footer">
         <Button block icon="arrowRight" onClick={() => router.push('/portal')}>{tx('Go to your portal', 'Ir a tu portal')}</Button>
-        <Button variant="ghost" block onClick={onRestart}>{tx('Start the sign-up over (demo)', 'Empezar el registro de nuevo (demo)')}</Button>
+        {onRestart && <Button variant="ghost" block onClick={onRestart}>{tx('Start the sign-up over (demo)', 'Empezar el registro de nuevo (demo)')}</Button>}
       </div>
     </main>
   );

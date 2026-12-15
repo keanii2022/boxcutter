@@ -256,7 +256,7 @@ button.p-row:active, a.p-row:active { background: var(--p-surface-press); }
   -webkit-backdrop-filter: blur(22px) saturate(1.4);
   border-top: 1px solid var(--p-hairline);
 }
-.p-tabbar-inner { max-width: 560px; height: var(--p-tabbar-h); margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
+.p-tabbar-inner { max-width: 560px; height: var(--p-tabbar-h); margin: 0 auto; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .p-tab { display: grid; place-items: center; align-content: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--p-text-3); transition: color var(--p-fast); position: relative; }
 .p-tab svg { transition: transform var(--p-med) var(--p-spring); }
 .p-tab:active svg { transform: scale(0.85); }

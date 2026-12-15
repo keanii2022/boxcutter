@@ -10,7 +10,8 @@ import { isPortalAdmin, listClientPortals, saveClientPortal, type ClientPortal }
 import { localeOf, useLang } from '@/lib/portal/lang';
 import { accountInfo, taskInfo } from '@/lib/portal/catalog';
 import { accountStatuses, approvePlan, awaitsPlanReview, canOpenAdmin, isPlanApproved } from '@/lib/portal/admin';
-import type { HistoryEvent, PortalState } from '@/lib/portal/types';
+import type { AccountId, HistoryEvent, PortalState } from '@/lib/portal/types';
+import { keaniSetConnected, markTicketHandled } from '@/lib/portal/access';
 import { AdminTasks } from './AdminTasks';
 import { AdminRequests } from './AdminRequests';
 import s from './Admin.module.css';
@@ -123,8 +124,6 @@ function AdminView({ onBack }: { onBack?: () => void }) {
   const { state } = usePortal();
   const { tx } = useLang();
   const user = state.user;
-  const accounts = accountStatuses(state);
-  const connected = accounts.filter((a) => a.status === 'connected').length;
 
   return (
     <main className="p-screen">
@@ -147,31 +146,77 @@ function AdminView({ onBack }: { onBack?: () => void }) {
         <>
           <PlanReview />
           <AdminTasks />
-          <Section title={tx('Accounts', 'Cuentas')} action={accounts.length > 0 && <span className={s.count}>{tx(`${connected} of ${accounts.length} connected`, `${connected} de ${accounts.length} conectadas`)}</span>}>
-            {accounts.length === 0 ? (
-              <p className={s.quiet}>{tx('They haven’t picked any accounts.', 'No han elegido cuentas.')}</p>
-            ) : (
-              <div className="p-list">
-                {accounts.map(({ account, status }) => (
-                  <Row
-                    key={account}
-                    icon={accountInfo(account).icon}
-                    title={accountInfo(account).label}
-                    end={
-                      <span className={`p-badge ${status === 'connected' ? 'p-badge--green' : status === 'revoked' ? 'p-badge--red' : 'p-badge--quiet'}`}>
-                        {status === 'connected' ? tx('Connected', 'Conectada') : status === 'revoked' ? tx('Cut off', 'Desconectada') : tx('Not yet', 'Todavía no')}
-                      </span>
-                    }
-                  />
-                ))}
-              </div>
-            )}
-          </Section>
+          <AdminSupport />
+          <AdminAccounts />
           <AdminRequests />
           <History events={state.history} client={user.firstName} />
         </>
       )}
     </main>
+  );
+}
+
+// Real accounts only show connected once Keani marks them here, after setting them up with the owner.
+function AdminAccounts() {
+  const { state, update } = usePortal();
+  const toast = useToast();
+  const { tx } = useLang();
+  const accounts = accountStatuses(state);
+  const connected = accounts.filter((a) => a.status === 'connected').length;
+  const mark = (account: AccountId, on: boolean) => {
+    const info = accountInfo(account);
+    update((st) => keaniSetConnected(st, account, on, info.scopes, nowIso()));
+    toast(on ? tx(`${info.label} marked connected`, `${info.label} marcada como conectada`) : tx(`${info.label} back to not yet`, `${info.label} regresó a todavía no`));
+  };
+  return (
+    <Section title={tx('Accounts', 'Cuentas')} action={accounts.length > 0 && <span className={s.count}>{tx(`${connected} of ${accounts.length} connected`, `${connected} de ${accounts.length} conectadas`)}</span>}>
+      {accounts.length === 0 ? (
+        <p className={s.quiet}>{tx('They haven’t picked any accounts.', 'No han elegido cuentas.')}</p>
+      ) : (
+        <div className="p-list">
+          {accounts.map(({ account, status, requestedAt }) => (
+            <Row
+              key={account}
+              icon={accountInfo(account).icon}
+              title={accountInfo(account).label}
+              sub={status === 'connected' ? tx('Connected', 'Conectada') : status === 'revoked' ? tx('They cut it off', 'La desconectaron') : requestedAt ? tx(`Asked you ${dateLabel(requestedAt)}`, `Te lo pidió ${dateLabel(requestedAt)}`) : tx('Not yet', 'Todavía no')}
+              end={
+                <Button small variant={status === 'connected' ? 'ghost' : 'secondary'} onClick={() => mark(account, status !== 'connected')}>
+                  {status === 'connected' ? tx('Undo', 'Deshacer') : tx('Mark connected', 'Marcar conectada')}
+                </Button>
+              }
+            />
+          ))}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+// What they sent from the Help sheet. Nothing reaches Keani any other way yet, so it lives at the top.
+function AdminSupport() {
+  const { state, update } = usePortal();
+  const { tx } = useLang();
+  const open = state.support.filter((t) => t.status !== 'handled');
+  if (state.support.length === 0) return null;
+  return (
+    <Section title={tx('Messages', 'Mensajes')} action={<span className={s.count}>{tx(`${open.length} open`, `${open.length} pendientes`)}</span>}>
+      {open.length === 0 ? (
+        <p className={s.quiet}>{tx('All answered.', 'Todo contestado.')}</p>
+      ) : (
+        <div className="p-list">
+          {open.map((t) => (
+            <Row
+              key={t.id}
+              icon={t.urgent ? 'alert' : 'chat'}
+              title={t.text}
+              sub={`${t.urgent ? tx('Urgent · ', 'Urgente · ') : ''}${dateLabel(t.at)}`}
+              end={<Button small variant="secondary" onClick={() => update((st) => markTicketHandled(st, t.id))}>{tx('Handled', 'Resuelto')}</Button>}
+            />
+          ))}
+        </div>
+      )}
+    </Section>
   );
 }
 

@@ -11,6 +11,8 @@ import { useRouter } from 'next/navigation';
 import { createRef, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { useLang } from '@/lib/portal/lang';
 import { usePortal } from '@/lib/portal/store';
+import { jackRuns } from '@/lib/portal/access';
+import { isPlanApproved } from '@/lib/portal/admin';
 import { haptic } from '@/components/portal/ui';
 import { SHELF_TOOLS, shelfBadges, type ToolId } from './tools';
 import { tileBacks } from './backs';
@@ -41,6 +43,59 @@ function canUse3d() {
 }
 
 export function DeskShelf() {
+  const { state } = usePortal();
+  return jackRuns(state) ? <JackDesk /> : <OwnDesk approved={isPlanApproved(state)} />;
+}
+
+// A real owner's desk until Jack runs for them: the free tools, and one plain line on where Jack stands.
+function OwnDesk({ approved }: { approved: boolean }) {
+  const { tx } = useLang();
+  return (
+    <main className={`p-screen ${styles.desk}`}>
+      <div className={styles.head}>
+        <div>
+          <h1 className="p-title">{tx('Your desk', 'Tu escritorio')}</h1>
+          <p className={`p-body-2 ${styles.hint}`}>{tx('Free tools you can use right now.', 'Herramientas gratis que puedes usar ya.')}</p>
+        </div>
+      </div>
+      <FreeTools />
+      <h2 className={styles.section}>{tx('Jack', 'Jack')}</h2>
+      <div className={`p-card ${styles.jackSoon}`}>
+        <p className="p-body-2">
+          {approved
+            ? tx('Jack’s tools (leads, quotes, regulars, reviews, posts) turn on here once Keani has connected your accounts with you.', 'Las herramientas de Jack (clientes nuevos, cotizaciones, clientes fijos, reseñas, publicaciones) se activan aquí cuando Keani conecte tus cuentas contigo.')
+            : tx('Jack answers your messages, follows up on quotes and brings back regulars. He’s set up with you by Keani, not with a button.', 'Jack contesta tus mensajes, da seguimiento a cotizaciones y trae de vuelta a clientes fijos. Keani lo prepara contigo, no con un botón.')}
+        </p>
+        <Link href="/portal" className={styles.jackSoonLink} onClick={() => haptic()}>{tx('See where your setup is', 'Ver cómo va tu preparación')}</Link>
+      </div>
+    </main>
+  );
+}
+
+function FreeTools() {
+  const { tx } = useLang();
+  return (
+    <>
+      <h2 className={styles.section}>{tx('Free tools', 'Herramientas gratis')}</h2>
+      {FREE_TOOLS.map((tool) => (
+        <Link key={tool.href} href={tool.href} className={styles.freeTool} onClick={() => haptic()}>
+          <span className={styles.freeIcon} aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              {tool.paths.map((d) => <path key={d} d={d} />)}
+            </svg>
+          </span>
+          <span className={styles.freeMain}>
+            <span className={styles.freeName}>{tx(tool.name, tool.nameEs)}</span>
+            <span className={styles.freeLine}>{tx(tool.line, tool.lineEs)}</span>
+          </span>
+          <span className={styles.freeTag}>{tx('Free', 'Gratis')}</span>
+        </Link>
+      ))}
+    </>
+  );
+}
+
+function JackDesk() {
   const { state } = usePortal();
   const { tx, lang } = useLang();
   const router = useRouter();
@@ -287,21 +342,7 @@ export function DeskShelf() {
         })}
       </ul>
 
-      <h2 className={styles.section}>{tx('Free tools', 'Herramientas gratis')}</h2>
-      {FREE_TOOLS.map((tool) => (
-        <Link key={tool.href} href={tool.href} className={styles.freeTool} onClick={() => haptic()}>
-          <span className={styles.freeIcon} aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-              {tool.paths.map((d) => <path key={d} d={d} />)}
-            </svg>
-          </span>
-          <span className={styles.freeMain}>
-            <span className={styles.freeName}>{tx(tool.name, tool.nameEs)}</span>
-            <span className={styles.freeLine}>{tx(tool.line, tool.lineEs)}</span>
-          </span>
-          <span className={styles.freeTag}>{tx('Free', 'Gratis')}</span>
-        </Link>
-      ))}
+      <FreeTools />
 
       {mode === '3d' && <GridCanvas tracks={tracks} handleRef={handle} onReady={onReady} />}
     </main>

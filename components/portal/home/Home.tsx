@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePortal } from '@/lib/portal/store';
 import { tr, useLang } from '@/lib/portal/lang';
 import { isPlanApproved } from '@/lib/portal/admin';
+import { jackRuns } from '@/lib/portal/access';
 import { Icon } from '../Icon';
 import { Button, Row, Section, useToast } from '../ui';
 import { NeedsYou } from './NeedsYou';
@@ -42,25 +43,46 @@ export function Home() {
     : '';
   const name = state.user?.firstName;
 
-  // A real owner has nothing for Jack to show until Keani approves their plan; the sample business never reaches here.
-  if (!state.plan || !isPlanApproved(state)) {
+  // Jack only runs on the sample business for now (access.ts), so a real owner's home is their setup: what
+  // they've done, what Keani is doing, and the free tools. Nothing here claims work Jack didn't do.
+  if (!jackRuns(state)) {
+    const approved = isPlanApproved(state);
+    const picked = state.connections.length;
+    const asked = state.connections.filter((c) => c.requestedAt || c.status === 'connected').length;
     return (
       <main className={`p-screen ${styles.home}`}>
         <header className={`p-page-header ${styles.rise}`} style={rise(0)}>
           <h1 className="p-title">{greeting(now.getHours())}{name ? `, ${name}` : ''}</h1>
-          <p className="p-body-2">{tx('Keani is setting you up.', 'Keani te está preparando.')}</p>
+          <p className="p-body-2">{approved ? tx('Keani approved your plan.', 'Keani aprobó tu plan.') : tx('Keani is setting you up.', 'Keani te está preparando.')}</p>
         </header>
         <p className={`${styles.sample} ${styles.rise}`} style={rise(1)} role="note">
-          {state.onboarding.done
-            ? tx('Your plan is with Keani, who’ll reach out within a day. Jack’s work shows up here once he starts.', 'Keani tiene tu plan y te contacta en menos de un día. El trabajo de Jack aparece aquí cuando empiece.')
-            : tx('A few quick questions tell Keani what you need Jack for.', 'Unas preguntas rápidas le dicen a Keani para qué necesitas a Jack.')}
+          {approved
+            ? tx('Next, Keani connects your accounts with you on a setup call. Jack starts after that.', 'Ahora Keani conecta tus cuentas contigo en una llamada. Jack empieza después.')
+            : state.onboarding.done
+              ? tx('Your plan is with Keani, who’ll reach out within a day. The free tools are yours to use meanwhile.', 'Keani tiene tu plan y te contacta en menos de un día. Mientras, las herramientas gratis son tuyas.')
+              : tx('A few quick questions tell Keani what you need Jack for.', 'Unas preguntas rápidas le dicen a Keani para qué necesitas a Jack.')}
         </p>
         <div className={`p-list ${styles.rise}`} style={rise(2)}>
           {!state.onboarding.done && <Row title={tx('Answer the setup questions', 'Responde las preguntas')} chevron href="/portal/welcome" />}
+          {approved && (
+            <Row
+              icon="plug"
+              title={tx('Your accounts', 'Tus cuentas')}
+              sub={picked ? tx(`${asked} of ${picked} sent to Keani`, `${asked} de ${picked} enviadas a Keani`) : tx('Pick the ones Keani connects', 'Elige las que Keani conecta')}
+              chevron
+              href="/portal/connect"
+            />
+          )}
+          {fromKeani.length > 0 && (
+            <Row
+              icon="user"
+              title={tx(plural(fromKeani.length, 'thing from Keani', 'things from Keani'), plural(fromKeani.length, 'cosa de Keani', 'cosas de Keani'))}
+              sub={fromKeani[0].title}
+              chevron
+              href="/portal/account"
+            />
+          )}
           <Row title={tx('Use the free tools', 'Usa las herramientas gratis')} chevron href="/portal/desk" />
-        </div>
-        <div className={`${styles.setup} ${styles.rise}`} style={rise(3)}>
-          <NotifyPrompt />
         </div>
       </main>
     );

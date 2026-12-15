@@ -91,15 +91,8 @@ function ClientDone({ ob }: StepProps) {
           .map((account) => ({ account, status: 'todo' as const, scopes: [] })),
       ],
       checklist: st.onboarding.accounts.length && !st.checklist.some((t) => t.id === 'connect-accounts')
-        ? [{ id: 'connect-accounts', title: tx('Connect your accounts', 'Conecta tus cuentas'), detail: tx('So Jack can start the moment Keani approves your plan.', 'Para que Jack empiece en cuanto Keani apruebe tu plan.'), from: 'Keani' as const, done: false, href: '/portal/connect' }, ...st.checklist]
+        ? [{ id: 'connect-accounts', title: tx('Pick your accounts', 'Elige tus cuentas'), detail: tx('Keani connects them with you on your setup call.', 'Keani las conecta contigo en tu llamada.'), from: 'Keani' as const, done: false, href: '/portal/connect' }, ...st.checklist]
         : st.checklist,
-      chat: st.chat.length ? st.chat : [{
-        id: newId(), from: 'jack' as const, at: now,
-        text: tx(
-          `Hi${st.user?.firstName ? ` ${st.user.firstName}` : ''}, I'm reading your answers now. Keani reviews your plan within 1 business day. While you wait, connecting your accounts lets me start right away.`,
-          `Hola${st.user?.firstName ? `, ${st.user.firstName}` : ''}. Estoy leyendo tus respuestas. Keani revisa tu plan en 1 día hábil. Mientras, si conectas tus cuentas puedo empezar de una vez.`,
-        ),
-      }],
     }));
     router.push('/portal');
   };
@@ -116,7 +109,7 @@ function ClientDone({ ob }: StepProps) {
         </div>
         <h1 className="p-title">{tx('You’re in.', 'Ya estás dentro.')}</h1>
         <p className={`p-body-2 ${s.lede}`}>
-          {tx('Keani reviews your plan within 1 business day. You’ll get a notification when it’s ready.', 'Keani revisa tu plan en 1 día hábil. Te llega una notificación cuando esté listo.')}
+          {tx('Keani reviews your plan within 1 business day. Your home shows it once it’s approved.', 'Keani revisa tu plan en 1 día hábil. Tu inicio lo muestra cuando esté aprobado.')}
         </p>
       </div>
 
@@ -124,7 +117,7 @@ function ClientDone({ ob }: StepProps) {
         <div className={`p-card ${s.hint}`}>
           <span className={s.hintTitle}>{tx('Put Jack on your home screen', 'Pon a Jack en tu pantalla de inicio')}</span>
           <span className={s.hintLine}>
-            {tx('Your morning check-in and anything waiting for your OK, one tap away. It opens full screen, like an app.', 'Tu resumen de la mañana y todo lo que espera tu OK, a un toque. Se abre en pantalla completa, como una app.')}
+            {tx('Your plan and the free tools, one tap away. It opens full screen, like an app.', 'Tu plan y las herramientas gratis, a un toque. Se abre en pantalla completa, como una app.')}
           </span>
           <HomeScreenSteps device={device} />
           {device === 'iphone' && <span className={s.hintSmall}>{tx('Share is at the bottom in Safari, top right in Chrome.', 'Compartir está abajo en Safari, arriba a la derecha en Chrome.')}</span>}

@@ -83,6 +83,10 @@ export interface Connection {
   /** What Jack may do there, as the client approved it on the company's own page. */
   scopes: string[];
   at?: string;
+  /** The owner asked Keani to set this one up with them. */
+  requestedAt?: string;
+  /** Only Keani marks a real owner's account connected, after doing it with them. */
+  byKeani?: boolean;
 }
 
 export interface Freedom {

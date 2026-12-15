@@ -6,6 +6,7 @@ import { realSignIn, supabase } from './auth';
 import { remote, TABLE } from './cloud';
 import { changeRemote, type Row } from './sync';
 import type { PortalState } from './types';
+import { withoutFakeConnections } from './access';
 
 export interface ClientPortal extends Row {
   userId: string;
@@ -26,7 +27,7 @@ export async function listClientPortals(): Promise<ClientPortal[]> {
   if (error) throw new Error(error.message);
   return data
     .filter((row) => row.user_id !== me)
-    .map((row) => ({ userId: row.user_id, state: row.state as PortalState, rev: Number(row.rev), updatedAt: row.updated_at }));
+    .map((row) => ({ userId: row.user_id, state: withoutFakeConnections(row.state as PortalState), rev: Number(row.rev), updatedAt: row.updated_at }));
 }
 
 export const saveClientPortal = (userId: string, change: (state: PortalState) => PortalState) => changeRemote(remote, userId, change);

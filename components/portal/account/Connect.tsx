@@ -9,11 +9,12 @@ import { accountInfo, accountLabel, accounts, scopeText, type AccountInfo } from
 import { both, tr, useLang } from '@/lib/portal/lang';
 import type { AccountId, Connection } from '@/lib/portal/types';
 import { ConsentSheet } from './ConsentSheet';
+import { jackRuns, requestConnection } from '@/lib/portal/access';
 import { isConnectTask, tickChecklist } from './checklistMatch';
 import { shortDate } from './dates';
 import styles from './Connect.module.css';
 
-// Invented contact points for the demo (555-01xx is reserved for fiction).
+// Invented contact points for the sample business only (555-01xx is reserved for fiction).
 const JACK_EMAIL = 'jack@boxcutter.example';
 const JACK_NUMBER = '(415) 555-0142';
 
@@ -55,6 +56,9 @@ export function Connect() {
   // Keeps the confirm text on screen while its sheet slides away.
   if (disconnecting && disconnecting !== lastDisconnect) setLastDisconnect(disconnecting);
 
+  // The company sign-in sheet and the manual steps are the sample's. A real owner picks accounts and asks
+  // Keani, who connects them on the setup call and marks them connected from the admin view.
+  const runs = jackRuns(state);
   const total = state.connections.length;
   const connected = state.connections.filter((c) => c.status === 'connected').length;
   const next = state.connections.find((c) => c.status !== 'connected');
@@ -87,10 +91,18 @@ export function Connect() {
     setDisconnecting(null);
   };
 
+  const ask = (info: AccountInfo) => {
+    haptic(14);
+    update((s) => requestConnection(s, info.id, nowIso()));
+    logHistory('you', both(`Asked Keani to connect ${accountLabel(info.id, 'en')}`, `Le pidió a Keani conectar ${accountLabel(info.id, 'es')}`));
+    toast(tx(`Sent to Keani: ${info.label}`, `Enviado a Keani: ${info.label}`));
+  };
+
   const add = (info: AccountInfo) => {
     update((s) => ({ ...s, connections: [...s.connections, { account: info.id, status: 'todo', scopes: [] }] }));
     setPicking(false);
-    if (info.connect === 'oauth') setTimeout(() => setConnecting(info), 320);
+    if (!runs) toast(tx(`Added ${info.label}`, `Se agregó ${info.label}`));
+    else if (info.connect === 'oauth') setTimeout(() => setConnecting(info), 320);
     else toast(tx(`Added ${info.label}`, `Se agregó ${info.label}`));
   };
 
@@ -99,18 +111,24 @@ export function Connect() {
       <Link href="/portal/account" className="p-back" onClick={() => haptic()}>
         <Icon name="arrowLeft" size={18} /> {tx('Account', 'Cuenta')}
       </Link>
-      <PageHeader title={tx('Connect your accounts', 'Conecta tus cuentas')} sub={tx('So Jack can read and draft where you already work. You stay in charge of each one.', 'Para que Jack lea y escriba borradores donde ya trabajas. Tú mandas en cada una.')} />
+      <PageHeader
+        title={runs ? tx('Connect your accounts', 'Conecta tus cuentas') : tx('Your accounts', 'Tus cuentas')}
+        sub={runs
+          ? tx('So Jack can read and draft where you already work. You stay in charge of each one.', 'Para que Jack lea y escriba borradores donde ya trabajas. Tú mandas en cada una.')
+          : tx('Pick where you already work. Keani connects each one with you on your setup call; nothing here signs in for you.', 'Elige dónde ya trabajas. Keani conecta cada una contigo en tu llamada; aquí nada entra por ti.')} />
 
       {total === 0 ? (
         <div className={`p-list ${styles.add}`}>
-          <Row icon="plus" title={tx('Connect your first account', 'Conecta tu primera cuenta')} sub={tx('Jack can’t start until he can read something.', 'Jack no puede empezar hasta que pueda leer algo.')} onClick={() => setPicking(true)} chevron />
+          <Row icon="plus" title={tx('Connect your first account', 'Conecta tu primera cuenta')} sub={runs ? tx('Jack can’t start until he can read something.', 'Jack no puede empezar hasta que pueda leer algo.') : tx('Pick one for Keani to connect with you.', 'Elige una para que Keani la conecte contigo.')} onClick={() => setPicking(true)} chevron />
         </div>
       ) : (
       <section className={`p-card ${styles.progress}`} aria-label={tx(`${connected} of ${total} connected`, `${connected} de ${total} conectadas`)}>
         <ProgressRing done={connected} total={total} />
         <div className={styles.progressText}>
           <span className={styles.progressCount}>{tx(`${connected} of ${total} connected`, `${connected} de ${total} conectadas`)}</span>
-          <span className="p-small">{next ? tx(`Next up: ${accountInfo(next.account).label}`, `Sigue: ${accountInfo(next.account).label}`) : tx('All set. Jack has what he needs.', 'Todo listo. Jack tiene lo que necesita.')}</span>
+          <span className="p-small">{next
+            ? runs ? tx(`Next up: ${accountInfo(next.account).label}`, `Sigue: ${accountInfo(next.account).label}`) : tx('Keani connects the rest with you on your call.', 'Keani conecta las demás contigo en tu llamada.')
+            : tx('All set. Jack has what he needs.', 'Todo listo. Jack tiene lo que necesita.')}</span>
         </div>
       </section>
       )}
@@ -123,6 +141,7 @@ export function Connect() {
             index={i}
             onConnect={setConnecting}
             onManualDone={markManualDone}
+            onAsk={runs ? undefined : ask}
             onDisconnect={setDisconnecting}
           />
         ))}
@@ -139,17 +158,17 @@ export function Connect() {
         {tx('You can also revoke Jack’s access from each account’s own settings, anytime.', 'También puedes quitarle el acceso a Jack desde la configuración de cada cuenta, cuando quieras.')}
       </p>
 
-      <ConsentSheet account={connecting} onClose={closeConsent} onAllow={markConnected} />
+      {runs && <ConsentSheet account={connecting} onClose={closeConsent} onAllow={markConnected} />}
 
       <Sheet open={!!disconnecting} onClose={closeDisconnect} label={tx('Disconnect account', 'Desconectar cuenta')}>
         {lastDisconnect && <DisconnectBody info={lastDisconnect} onConfirm={disconnect} onCancel={closeDisconnect} />}
       </Sheet>
 
       <Sheet open={picking} onClose={closePicker} title={tx('Add an account', 'Agregar una cuenta')}>
-        <p className="p-body-2">{tx('Pick one and I’ll walk you through it.', 'Elige una y te guío paso a paso.')}</p>
+        <p className="p-body-2">{runs ? tx('Pick one and I’ll walk you through it.', 'Elige una y te guío paso a paso.') : tx('Pick one. Keani connects it with you on your setup call.', 'Elige una. Keani la conecta contigo en tu llamada.')}</p>
         <div className={`p-list ${styles.pickList}`}>
           {notListed.map((a) => (
-            <Row key={a.id} icon={a.icon} title={a.label} sub={a.connect === 'oauth' ? tx('Sign in on their page', 'Entras en su página') : tx('A few quick steps', 'Unos pasos rápidos')} onClick={() => add(a)} chevron />
+            <Row key={a.id} icon={a.icon} title={a.label} sub={!runs ? undefined : a.connect === 'oauth' ? tx('Sign in on their page', 'Entras en su página') : tx('A few quick steps', 'Unos pasos rápidos')} onClick={() => add(a)} chevron />
           ))}
         </div>
       </Sheet>
@@ -157,9 +176,11 @@ export function Connect() {
   );
 }
 
-function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect }: {
+function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect, onAsk }: {
   connection: Connection;
   index: number;
+  /** Set for a real owner: the card asks Keani instead of pretending to sign in. */
+  onAsk?: (info: AccountInfo) => void;
   onConnect: (info: AccountInfo) => void;
   onManualDone: (info: AccountInfo) => void;
   onDisconnect: (info: AccountInfo) => void;
@@ -178,6 +199,8 @@ function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect 
           <span className="p-badge p-badge--green"><Icon name="check" size={12} stroke={2.6} />{tx('Connected', 'Conectada')}</span>
         ) : connection.status === 'revoked' ? (
           <span className="p-badge p-badge--quiet">{tx('Off', 'Apagada')}</span>
+        ) : onAsk && connection.requestedAt ? (
+          <span className="p-badge">{tx('With Keani', 'Con Keani')}</span>
         ) : (
           <span className="p-badge">{tx('To do', 'Pendiente')}</span>
         )}
@@ -195,6 +218,15 @@ function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect 
             <button type="button" className={styles.disconnect} onClick={() => { haptic(); onDisconnect(info); }}>{tx('Disconnect', 'Desconectar')}</button>
           </div>
         </>
+      ) : onAsk ? (
+        <div className={styles.cardFoot}>
+          <span className="p-small">
+            {connection.requestedAt
+              ? tx('Keani has it. You’ll set it up together on your call.', 'Keani ya lo tiene. Lo conectan juntos en tu llamada.')
+              : tx('Keani connects this with you on your setup call.', 'Keani la conecta contigo en tu llamada.')}
+          </span>
+          {!connection.requestedAt && <Button small onClick={() => onAsk(info)}>{tx('Ask Keani', 'Pedírselo a Keani')}</Button>}
+        </div>
       ) : info.connect === 'oauth' ? (
         <div className={styles.cardFoot}>
           <span className="p-small">

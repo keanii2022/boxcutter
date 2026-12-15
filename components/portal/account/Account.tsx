@@ -17,6 +17,8 @@ import { DEMO_EMAIL } from '@/lib/portal/seed';
 import { auth, realSignIn } from '@/lib/portal/auth';
 import { isPortalAdmin } from '@/lib/portal/adminCloud';
 import { useLang } from '@/lib/portal/lang';
+import { canPickAccounts, jackRuns } from '@/lib/portal/access';
+import { isPlanApproved } from '@/lib/portal/admin';
 import styles from './Account.module.css';
 
 type OpenSheet = 'morning' | 'billing' | 'notifications' | null;
@@ -52,6 +54,8 @@ export function Account() {
   const owner = state.onboarding.signedName ?? user?.firstName ?? '';
   const business = user?.business ?? tx('Your business', 'Tu negocio');
   const connected = state.connections.filter((c) => c.status === 'connected').length;
+  // Jack's settings, the billing sheet's card and invoices are the sample's; a real owner sees what's real.
+  const runs = jackRuns(state);
 
   return (
     <main className="p-screen">
@@ -72,18 +76,22 @@ export function Account() {
         </div>
       </header>
 
-      {plan && <PlanCard planId={plan.id} cycle={plan.cycle} since={plan.since} founding={!!user?.founding} />}
+      {plan && <PlanCard planId={plan.id} cycle={plan.cycle} since={plan.since} founding={!!user?.founding} approved={isPlanApproved(state)} />}
 
       <Checklist onMorning={() => setSheet('morning')} />
 
       <Section title={tx('Settings', 'Ajustes')}>
         <div className="p-list">
           {admin && <Row icon="shield" title={tx('Keani’s view: clients', 'Vista de Keani: clientes')} href="/portal/admin" />}
-          <Row icon="shield" title={tx('What Jack can do', 'Lo que Jack puede hacer')} sub={`${tx('Level', 'Nivel')} ${state.level} · ${levels()[state.level - 1].name}`} href="/portal/permissions" />
-          <Row icon="plug" title={tx('Connected accounts', 'Cuentas conectadas')} href="/portal/connect" end={state.connections.length ? tx(`${connected} of ${state.connections.length}`, `${connected} de ${state.connections.length}`) : tx('None yet', 'Ninguna aún')} />
-          <Row icon="sun" title={tx('Morning check-in', 'Resumen de la mañana')} onClick={() => setSheet('morning')} end={morningLabel(state.onboarding.morningAt)} chevron />
-          <Row icon="card" title={tx('Billing', 'Facturación')} onClick={() => setSheet('billing')} chevron />
-          <Row icon="bell" title={tx('Notifications', 'Notificaciones')} onClick={() => setSheet('notifications')} chevron />
+          {runs && <Row icon="shield" title={tx('What Jack can do', 'Lo que Jack puede hacer')} sub={`${tx('Level', 'Nivel')} ${state.level} · ${levels()[state.level - 1].name}`} href="/portal/permissions" />}
+          {canPickAccounts(state) && <Row icon="plug" title={tx('Connected accounts', 'Cuentas conectadas')} href="/portal/connect" end={state.connections.length ? tx(`${connected} of ${state.connections.length}`, `${connected} de ${state.connections.length}`) : tx('None yet', 'Ninguna aún')} />}
+          {runs && (
+            <>
+              <Row icon="sun" title={tx('Morning check-in', 'Resumen de la mañana')} onClick={() => setSheet('morning')} end={morningLabel(state.onboarding.morningAt)} chevron />
+              <Row icon="card" title={tx('Billing', 'Facturación')} onClick={() => setSheet('billing')} chevron />
+              <Row icon="bell" title={tx('Notifications', 'Notificaciones')} onClick={() => setSheet('notifications')} chevron />
+            </>
+          )}
           <Row
             icon="globe"
             title={tx('Language', 'Idioma')}
@@ -131,7 +139,7 @@ export function Account() {
   );
 }
 
-function PlanCard({ planId, cycle, since, founding }: { planId: PlanId; cycle: Cycle; since: string; founding: boolean }) {
+function PlanCard({ planId, cycle, since, founding, approved }: { planId: PlanId; cycle: Cycle; since: string; founding: boolean; approved: boolean }) {
   const { tx } = useLang();
   const price = planPrice(planId);
   const billed = cyclePrice(price.monthly, cycle);
@@ -139,7 +147,7 @@ function PlanCard({ planId, cycle, since, founding }: { planId: PlanId; cycle: C
 
   return (
     <section className={`p-card ${styles.plan}`} aria-label={tx('Your plan', 'Tu plan')}>
-      <span className="p-eyebrow">{tx('Your plan', 'Tu plan')}</span>
+      <span className="p-eyebrow">{approved ? tx('Your plan', 'Tu plan') : tx('The plan you asked for · Keani is reviewing it', 'El plan que pediste · Keani lo está revisando')}</span>
       <div className={styles.planName}>
         <span className="p-title-m">{price.name}</span>
         <span className="p-body-2">{price.role} · {price.does}</span>

@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { newId, nowIso, usePortal } from '@/lib/portal/store';
-import { demoState } from '@/lib/portal/seed';
 import { accountLabel, taskLabel } from '@/lib/portal/catalog';
 import { cyclePrice, money, planFor, planPrice } from '@/lib/portal/pricing';
 import type { GoalPick, Onboarding, PortalUser } from '@/lib/portal/types';
@@ -79,11 +78,6 @@ export function PlanRequest({ ob }: StepProps) {
     setStage('sent');
   };
 
-  const sampleDesk = () => {
-    const request = state.planRequest;
-    update(() => ({ ...demoState(), planRequest: request }));
-    router.push('/portal');
-  };
 
   if (stage !== 'sent') {
     return (
@@ -129,11 +123,11 @@ export function PlanRequest({ ob }: StepProps) {
         </div>
         <h1 className="p-title">{tx('Got it', 'Listo')}{user?.firstName ? `, ${user.firstName}` : ''}.</h1>
         <p className={`p-body-2 ${s.lede}`}>
-          {tx('Keani will reach out within a day. While you wait, look around a sample desk: a made-up dog groomer, so you can see what Jack does all day.', 'Keani te contacta en menos de un día. Mientras, date una vuelta por un escritorio de muestra: una estética canina inventada, para que veas lo que Jack hace todo el día.')}
+          {tx('Keani will reach out within a day. Meanwhile, the free tools in your portal are yours to use.', 'Keani te contacta en menos de un día. Mientras, las herramientas gratis de tu portal son tuyas.')}
         </p>
       </div>
       <div className={`p-step-footer ${s.twoButtons}`}>
-        <Button block icon="arrowRight" onClick={sampleDesk}>{tx('See a sample desk', 'Ver un escritorio de muestra')}</Button>
+        <Button block icon="arrowRight" onClick={() => router.push('/portal')}>{tx('Go to your portal', 'Ir a tu portal')}</Button>
         {/* The site is plain HTML served at /, outside the Next app, so this is a full page load on purpose. */}
         <a className="p-btn p-btn--ghost p-btn--block" href="/">{tx('Back to the site', 'Volver al sitio')}</a>
       </div>

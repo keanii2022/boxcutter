@@ -9,6 +9,7 @@ import { DEMO_EMAIL, demoState, signedOutState } from './seed';
 import { both, useLang, type Txt } from './lang';
 import { demoDesk } from './desk';
 import { connectCloud, type Cloud } from './cloud';
+import { withoutFakeConnections } from './access';
 import type { Activity, HistoryEvent, PortalState } from './types';
 
 const STORAGE_KEY = 'bc-portal-v1';
@@ -41,7 +42,7 @@ function load(key: string, seed: () => PortalState): PortalState {
     // asking for it; those saves carry no demo mark, so they start over signed out.
     const unaskedSample = parsed?.user?.email === DEMO_EMAIL && !parsed.demo;
     // States saved before the desk existed get the demo desk.
-    if (parsed?.version === 1 && !unaskedSample) loaded = { ...parsed, desk: parsed.desk ?? demoDesk() };
+    if (parsed?.version === 1 && !unaskedSample) loaded = withoutFakeConnections({ ...parsed, desk: parsed.desk ?? demoDesk() });
   } catch {}
   if (new URLSearchParams(location.search).get('invite') === 'founding-gift') loaded = { ...loaded, invite: 'founding-gift' };
   return loaded;
@@ -70,7 +71,7 @@ function storeFor(key: string, seed: () => PortalState): Store {
     try { localStorage.setItem(key, JSON.stringify(current)); } catch {}
     listeners.forEach((listener) => listener());
   };
-  const cloud = key === STORAGE_KEY ? connectCloud({ getSnapshot, replace }) : null;
+  const cloud = key === STORAGE_KEY ? connectCloud({ getSnapshot, replace: (next) => replace(withoutFakeConnections(next)) }) : null;
   store = {
     seed,
     getSnapshot,
