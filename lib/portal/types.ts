@@ -87,6 +87,8 @@ export interface Connection {
   requestedAt?: string;
   /** Only Keani marks a real owner's account connected, after doing it with them. */
   byKeani?: boolean;
+  /** The owner connected it themself on the account's own sign-in page, and the server holds the sign-in. */
+  signedIn?: boolean;
 }
 
 export interface Freedom {

@@ -1,5 +1,5 @@
 import type { SendLogEntry } from '../agent/sendLog.ts';
-import type { Inbound, JackChannel, JackItem, JackStore, Owner } from './types.ts';
+import type { Inbound, JackChannel, JackConnection, JackItem, JackStore, Owner } from './types.ts';
 
 /** Everything the in-memory store holds. Plain JSON, so the dev store can keep it in a file. */
 export interface MemoryData {
@@ -8,11 +8,12 @@ export interface MemoryData {
   seen: Record<string, true>;
   log: Record<string, SendLogEntry[]>;
   spend: Record<string, { usd: number; at: number }[]>;
+  connections: Record<string, JackConnection>;
   /** The fake test inbox: mail waiting to be read, and what Jack "sent". */
   testMail: Record<string, { inbox: Inbound[]; sent: { to: string; subject: string; body: string; at: number }[] }>;
 }
 
-export const emptyData = (): MemoryData => ({ owners: {}, items: {}, seen: {}, log: {}, spend: {}, testMail: {} });
+export const emptyData = (): MemoryData => ({ owners: {}, items: {}, seen: {}, log: {}, spend: {}, connections: {}, testMail: {} });
 
 const seenKey = (ownerId: string, channel: JackChannel, id: string) => `${ownerId}|${channel}|${id}`;
 const copy = <T>(value: T): T => structuredClone(value);
@@ -38,5 +39,8 @@ export function memoryStore(data: MemoryData = emptyData()): JackStore {
     async logSend(ownerId, entry) { (data.log[ownerId] ??= []).push(copy(entry)); },
     async spentSince(ownerId, since) { return (data.spend[ownerId] ?? []).filter((s) => s.at >= since).reduce((sum, s) => sum + s.usd, 0); },
     async addSpend(ownerId, usd, at) { (data.spend[ownerId] ??= []).push({ usd, at }); },
+    async connection(ownerId, account) { const c = data.connections[`${ownerId}|${account}`]; return c ? copy(c) : null; },
+    async saveConnection(connection) { data.connections[`${connection.ownerId}|${connection.account}`] = copy(connection); },
+    async removeConnection(ownerId, account) { delete data.connections[`${ownerId}|${account}`]; },
   };
 }

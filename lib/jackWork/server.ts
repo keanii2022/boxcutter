@@ -1,6 +1,8 @@
 import 'server-only';
 import { store as serviceStore } from '@/lib/server/guard/store';
 import { claudeDrafter } from './claudeDrafter';
+import { gmailDeps, googleClient } from './connect';
+import { gmailChannel } from './gmail';
 import { withDevData } from './devStore';
 import { supabaseStore } from './supabaseStore';
 import type { Channel, Drafter, JackChannel, JackStore } from './types';
@@ -13,11 +15,17 @@ type Channels = Partial<Record<JackChannel, Channel>>;
 
 /** Null in production until the service-role key is set. */
 export async function withJack<T>(work: (store: JackStore, channels: Channels) => Promise<T>): Promise<T | null> {
-  if (devJack) return withDevData((store, inbox) => work(store, { 'test-inbox': inbox }));
+  if (devJack) return withDevData((store, inbox) => work(store, { 'test-inbox': inbox, ...realChannels(store) }));
   const db = serviceStore();
   if (!db) return null;
-  // Real accounts plug in here one at a time (Gmail is next).
-  return work(supabaseStore(db), {});
+  const store = supabaseStore(db);
+  return work(store, realChannels(store));
+}
+
+// Each real account turns on once its keys are set. The redirect address only matters when connecting.
+function realChannels(store: JackStore): Channels {
+  const google = googleClient('');
+  return google ? { gmail: gmailChannel(gmailDeps(store, google)) } : {};
 }
 
 // Without an API key Jack still reads mail; each card just asks the owner to write the reply.

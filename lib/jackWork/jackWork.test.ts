@@ -214,7 +214,8 @@ describe('sealed sign-in tokens', () => {
   test('tampering or the wrong key fails loudly', () => {
     const sealed = sealToken('refresh-token-abc', key);
     const [iv, tag, data] = sealed.split('.');
-    const flipped = `${iv}.${tag}.${data.slice(0, -2)}${data.endsWith('A') ? 'B' : 'A'}${data.slice(-1)}`;
+    // Swaps a character that's fully inside the ciphertext, to one it isn't already.
+    const flipped = `${iv}.${tag}.${data.slice(0, -2)}${data.at(-2) === 'A' ? 'B' : 'A'}${data.slice(-1)}`;
     assert.throws(() => openToken(flipped, key));
     assert.throws(() => openToken(sealed, Buffer.alloc(32, 8).toString('base64')));
     assert.throws(() => sealToken('x', 'short'));

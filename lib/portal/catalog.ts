@@ -46,7 +46,7 @@ export interface AccountInfo {
 export function accounts(lang: Lang = getLang()): AccountInfo[] {
   const t = (en: string, es: string) => (lang === 'es' ? es : en);
   return [
-    { id: 'gmail', label: 'Gmail', icon: 'mail', connect: 'oauth', scopes: [t('Read new email', 'Leer correos nuevos'), t('Save drafts for you to send', 'Guardar borradores para que tú los envíes')] },
+    { id: 'gmail', label: 'Gmail', icon: 'mail', connect: 'oauth', scopes: [t('Read new email', 'Leer correos nuevos'), t('Send the replies you OK', 'Enviar las respuestas que apruebes')] },
     { id: 'outlook', label: 'Outlook', icon: 'inbox', connect: 'oauth', scopes: [t('Read new email', 'Leer correos nuevos'), t('Save drafts for you to send', 'Guardar borradores para que tú los envíes')] },
     { id: 'google-calendar', label: 'Google Calendar', icon: 'calendar', connect: 'oauth', scopes: [t('See your free time', 'Ver tus horas libres'), t('Add appointments you approve', 'Agregar las citas que apruebes')] },
     { id: 'iphone-texts', label: t('iPhone texts', 'Textos del iPhone'), icon: 'message', connect: 'forwarding', scopes: [t('A business number that forwards to Jack', 'Un número de negocio que le reenvía a Jack')] },

@@ -26,11 +26,20 @@ export const itemIdFor = (ownerId: string, message: Inbound) => `${ownerId}:${me
 async function draftNew(deps: TickDeps, owner: Owner, channel: Channel, result: TickResult) {
   const { store, drafter, now } = deps;
   const cap = deps.monthCapUsd ?? DRAFT_MONTH_CAP_USD;
-  for (const message of await channel.fetchNew(owner)) {
-    if (await store.wasSeen(owner.ownerId, channel.id, message.id)) continue;
+  const seen = (id: string) => store.wasSeen(owner.ownerId, channel.id, id);
+  for (const message of await channel.fetchNew(owner, seen)) {
+    if (await seen(message.id)) continue;
+    if (message.kind === 'other') {
+      await store.markSeen(owner.ownerId, channel.id, message.id);
+      continue;
+    }
 
     let body = '';
-    let why = say(owner, `${message.fromName} wrote in. Here's a reply.`, `${message.fromName} escribió. Aquí va una respuesta.`);
+    let why = message.kind === 'lead'
+      ? say(owner, `New lead: ${message.fromName} wrote in for the first time. Here's a reply.`, `Cliente nuevo: ${message.fromName} escribió por primera vez. Aquí va una respuesta.`)
+      : message.kind === 'customer'
+        ? say(owner, `${message.fromName} wrote in. You've emailed them before. Here's a reply.`, `${message.fromName} escribió. Ya le has escrito antes. Aquí va una respuesta.`)
+        : say(owner, `${message.fromName} wrote in. Here's a reply.`, `${message.fromName} escribió. Aquí va una respuesta.`);
     if ((await store.spentSince(owner.ownerId, monthStart(now))) >= cap) {
       why = say(owner, `${message.fromName} wrote in. I'm out of writing time this month, so this one's yours to write.`, `${message.fromName} escribió. Este mes ya no me queda tiempo para escribir, así que esta te toca a ti.`);
     } else {

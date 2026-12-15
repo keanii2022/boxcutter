@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../Icon';
 import { Button, PageHeader, Row, Sheet, haptic, useToast } from '../ui';
 import { nowIso, usePortal } from '@/lib/portal/store';
@@ -9,7 +9,9 @@ import { accountInfo, accountLabel, accounts, scopeText, type AccountInfo } from
 import { both, tr, useLang } from '@/lib/portal/lang';
 import type { AccountId, Connection } from '@/lib/portal/types';
 import { ConsentSheet } from './ConsentSheet';
-import { jackRuns, requestConnection } from '@/lib/portal/access';
+import { jackRuns, requestConnection, syncSignedIn } from '@/lib/portal/access';
+import { connectGmail, disconnectGmail, useJackWork } from '@/lib/portal/jackWork';
+import type { GmailStatus } from '@/lib/jackWork/connect';
 import { isConnectTask, tickChecklist } from './checklistMatch';
 import { shortDate } from './dates';
 import styles from './Connect.module.css';
@@ -42,10 +44,17 @@ const manualSteps = (id: AccountId): string[] | undefined => ({
   ],
 } as Partial<Record<AccountId, string[]>>)[id];
 
+/** A real owner's account they connect themself on the company's own sign-in page (Gmail, so far). */
+type SelfConnect = { status: Exclude<GmailStatus, 'off'>; busy: boolean; onConnect: () => void };
+
 export function Connect() {
   const { state, update, logHistory } = usePortal();
   const toast = useToast();
-  const { tx } = useLang();
+  const { tx, lang } = useLang();
+  const work = useJackWork(!state.demo);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  // Gmail is the owner's to connect once the server can take it; until then it stays with Keani.
+  const gmail = work.gmail && work.gmail !== 'off' ? work.gmail : null;
   const [connecting, setConnecting] = useState<AccountInfo | null>(null);
   const [disconnecting, setDisconnecting] = useState<AccountInfo | null>(null);
   const [lastDisconnect, setLastDisconnect] = useState<AccountInfo | null>(null);
@@ -59,6 +68,28 @@ export function Connect() {
   // The company sign-in sheet and the manual steps are the sample's. A real owner picks accounts and asks
   // Keani, who connects them on the setup call and marks them connected from the admin view.
   const runs = jackRuns(state);
+
+  // The server knows whether Gmail is really connected; the card and the checklist follow it.
+  useEffect(() => {
+    if (!gmail || gmail === 'expired') return;
+    const info = accountInfo('gmail');
+    update((s) => {
+      const next = syncSignedIn(s, 'gmail', gmail === 'connected', info.scopes, nowIso());
+      return next === s ? s : tickChecklist(next, isConnectTask(info));
+    });
+  }, [gmail, update]);
+
+  const startGoogle = async () => {
+    setGoogleBusy(true);
+    const started = await connectGmail({ businessName: state.user?.business ?? '', language: lang, email: state.user?.email });
+    if (!started) {
+      setGoogleBusy(false);
+      toast(tx('Couldn’t reach Google. Try again.', 'No pudimos conectar con Google. Inténtalo otra vez.'));
+    }
+  };
+  const selfConnect = (id: AccountId): SelfConnect | undefined =>
+    !runs && id === 'gmail' && gmail ? { status: gmail, busy: googleBusy, onConnect: startGoogle } : undefined;
+
   const total = state.connections.length;
   const connected = state.connections.filter((c) => c.status === 'connected').length;
   const next = state.connections.find((c) => c.status !== 'connected');
@@ -83,8 +114,15 @@ export function Connect() {
     toast(tx(`${info.label} is set up`, `${info.label} quedó listo`));
   };
 
-  const disconnect = () => {
+  const disconnect = async () => {
     if (!disconnecting) return;
+    if (selfConnect(disconnecting.id)) {
+      if (!(await disconnectGmail())) {
+        toast(tx('Couldn’t disconnect. Try again.', 'No se pudo desconectar. Inténtalo otra vez.'));
+        return;
+      }
+      void work.refresh();
+    }
     setConnection(disconnecting.id, { status: 'revoked', scopes: [], at: nowIso() });
     logHistory('you', both(`Disconnected ${accountLabel(disconnecting.id, 'en')}`, `Desconectó ${accountLabel(disconnecting.id, 'es')}`));
     toast(tx(`${disconnecting.label} disconnected`, `${disconnecting.label} desconectado`));
@@ -115,7 +153,9 @@ export function Connect() {
         title={runs ? tx('Connect your accounts', 'Conecta tus cuentas') : tx('Your accounts', 'Tus cuentas')}
         sub={runs
           ? tx('So Jack can read and draft where you already work. You stay in charge of each one.', 'Para que Jack lea y escriba borradores donde ya trabajas. Tú mandas en cada una.')
-          : tx('Pick where you already work. Keani connects each one with you on your setup call; nothing here signs in for you.', 'Elige dónde ya trabajas. Keani conecta cada una contigo en tu llamada; aquí nada entra por ti.')} />
+          : gmail
+            ? tx('Pick where you already work. Gmail you connect yourself, on Google’s own page. Keani sets up the rest with you on your call.', 'Elige dónde ya trabajas. Gmail lo conectas tú, en la página de Google. Keani configura lo demás contigo en tu llamada.')
+            : tx('Pick where you already work. Keani connects each one with you on your setup call; nothing here signs in for you.', 'Elige dónde ya trabajas. Keani conecta cada una contigo en tu llamada; aquí nada entra por ti.')} />
 
       {total === 0 ? (
         <div className={`p-list ${styles.add}`}>
@@ -141,7 +181,8 @@ export function Connect() {
             index={i}
             onConnect={setConnecting}
             onManualDone={markManualDone}
-            onAsk={runs ? undefined : ask}
+            onAsk={runs || selfConnect(c.account) ? undefined : ask}
+            self={selfConnect(c.account)}
             onDisconnect={setDisconnecting}
           />
         ))}
@@ -176,9 +217,11 @@ export function Connect() {
   );
 }
 
-function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect, onAsk }: {
+function AccountCard({ connection: stored, index, onConnect, onManualDone, onDisconnect, onAsk, self }: {
   connection: Connection;
   index: number;
+  /** Set when the owner connects this one themself; the server's word on it beats the stored card. */
+  self?: SelfConnect;
   /** Set for a real owner: the card asks Keani instead of pretending to sign in. */
   onAsk?: (info: AccountInfo) => void;
   onConnect: (info: AccountInfo) => void;
@@ -186,7 +229,10 @@ function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect,
   onDisconnect: (info: AccountInfo) => void;
 }) {
   const { tx } = useLang();
-  const info = accountInfo(connection.account);
+  const info = accountInfo(stored.account);
+  const connection: Connection = !self ? stored
+    : self.status === 'connected' ? { ...stored, status: 'connected', scopes: stored.status === 'connected' ? stored.scopes : info.scopes }
+      : { account: stored.account, status: 'todo', scopes: [] };
   const isOn = connection.status === 'connected';
   const steps = manualSteps(info.id);
 
@@ -197,6 +243,8 @@ function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect,
         <span className={styles.cardName}>{info.label}</span>
         {isOn ? (
           <span className="p-badge p-badge--green"><Icon name="check" size={12} stroke={2.6} />{tx('Connected', 'Conectada')}</span>
+        ) : self?.status === 'expired' ? (
+          <span className="p-badge">{tx('Signed out', 'Sesión cerrada')}</span>
         ) : connection.status === 'revoked' ? (
           <span className="p-badge p-badge--quiet">{tx('Off', 'Apagada')}</span>
         ) : onAsk && connection.requestedAt ? (
@@ -218,6 +266,15 @@ function AccountCard({ connection, index, onConnect, onManualDone, onDisconnect,
             <button type="button" className={styles.disconnect} onClick={() => { haptic(); onDisconnect(info); }}>{tx('Disconnect', 'Desconectar')}</button>
           </div>
         </>
+      ) : self ? (
+        <div className={styles.cardFoot}>
+          <span className="p-small">
+            {self.status === 'expired'
+              ? tx('Google signed Jack out. Reconnect so he can keep reading.', 'Google cerró la sesión de Jack. Reconecta para que siga leyendo.')
+              : tx('Sign in on Google’s page. Nothing sends without your OK.', 'Entras en la página de Google. Nada se envía sin tu OK.')}
+          </span>
+          <Button small onClick={self.onConnect} disabled={self.busy}>{self.status === 'expired' ? tx('Reconnect', 'Reconectar') : tx('Connect', 'Conectar')}</Button>
+        </div>
       ) : onAsk ? (
         <div className={styles.cardFoot}>
           <span className="p-small">

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { JackItem } from '@/lib/jackWork/types';
+import type { GmailStatus } from '@/lib/jackWork/connect';
 import { auth, realSignIn } from './auth';
 
 export type JackWorkAction = 'approve' | 'skip' | 'cancel' | 'edit';
@@ -20,14 +21,16 @@ async function headers(): Promise<HeadersInit> {
 export function useJackWork(enabled: boolean) {
   const [live, setLive] = useState<string[]>([]);
   const [items, setItems] = useState<JackItem[]>([]);
+  const [gmail, setGmail] = useState<GmailStatus | null>(null);
 
   const refresh = useCallback(async () => {
     try {
       const res = await fetch('/api/jack-work/items', { headers: await headers(), cache: 'no-store' });
       if (!res.ok) return;
-      const body = (await res.json()) as { live: string[]; items: JackItem[] };
+      const body = (await res.json()) as { live: string[]; items: JackItem[]; gmail?: GmailStatus };
       setLive(body.live);
       setItems(body.items);
+      setGmail(body.gmail ?? 'off');
     } catch {
       // Offline: keep what's on screen; the next refresh catches up.
     }
@@ -58,5 +61,35 @@ export function useJackWork(enabled: boolean) {
     }
   }, []);
 
-  return { live: enabled ? live : [], items: enabled ? items : [], act, refresh };
+  return { live: enabled ? live : [], items: enabled ? items : [], gmail: enabled ? gmail : null, act, refresh };
+}
+
+/** Sends the owner to Google's own sign-in page to give Jack their Gmail. False if it couldn't start. */
+export async function connectGmail(profile: { businessName: string; language: 'en' | 'es'; email?: string }): Promise<boolean> {
+  try {
+    const res = await fetch('/api/jack-work/google', {
+      method: 'POST',
+      headers: { ...(await headers()), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'start', ...profile }),
+    });
+    const body = (await res.json()) as { url?: string };
+    if (!res.ok || !body.url) return false;
+    window.location.assign(body.url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function disconnectGmail(): Promise<boolean> {
+  try {
+    const res = await fetch('/api/jack-work/google', {
+      method: 'POST',
+      headers: { ...(await headers()), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'disconnect' }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }

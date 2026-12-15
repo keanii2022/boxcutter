@@ -79,5 +79,15 @@ export function supabaseStore(db: SupabaseClient): JackStore {
     async addSpend(ownerId, usd, at) {
       must(await db.from('jack_spend').insert({ owner_id: ownerId, usd, at: iso(at) }));
     },
+    async connection(ownerId, account) {
+      const row = must(await db.from('jack_connections').select('status, token_cipher, scopes').eq('owner_id', ownerId).eq('account', account).maybeSingle());
+      return row ? { ownerId, account, status: row.status, tokenCipher: row.token_cipher, scopes: row.scopes ?? [] } : null;
+    },
+    async saveConnection(c) {
+      must(await db.from('jack_connections').upsert({ owner_id: c.ownerId, account: c.account, status: c.status, token_cipher: c.tokenCipher, scopes: c.scopes, updated_at: new Date().toISOString() }));
+    },
+    async removeConnection(ownerId, account) {
+      must(await db.from('jack_connections').delete().eq('owner_id', ownerId).eq('account', account));
+    },
   };
 }

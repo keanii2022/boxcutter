@@ -15,7 +15,7 @@ export const canPickAccounts = (state: PortalState): boolean => isPlanApproved(s
 
 // Jack's own screens: scripted, so sample only.
 const JACK_ONLY = [/^\/portal\/chat/, /^\/portal\/sweep/, /^\/portal\/permissions/, /^\/portal\/desk\/(leads|quotes|regulars|reviews|posts|money)(\/|$)/];
-const APPROVED_ONLY = [/^\/portal\/connect/];
+const APPROVED_ONLY = [/^\/portal\/connect(\/|$)/];
 
 export function canOpen(path: string, state: PortalState): boolean {
   if (JACK_ONLY.some((re) => re.test(path))) return jackRuns(state);
@@ -29,10 +29,11 @@ export function canOpen(path: string, state: PortalState): boolean {
  * marks that Keani didn't set go back to to-do. The sample business keeps its made-up ones.
  */
 export function withoutFakeConnections(state: PortalState): PortalState {
-  if (state.demo || !state.connections?.some((c) => c.status === 'connected' && !c.byKeani)) return state;
+  const fake = (c: Connection) => c.status === 'connected' && !c.byKeani && !c.signedIn;
+  if (state.demo || !state.connections?.some(fake)) return state;
   return {
     ...state,
-    connections: state.connections.map((c): Connection => (c.status === 'connected' && !c.byKeani ? { account: c.account, status: 'todo', scopes: [] } : c)),
+    connections: state.connections.map((c): Connection => (fake(c) ? { account: c.account, status: 'todo', scopes: [] } : c)),
   };
 }
 
@@ -45,6 +46,22 @@ export function keaniSetConnected(state: PortalState, account: Connection['accou
   const next: Connection = connected ? { account, status: 'connected', scopes, at, byKeani: true } : { account, status: 'todo', scopes: [] };
   const has = state.connections.some((c) => c.account === account);
   return { ...state, connections: has ? state.connections.map((c) => (c.account === account ? next : c)) : [...state.connections, next] };
+}
+
+/**
+ * Matches the portal's card to what the server knows about an account the owner signs in to themself.
+ * Connected on the server = connected here; gone from the server = a self sign-in mark goes back to to-do.
+ * A mark Keani set by hand stays: he may have connected it another way.
+ */
+export function syncSignedIn(state: PortalState, account: Connection['account'], connected: boolean, scopes: string[], at: string): PortalState {
+  const current = state.connections.find((c) => c.account === account);
+  if (connected) {
+    if (current?.status === 'connected' && (current.signedIn || current.byKeani)) return state;
+    const next: Connection = { account, status: 'connected', scopes, at, signedIn: true };
+    return { ...state, connections: current ? state.connections.map((c) => (c.account === account ? next : c)) : [...state.connections, next] };
+  }
+  if (!current?.signedIn) return state;
+  return { ...state, connections: state.connections.map((c) => (c.account === account ? { account, status: 'todo', scopes: [] } : c)) };
 }
 
 /** Keani's side: a message from the owner's Help sheet is answered. */

@@ -1,4 +1,5 @@
 import { approve, cancelSend, edit, skip } from '@/lib/jackWork/actions';
+import { gmailStatus, googleClient } from '@/lib/jackWork/connect';
 import { ownerFrom, withJack } from '@/lib/jackWork/server';
 import type { JackItem } from '@/lib/jackWork/types';
 
@@ -10,14 +11,16 @@ const showing = (item: JackItem, now: number) =>
 
 export async function GET(request: Request) {
   const ownerId = await ownerFrom(request);
-  if (!ownerId) return Response.json({ live: [], items: [] }, { status: 401 });
+  if (!ownerId) return Response.json({ live: [], items: [], gmail: 'off' }, { status: 401 });
   const now = Date.now();
+  const open = Boolean(googleClient(''));
   const payload = await withJack(async (store) => {
+    const gmail = await gmailStatus(store, ownerId, open);
     const owner = await store.owner(ownerId);
-    if (!owner) return { live: [], items: [] };
-    return { live: owner.live, items: (await store.items(ownerId)).filter((i) => showing(i, now)) };
+    if (!owner) return { live: [], items: [], gmail };
+    return { live: owner.live, items: (await store.items(ownerId)).filter((i) => showing(i, now)), gmail };
   });
-  return Response.json(payload ?? { live: [], items: [] }, { headers: { 'Cache-Control': 'no-store' } });
+  return Response.json(payload ?? { live: [], items: [], gmail: 'off' }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 type Body = { action?: string; id?: string; body?: string };

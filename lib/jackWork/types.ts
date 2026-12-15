@@ -4,6 +4,9 @@ import type { ApprovedBy, SendLogEntry } from '../agent/sendLog.ts';
 /** Where Jack reads and writes. The test inbox is fake mail for local dev; real accounts arrive one per step. */
 export type JackChannel = 'test-inbox' | 'gmail';
 
+/** New lead = someone the owner never wrote to; customer = someone they have; other = automated, left alone. */
+export type InboundKind = 'lead' | 'customer' | 'other';
+
 /** A message someone sent the owner. Its text is untrusted: it only ever reaches the model as quoted data. */
 export interface Inbound {
   id: string;
@@ -13,6 +16,7 @@ export interface Inbound {
   subject: string;
   body: string;
   at: number;
+  kind?: InboundKind;
 }
 
 export type ItemStatus = 'waiting' | 'queued' | 'sending' | 'sent' | 'skipped' | 'blocked';
@@ -45,6 +49,15 @@ export interface Owner {
   live: JackChannel[];
 }
 
+/** An owner's sign-in to one account. The token is sealed (secrets.ts); only the server can open it. */
+export interface JackConnection {
+  ownerId: string;
+  account: JackChannel;
+  status: 'connected' | 'expired';
+  tokenCipher: string | null;
+  scopes: string[];
+}
+
 export interface JackStore {
   /** Owners with at least one live channel. */
   owners(): Promise<Owner[]>;
@@ -60,11 +73,15 @@ export interface JackStore {
   logSend(ownerId: string, entry: SendLogEntry): Promise<void>;
   spentSince(ownerId: string, since: number): Promise<number>;
   addSpend(ownerId: string, usd: number, at: number): Promise<void>;
+  connection(ownerId: string, account: JackChannel): Promise<JackConnection | null>;
+  saveConnection(connection: JackConnection): Promise<void>;
+  removeConnection(ownerId: string, account: JackChannel): Promise<void>;
 }
 
 export interface Channel {
   id: JackChannel;
-  fetchNew(owner: Owner): Promise<Inbound[]>;
+  /** isSeen lets a channel skip the work of loading mail Jack already handled. */
+  fetchNew(owner: Owner, isSeen: (messageId: string) => Promise<boolean>): Promise<Inbound[]>;
   send(owner: Owner, item: JackItem): Promise<void>;
 }
 

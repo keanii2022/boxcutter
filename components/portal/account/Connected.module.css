@@ -1,0 +1,26 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 80dvh;
+  gap: 18px;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--p-surface-2);
+  color: var(--p-text-2);
+}
+
+.mark[data-ok='true'] {
+  background: var(--p-green-tint);
+  color: var(--p-green);
+}
+
+.note {
+  text-align: left;
+}

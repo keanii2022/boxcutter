@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canOpen, jackRuns, jackWorksFor, keaniSetConnected, markTicketHandled, requestConnection, withoutFakeConnections } from './access.ts';
+import { canOpen, jackRuns, jackWorksFor, keaniSetConnected, markTicketHandled, requestConnection, syncSignedIn, withoutFakeConnections } from './access.ts';
 import type { Connection, PortalState } from './types.ts';
 
 const AT = '2026-12-14T09:00:00.000Z';
@@ -75,6 +75,30 @@ describe('connections', () => {
     assert.equal(marked.connections[0].status, 'connected');
     const undone = keaniSetConnected(marked, 'quickbooks', false, [], AT);
     assert.deepEqual(undone.connections[0], { account: 'quickbooks', status: 'todo', scopes: [] });
+  });
+});
+
+describe('accounts the owner signs in to themself', () => {
+  test('the page Google sends people back to opens for anyone; the accounts screen still needs approval', () => {
+    assert.equal(canOpen('/portal/connected', free), true);
+    assert.equal(canOpen('/portal/connect', free), false);
+    assert.equal(canOpen('/portal/connect', approved), true);
+  });
+
+  const todo: Connection = { account: 'gmail', status: 'todo', scopes: [] };
+
+  test('connected on the server shows connected here, and survives the fake-mark cleanup', () => {
+    const next = syncSignedIn(owner({ connections: [todo] }), 'gmail', true, ['Read new email'], AT);
+    assert.deepEqual(next.connections, [{ account: 'gmail', status: 'connected', scopes: ['Read new email'], at: AT, signedIn: true }]);
+    assert.equal(withoutFakeConnections(next), next);
+    assert.equal(syncSignedIn(next, 'gmail', true, ['Read new email'], AT), next);
+  });
+
+  test('gone from the server: a self sign-in goes back to to-do, Keani’s own mark stays', () => {
+    const signed = syncSignedIn(owner({ connections: [todo] }), 'gmail', true, ['Read new email'], AT);
+    assert.deepEqual(syncSignedIn(signed, 'gmail', false, [], AT).connections, [todo]);
+    const byKeani = keaniSetConnected(owner({ connections: [todo] }), 'gmail', true, ['Read new email'], AT);
+    assert.equal(syncSignedIn(byKeani, 'gmail', false, [], AT), byKeani);
   });
 });
 
