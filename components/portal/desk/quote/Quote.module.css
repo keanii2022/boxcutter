@@ -163,6 +163,18 @@
 .linkPeek { justify-self: center; font-size: 14px; font-weight: 600; color: var(--p-orange); text-decoration: none; }
 .sendRow a[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 
+/* Follow-up nudge and turn-into-invoice: one quiet line above the quote, never more than one at a time. */
+.prompt {
+  display: grid; gap: 10px; margin-bottom: 16px; padding: 14px 16px;
+  border-radius: var(--p-radius); background: var(--p-surface); border: 1px solid var(--p-hairline);
+}
+.prompt p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--p-text-2); }
+.prompt p strong { color: var(--p-text); }
+.promptRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.paperSwitch { margin-bottom: 16px; }
+.sheetBody { display: grid; gap: 12px; }
+.paid { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 15px; color: var(--p-text-2); }
+
 @media print {
   .linkCard { display: none; }
 }

@@ -27,6 +27,8 @@ import { BusinessInfo, TemplatePicker } from './QuoteLookPicker';
 import s from './Quote.module.css';
 import { useDeskHref, useDeskLabel, useIsPublicTools } from '@/components/portal/desk/DeskBase';
 import { quoteLink } from '@/lib/portal/tools/quoteLink';
+import { needsNudge, newInvoice, type DueDays, type QuoteInvoice } from '@/lib/portal/tools/quoteFollowUp';
+import { copyText, InvoicePanel, InvoicePrompt, NudgePrompt } from './QuoteFollowUp';
 
 type Step = 'list' | 'customer' | 'items' | 'extras' | 'preview';
 const FLOW: Step[] = ['customer', 'items', 'extras', 'preview'];
@@ -58,15 +60,6 @@ const urlFor = (step: Step) => (step === 'list' ? window.location.pathname : `${
 const EMPTY = blankQuote('', '');
 const hasContent = (quote: Quote) => Boolean(quote.customer.name.trim() || filledItems(quote).length);
 
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 const withQuotes = (st: PortalState, change: (quotes: Quote[]) => Quote[]): PortalState => ({
   ...st, freeTools: { ...st.freeTools, quotes: change(st.freeTools?.quotes ?? []) },
 });
@@ -93,6 +86,8 @@ export function QuoteMaker() {
   const [step, setStep] = useState<Step>(() => reachable(urlStep()));
   const [leaving, setLeaving] = useState<Step | null>(null);
   const [fromName, setFromName] = useState('');
+  // Which paper the finished screen shows; a quote that's been invoiced opens on its invoice.
+  const [paper, setPaper] = useState<'quote' | 'invoice'>(() => (record?.quote.invoice ? 'invoice' : 'quote'));
   const here = useRef<{ state: unknown; url: string } | null>(null);
   const discarding = useRef(false);
   const saving = useRef(false);
@@ -108,6 +103,8 @@ export function QuoteMaker() {
   const ownerPhone = state.freeTools?.quotePhone ?? '';
   const savedLook = state.freeTools?.quoteLook;
   const look: QuoteLook = { ...savedLook, phone: ownerPhone };
+
+  const shownInvoice = paper === 'invoice' ? draft.invoice : undefined;
 
   const needsConfirm = (to: Step) => isEditing(step) && (to === 'list' || to === 'preview') && dirty;
 
@@ -202,6 +199,7 @@ export function QuoteMaker() {
 
   const open = (quote: Quote) => {
     writeDraft(quote, '');
+    setPaper(quote.invoice ? 'invoice' : 'quote');
     go('preview');
   };
 
@@ -262,6 +260,10 @@ export function QuoteMaker() {
       id: newId(),
       number: '',
       status: undefined,
+      sentAt: undefined,
+      nudgedAt: undefined,
+      nudgeOff: undefined,
+      invoice: undefined,
       items: draft.items.map((item) => ({ ...item, id: newId() })),
       lang: getLang(),
     }, draft.number);
@@ -288,14 +290,52 @@ export function QuoteMaker() {
     });
   };
 
-  const setStatus = (status: QuoteStatus | undefined) => update((st) => ({
-    ...st,
-    freeTools: {
-      ...st.freeTools,
-      quotes: (st.freeTools?.quotes ?? []).map((q) => (q.id === draft.id ? { ...q, status } : q)),
-      quoteDraft: { quote: { ...draft, status }, copyOf: '' },
-    },
-  }));
+  /** Changes a saved quote, and the open copy only if it's still that one (an undo can land after they've moved on). */
+  const patchQuote = (id: string, change: Partial<Quote>) => update((st) => {
+    const current = st.freeTools?.quoteDraft;
+    return {
+      ...st,
+      freeTools: {
+        ...st.freeTools,
+        quotes: (st.freeTools?.quotes ?? []).map((q) => (q.id === id ? { ...q, ...change } : q)),
+        quoteDraft: current?.quote.id === id ? { ...current, quote: { ...current.quote, ...change } } : current,
+      },
+    };
+  });
+
+  // Marking it Sent starts the 3-day clock for a follow-up nudge.
+  const setStatus = (status: QuoteStatus | undefined) => patchQuote(draft.id, status === 'sent' && draft.status !== 'sent'
+    ? { status, sentAt: nowIso(), nudgedAt: undefined, nudgeOff: undefined }
+    : { status });
+
+  const dismissNudge = () => {
+    const id = draft.id;
+    patchQuote(id, { nudgeOff: true });
+    toast(tx(`No more reminders for ${draft.number}`, `Sin más recordatorios para ${draft.number}`), {
+      label: tx('Undo', 'Deshacer'),
+      run: () => patchQuote(id, { nudgeOff: undefined }),
+    });
+  };
+
+  const makeInvoice = () => {
+    const invoice = draft.invoice ?? newInvoice(draft.number, nowIso());
+    patchQuote(draft.id, { invoice });
+    setPaper('invoice');
+    window.scrollTo({ top: 0 });
+    toast(tx(`Invoice ${invoice.number} ready`, `Factura ${invoice.number} lista`));
+  };
+
+  const setDue = (dueDays: DueDays) => {
+    if (draft.invoice) patchQuote(draft.id, { invoice: { ...draft.invoice, dueDays } });
+  };
+
+  const setPaid = (paid: boolean) => {
+    const before = draft.invoice;
+    if (!before) return;
+    const id = draft.id;
+    patchQuote(id, { invoice: { ...before, paidAt: paid ? nowIso() : undefined } });
+    if (paid) toast(tx('Marked as paid', 'Marcada como pagada'), { label: tx('Undo', 'Deshacer'), run: () => patchQuote(id, { invoice: before }) });
+  };
 
   const next = (problem: string | null, to: Step | (() => void)) => {
     if (problem) {
@@ -390,12 +430,19 @@ export function QuoteMaker() {
             onOwnerPhone={(quotePhone) => update((st) => ({ ...st, freeTools: { ...st.freeTools, quotePhone } }))}
             onLinkCopied={(ok) => toast(ok ? tx('Link copied', 'Enlace copiado') : tx('Couldn’t copy the link. Try Text link instead.', 'No se pudo copiar el enlace. Mejor prueba Mandar enlace.'))}
             onStatus={setStatus}
+            invoice={shownInvoice}
+            onPaper={setPaper}
+            onNudged={() => patchQuote(draft.id, { nudgedAt: nowIso() })}
+            onDismissNudge={dismissNudge}
+            onMakeInvoice={makeInvoice}
+            onDue={setDue}
+            onPaid={setPaid}
             onEdit={() => go('customer')}
             onDuplicate={duplicate}
             onDelete={remove}
           />
           {createPortal(
-            <div className="quote-print"><QuoteDoc quote={draft} from={from} column={column} look={look} /></div>,
+            <div className="quote-print"><QuoteDoc quote={draft} from={from} column={column} look={look} invoice={shownInvoice} /></div>,
             document.body,
           )}
           <style>{PRINT_CSS}</style>
@@ -414,6 +461,7 @@ function QuoteList({ quotes, draft, onNew, onResume, onOpen }: {
 }) {
   const { tx } = useLang();
   const newestFirst = [...quotes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const now = new Date();
   return (
     <>
       <header className="p-page-header">
@@ -450,6 +498,7 @@ function QuoteList({ quotes, draft, onNew, onResume, onOpen }: {
                   <>
                     {q.number} · {formatDate(q.updatedAt)}{q.status && ` · ${statusLabel(q.status)}`}
                     {showsPast(q) && <span className={`p-badge p-badge--quiet ${s.rowBadge}`}>{tx('Past good-until', 'Ya venció')}</span>}
+                    {needsNudge(q, now) && <span className={`p-badge p-badge--quiet ${s.rowBadge}`}>{tx('Nudge?', '¿Recordatorio?')}</span>}
                   </>
                 )}
                 end={<span className={s.rowTotal}>{formatMoney(totalsOf(q).total)}</span>}
@@ -828,10 +877,17 @@ function StatusField({ status, onStatus }: { status: QuoteStatus | undefined; on
   );
 }
 
-function PreviewStep({ quote, from, column, look, onLook, ownerPhone, onOwnerPhone, onLinkCopied, onCopied, onStatus, onEdit, onDuplicate, onDelete }: {
+function PreviewStep({
+  quote, from, column, look, onLook, ownerPhone, onOwnerPhone, onLinkCopied, onCopied, onStatus,
+  invoice, onPaper, onNudged, onDismissNudge, onMakeInvoice, onDue, onPaid, onEdit, onDuplicate, onDelete,
+}: {
   quote: Quote; from: QuoteFrom; column: string; look: QuoteLook; onLook: (look: QuoteLook) => void;
   ownerPhone: string; onOwnerPhone: (phone: string) => void; onLinkCopied: (ok: boolean) => void;
   onCopied: (ok: boolean) => void; onStatus: (status: QuoteStatus | undefined) => void;
+  /** Set when the invoice is the paper on screen. */
+  invoice: QuoteInvoice | undefined; onPaper: (paper: 'quote' | 'invoice') => void;
+  onNudged: () => void; onDismissNudge: () => void; onMakeInvoice: () => void;
+  onDue: (days: DueDays) => void; onPaid: (paid: boolean) => void;
   onEdit: () => void; onDuplicate: () => void; onDelete: () => void;
 }) {
   const { tx, lang } = useLang();
@@ -859,12 +915,47 @@ function PreviewStep({ quote, from, column, look, onLook, ownerPhone, onOwnerPho
     : `${firstName ? `Hi ${firstName}! ` : 'Hi! '}Here’s your ${title} ${quote.number}${from.business ? ` from ${from.business}` : ''}: ${link}`;
   const linkSms = `sms:${phone}?&body=${encodeURIComponent(linkText)}`;
 
+  const paperName = invoice ? tx('invoice', 'factura') : docTitle(quote, lang).toLowerCase();
+  const paperSwitch = quote.invoice && (
+    <div className={s.paperSwitch}>
+      <Segmented
+        label={tx('Show', 'Mostrar')}
+        options={[{ id: 'quote', label: docTitle(quote, lang) }, { id: 'invoice', label: tx('Invoice', 'Factura') }]}
+        value={invoice ? 'invoice' : 'quote'}
+        onChange={onPaper}
+      />
+    </div>
+  );
+
+  if (invoice) {
+    return (
+      <>
+        <header className="p-page-header">
+          <span className="p-eyebrow">{invoice.number} · {quote.customer.name}</span>
+          <h1 className="p-title-m">{tx(`Here’s your ${paperName}`, `Aquí está tu ${paperName}`)}</h1>
+        </header>
+        {paperSwitch}
+        <QuoteDoc quote={quote} from={from} column={column} look={look} invoice={invoice} />
+        <InvoicePanel quote={quote} invoice={invoice} from={from} onDue={onDue} onPaid={onPaid} />
+        <div className={s.outs}>
+          <Button variant="secondary" small icon="edit" onClick={onEdit}>{tx('Edit', 'Editar')}</Button>
+          <Button variant="secondary" small icon="copy" onClick={onDuplicate}>{tx('Duplicate', 'Duplicar')}</Button>
+          <Button variant="ghost" small icon="trash" onClick={onDelete}>{tx('Delete', 'Borrar')}</Button>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <header className="p-page-header">
         <span className="p-eyebrow">{quote.number} · {quote.customer.name}</span>
-        <h1 className="p-title-m">{tx(`Here’s your ${docTitle(quote, lang).toLowerCase()}`, `Aquí está tu ${docTitle(quote, lang).toLowerCase()}`)}</h1>
+        <h1 className="p-title-m">{tx(`Here’s your ${paperName}`, `Aquí está tu ${paperName}`)}</h1>
       </header>
+
+      {paperSwitch}
+      {needsNudge(quote, new Date()) && <NudgePrompt quote={quote} from={from} link={link} onNudged={onNudged} onDismiss={onDismissNudge} />}
+      {quote.status === 'accepted' && !quote.invoice && <InvoicePrompt quote={quote} onMake={onMakeInvoice} />}
 
       <TemplatePicker quote={quote} from={from} column={column} look={look} onLook={onLook} />
       <QuoteDoc quote={quote} from={from} column={column} look={look} />

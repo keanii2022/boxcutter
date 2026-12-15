@@ -1,23 +1,29 @@
 import type { CSSProperties } from 'react';
 import { useLang } from '@/lib/portal/lang';
 import {
-  bookLine, discountLabel, displayPhone, docTitle, estimateLine, filledItems, formatDate, formatMoney, percentLabel, priceLine, quoteLang,
-  replyYesOn, totalsOf, validUntil, type Quote, type QuoteFrom, type QuoteLook,
+  bookLine, discountLabel, displayPhone, docTitle, dueText, estimateLine, filledItems, formatDate, formatMoney, invoiceTitle, invoiceTotals,
+  percentLabel, priceLine, quoteLang, replyYesOn, totalsOf, validUntil, type Quote, type QuoteFrom, type QuoteLook,
 } from '@/lib/portal/tools/quote';
+import type { QuoteInvoice } from '@/lib/portal/tools/quoteFollowUp';
 import { inkOn, templateOf } from './templates';
 import s from './QuoteDoc.module.css';
 
 /**
  * The quote as the customer sees it, in the owner's template, and the only thing on the page when printed.
  * Always in the language the quote was made in, whatever the owner's screen is set to.
+ * Given an invoice, the same document becomes it: the balance sits where the total did and the booking lines drop off.
  */
-export function QuoteDoc({ quote, from, column, look = {} }: { quote: Quote; from: QuoteFrom; column: string; look?: QuoteLook }) {
+export function QuoteDoc({ quote, from, column, look = {}, invoice }: {
+  quote: Quote; from: QuoteFrom; column: string; look?: QuoteLook; invoice?: QuoteInvoice;
+}) {
   // Subscribes to switches, so an older quote with no saved language follows the screen.
   useLang();
   const lang = quoteLang(quote);
   const say = (en: string, es: string) => (lang === 'es' ? es : en);
   const t = totalsOf(quote);
-  const title = docTitle(quote, lang);
+  const balance = invoice ? invoiceTotals(quote, invoice).balance : 0;
+  const title = invoice ? invoiceTitle(lang) : docTitle(quote, lang);
+  const bookable = !invoice && replyYesOn(quote);
   const { name, phone, email } = quote.customer;
   const heading = from.business || from.owner;
   const sender = [from.business ? from.owner : '', from.email].filter(Boolean).join(' · ');
@@ -61,7 +67,7 @@ export function QuoteDoc({ quote, from, column, look = {} }: { quote: Quote; fro
         </div>
         <div className={s.number}>
           <span className={s.label}>{title}</span>
-          <strong>{quote.number || say('Draft', 'Borrador')}</strong>
+          <strong>{invoice?.number ?? (quote.number || say('Draft', 'Borrador'))}</strong>
         </div>
       </header>
 
@@ -74,9 +80,18 @@ export function QuoteDoc({ quote, from, column, look = {} }: { quote: Quote; fro
         </div>
         <div className={s.dates}>
           <span className={s.label}>{say('Date', 'Fecha')}</span>
-          <p>{formatDate(quote.updatedAt, lang)}</p>
-          <span className={s.label}>{say('Good until', 'Vigente hasta')}</span>
-          <p>{formatDate(validUntil(quote), lang)}</p>
+          <p>{formatDate(invoice?.createdAt ?? quote.updatedAt, lang)}</p>
+          {invoice ? (
+            <>
+              <span className={s.label}>{say('Due', 'Vence')}</span>
+              <p>{dueText(invoice, lang)}</p>
+            </>
+          ) : (
+            <>
+              <span className={s.label}>{say('Good until', 'Vigente hasta')}</span>
+              <p>{formatDate(validUntil(quote), lang)}</p>
+            </>
+          )}
         </div>
       </div>
 
@@ -103,11 +118,22 @@ export function QuoteDoc({ quote, from, column, look = {} }: { quote: Quote; fro
         {(t.tax > 0 || t.discount > 0) && <div><dt>Subtotal</dt><dd>{formatMoney(t.subtotal)}</dd></div>}
         {t.discount > 0 && <div><dt>{discountLabel(t, lang)}</dt><dd>−{formatMoney(t.discount)}</dd></div>}
         {t.tax > 0 && <div><dt>{say('Tax', 'Impuesto')} ({percentLabel(t.taxPct, lang)})</dt><dd>{formatMoney(t.tax)}</dd></div>}
-        <div className={s.total}><dt>Total</dt><dd>{formatMoney(t.total)}</dd></div>
-        {t.deposit > 0 && <div className={s.deposit}><dt>{say('Deposit due', 'Depósito a pagar')}</dt><dd>{formatMoney(t.deposit)}</dd></div>}
+        {invoice ? (
+          <>
+            {(t.deposit > 0 || invoice.paidAt) && <div><dt>Total</dt><dd>{formatMoney(t.total)}</dd></div>}
+            {t.deposit > 0 && <div><dt>{say('Deposit paid', 'Depósito pagado')}</dt><dd>−{formatMoney(t.deposit)}</dd></div>}
+            <div className={s.total}><dt>{say('Balance due', 'Saldo a pagar')}</dt><dd>{formatMoney(balance)}</dd></div>
+          </>
+        ) : (
+          <>
+            <div className={s.total}><dt>Total</dt><dd>{formatMoney(t.total)}</dd></div>
+            {t.deposit > 0 && <div className={s.deposit}><dt>{say('Deposit due', 'Depósito a pagar')}</dt><dd>{formatMoney(t.deposit)}</dd></div>}
+          </>
+        )}
       </dl>
 
-      {quote.docType === 'estimate' && <p className={s.small}>{estimateLine(lang)}</p>}
+      {invoice?.paidAt && <p className={s.small}>{say(`Paid on ${formatDate(invoice.paidAt, lang)}`, `Pagada el ${formatDate(invoice.paidAt, lang)}`)}</p>}
+      {!invoice && quote.docType === 'estimate' && <p className={s.small}>{estimateLine(lang)}</p>}
 
       {quote.notes.trim() && (
         <div className={s.notes}>
@@ -116,9 +142,9 @@ export function QuoteDoc({ quote, from, column, look = {} }: { quote: Quote; fro
         </div>
       )}
 
-      {(replyYesOn(quote) || (detailsAt === 'bottom' && detailLine)) && (
+      {(bookable || (detailsAt === 'bottom' && detailLine)) && (
         <footer className={s.foot}>
-          {replyYesOn(quote) && <p className={s.small}>{bookLine(from, lang)}</p>}
+          {bookable && <p className={s.small}>{bookLine(from, lang)}</p>}
           {detailsAt === 'bottom' && detailLine}
         </footer>
       )}

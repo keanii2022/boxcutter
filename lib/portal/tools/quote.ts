@@ -3,6 +3,7 @@
 
 import type { Kind } from '../kinds';
 import { getLang, localeOf, tr, type Lang } from '../lang';
+import { dueDate, invoiceBalance, type QuoteInvoice } from './quoteFollowUp';
 
 export type LineUnit = 'flat' | 'each' | 'hour';
 
@@ -43,6 +44,12 @@ export interface Quote {
   replyYes?: boolean;
   /** The language it was made in, so the customer always gets it in that one. Missing (older saves) means the current language. */
   lang?: Lang;
+  /** When it was marked Sent. Missing on quotes marked before follow-ups existed, which never get a nudge. */
+  sentAt?: string;
+  nudgedAt?: string;
+  /** The owner dismissed the follow-up for this quote. */
+  nudgeOff?: boolean;
+  invoice?: QuoteInvoice;
 }
 
 /** A line the owner kept to tap back in on the next quote. */
@@ -368,6 +375,57 @@ export function quoteText(quote: Quote, from: QuoteFrom): string {
   const signoff = [from.owner, from.business].filter(Boolean).join(', ');
   if (signoff) lines.push('', say(`Thanks, ${signoff}`, `Gracias, ${signoff}`));
   if (replyYesOn(quote)) lines.push('', bookLine(from, lang));
+  return lines.join('\n');
+}
+
+export const invoiceTitle = (lang: Lang) => pick(lang, 'Invoice', 'Factura');
+
+/** "On receipt" or the date, for under a "Due" label. */
+export function dueText(invoice: QuoteInvoice, lang: Lang): string {
+  const due = dueDate(invoice);
+  return due ? formatDate(due, lang) : pick(lang, 'On receipt', 'Al recibirla');
+}
+
+export function invoiceTotals(quote: Quote, invoice: QuoteInvoice) {
+  const t = totalsOf(quote);
+  return { ...t, balance: invoiceBalance(t.total, t.deposit, Boolean(invoice.paidAt)) };
+}
+
+export const invoiceSubject = (quote: Quote, invoice: QuoteInvoice, from: QuoteFrom) =>
+  `${invoiceTitle(quoteLang(quote))} ${invoice.number}${from.business ? pick(quoteLang(quote), ` from ${from.business}`, ` de ${from.business}`) : ''}`;
+
+/** The invoice as a text or email body. No "reply YES" or estimate line: the job is already booked. */
+export function invoiceText(quote: Quote, invoice: QuoteInvoice, from: QuoteFrom): string {
+  const lang = quoteLang(quote);
+  const say = (en: string, es: string) => pick(lang, en, es);
+  const t = invoiceTotals(quote, invoice);
+  const firstName = quote.customer.name.trim().split(/\s+/)[0];
+  const lines: string[] = [
+    say(
+      `Hi ${firstName}, here’s your invoice${from.business ? ` from ${from.business}` : ''}.`,
+      `Hola, ${firstName}, aquí está tu factura${from.business ? ` de ${from.business}` : ''}.`,
+    ),
+    '',
+    `${invoiceTitle(lang)} ${invoice.number} · ${formatDate(invoice.createdAt, lang)}`,
+    '',
+  ];
+  for (const item of filledItems(quote)) {
+    const { each, amount } = priceLine(item, lang);
+    lines.push(`${item.description.trim()}${each ? ` (${each})` : ''}: ${amount}`);
+  }
+  lines.push('');
+  if (t.tax > 0 || t.discount > 0) lines.push(`Subtotal: ${formatMoney(t.subtotal)}`);
+  if (t.discount > 0) lines.push(`${discountLabel(t, lang)}: −${formatMoney(t.discount)}`);
+  if (t.tax > 0) lines.push(`${say('Tax', 'Impuesto')} (${percentLabel(t.taxPct, lang)}): ${formatMoney(t.tax)}`);
+  lines.push(`Total: ${formatMoney(t.total)}`);
+  if (t.deposit > 0) lines.push(`${say('Deposit paid', 'Depósito pagado')}: −${formatMoney(t.deposit)}`);
+  lines.push(`${say('Balance due', 'Saldo a pagar')}: ${formatMoney(t.balance)}`);
+  lines.push('', invoice.paidAt
+    ? say(`Paid on ${formatDate(invoice.paidAt, lang)}. Thank you!`, `Pagada el ${formatDate(invoice.paidAt, lang)}. ¡Gracias!`)
+    : `${say('Due', 'Vence')}: ${dueText(invoice, lang)}`);
+  if (quote.notes.trim()) lines.push('', quote.notes.trim());
+  const signoff = [from.owner, from.business].filter(Boolean).join(', ');
+  if (signoff) lines.push('', say(`Thanks, ${signoff}`, `Gracias, ${signoff}`));
   return lines.join('\n');
 }
 
