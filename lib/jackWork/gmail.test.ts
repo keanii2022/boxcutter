@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { starterConfig } from './config.ts';
 import { disconnectGmail, finishGmail, gmailDeps, gmailStatus, startGmail, type GoogleClient } from './connect.ts';
-import { GMAIL_SCOPES, SignedOut, gmailChannel, newText, parseAddress, replyRaw, toInbound, type GmailMessage } from './gmail.ts';
+import { CALENDAR_SCOPES } from './calendar.ts';
+import { GMAIL_SCOPES, SignedOut, gmailChannel, googleAuthUrl, newText, parseAddress, replyRaw, toInbound, type GmailMessage } from './gmail.ts';
 import { emptyData, memoryStore } from './memoryStore.ts';
 import { openToken, sealToken, signState, verifyState } from './secrets.ts';
 import { runTick } from './tick.ts';
@@ -33,7 +34,7 @@ function gmailMessage(id: string, headers: Record<string, string>, body: string,
 }
 
 /** A pretend Google: answers the handful of URLs Jack calls, and writes down everything it was sent. */
-function fakeGoogle(opts: { messages?: GmailMessage[]; sentTo?: string[]; tokenError?: string; scope?: string } = {}) {
+function fakeGoogle(opts: { messages?: GmailMessage[]; sentTo?: string[]; tokenError?: string; scope?: string; busy?: { start: string; end: string }[]; calendarDown?: boolean } = {}) {
   const calls: { url: string; init?: RequestInit }[] = [];
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const http = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -43,8 +44,13 @@ function fakeGoogle(opts: { messages?: GmailMessage[]; sentTo?: string[]; tokenE
       if (opts.tokenError) return json({ error: opts.tokenError }, 400);
       const grant = new URLSearchParams(String(init?.body)).get('grant_type');
       return json(grant === 'authorization_code'
-        ? { access_token: 'access-1', refresh_token: 'refresh-1', scope: opts.scope ?? GMAIL_SCOPES.join(' ') }
+        ? { access_token: 'access-1', refresh_token: 'refresh-1', scope: opts.scope ?? [...GMAIL_SCOPES, ...CALENDAR_SCOPES].join(' ') }
         : { access_token: 'access-2' });
+    }
+    if (url.includes('www.googleapis.com/calendar')) {
+      if (opts.calendarDown) return json({ error: 'backendError' }, 503);
+      if (url.endsWith('/freeBusy')) return json({ calendars: { primary: { busy: opts.busy ?? [] } } });
+      if (url.endsWith('/calendars/primary/events')) return json({ id: 'event-1' });
     }
     if (url.includes('oauth2.googleapis.com/revoke')) return json({});
     if (url.endsWith('/profile')) return json({ emailAddress: OWNER_EMAIL });
@@ -141,6 +147,20 @@ describe('Gmail connect', () => {
     assert.equal(await gmailStatus(store, OWNER, false), 'off');
   });
 
+  test('Google is asked for Gmail and the calendar in one sign-in', () => {
+    const scope = new URL(googleAuthUrl({ clientId: 'c', redirectUri: 'https://example.com/cb', state: 's' })).searchParams.get('scope')!.split(' ');
+    assert.deepEqual(scope, [...GMAIL_SCOPES, ...CALENDAR_SCOPES]);
+  });
+
+  test('a sign-in without the calendar boxes keeps Gmail and reads as no-calendar', async () => {
+    const { http } = fakeGoogle({ scope: GMAIL_SCOPES.join(' ') });
+    const store = await connectedStore(http);
+    assert.deepEqual((await store.connection(OWNER, 'gmail'))?.scopes, GMAIL_SCOPES);
+    assert.equal(await gmailStatus(store, OWNER, true), 'no-calendar');
+    assert.equal(await gmailDeps(store, client).calendar!(OWNER), false);
+    assert.deepEqual((await store.owner(OWNER))?.live, ['gmail']);
+  });
+
   test('an unticked box on Google\'s page means no connection, and the half grant is handed back', async () => {
     const { http, calls } = fakeGoogle({ scope: GMAIL_SCOPES[0] });
     const store = memoryStore(emptyData());
@@ -220,6 +240,67 @@ describe('Jack on Gmail', () => {
     assert.equal(payload.threadId, 'thread-new');
     assert.match(Buffer.from(payload.raw, 'base64url').toString('utf8'), /In-Reply-To: <new@mail>/);
     assert.equal((send.init?.headers as Record<string, string>).Authorization, 'Bearer access-2');
+  });
+
+  describe('with the calendar', () => {
+    const WED_9 = 'Wednesday, December 16 at 9:00 AM';
+    const THU_1 = 'Thursday, December 17 at 1:00 PM';
+    const calendarCalls = (calls: { url: string; init?: RequestInit }[]) => calls.filter((c) => c.url.includes('/calendar/'));
+    const queued = (body: string): JackItem => ({
+      id: `${OWNER}:gmail:earlier`, ownerId: OWNER, channel: 'gmail', status: 'queued', to: 'ana@example.com', toName: 'Ana Rider',
+      subject: 'Re: Flat tire', body, why: '', replyTo: 'new', createdAt: T0, updatedAt: T0,
+      sendAt: T0 + 5 * 60_000, approvedBy: { by: 'owner' }, sentAt: null, note: null,
+    });
+
+    test('a draft is handed real open times; nothing is put on the calendar yet', async () => {
+      const { http, calls } = fakeGoogle({ messages: inbox, busy: [{ start: '2026-12-16T17:00:00Z', end: '2026-12-16T18:00:00Z' }] });
+      const store = await connectedStore(http);
+      const offered: string[][] = [];
+      const listening: Drafter = { async draft({ message }) { offered.push(message.openTimes ?? []); return { body: 'ok', usd: 0 }; } };
+      await runTick({ store, channels: { gmail: gmailChannel({ ...gmailDeps(store, client, http), now: () => T0 }) }, drafter: listening, now: T0 });
+      assert.deepEqual(offered[0], ['Wednesday, December 16 at 10:00 AM', THU_1, 'Friday, December 18 at 9:00 AM']);
+      const freeBusy = JSON.parse(String(calendarCalls(calls)[0].init?.body)) as { timeZone: string; items: { id: string }[] };
+      assert.equal(freeBusy.timeZone, 'America/Los_Angeles');
+      assert.ok(!calls.some((c) => c.url.endsWith('/events')));
+    });
+
+    test('an owner connected before the calendar still gets drafts, just without times', async () => {
+      const { http, calls } = fakeGoogle({ messages: inbox, scope: GMAIL_SCOPES.join(' ') });
+      const store = await connectedStore(http);
+      const offered: (string[] | undefined)[] = [];
+      const listening: Drafter = { async draft({ message }) { offered.push(message.openTimes); return { body: 'ok', usd: 0 }; } };
+      const result = await runTick({ store, channels: { gmail: gmailChannel({ ...gmailDeps(store, client, http), now: () => T0 }) }, drafter: listening, now: T0 });
+      assert.equal(result.drafted, 2);
+      assert.deepEqual(offered, [undefined, undefined]);
+      assert.deepEqual(calendarCalls(calls), []);
+    });
+
+    test('once the approved reply goes out, the times it still offers are held, skipping any taken meanwhile', async () => {
+      const { http, calls } = fakeGoogle({ messages: inbox, busy: [{ start: '2026-12-16T17:00:00Z', end: '2026-12-16T18:00:00Z' }] });
+      const store = await connectedStore(http);
+      await store.saveItem(queued(`Hi Ana, we could do ${WED_9} or ${THU_1.toLowerCase()}. Which works?`));
+      const result = await runTick({ store, channels: { gmail: gmailChannel({ ...gmailDeps(store, client, http), now: () => T0 + 6 * 60_000 }) }, drafter, now: T0 + 6 * 60_000 });
+      assert.equal(result.sent, 1);
+      const sentAt = calls.findIndex((c) => c.url.endsWith('/messages/send'));
+      const holds = calls.map((c, i) => ({ ...c, i })).filter((c) => c.url.endsWith('/calendars/primary/events'));
+      assert.equal(holds.length, 1);
+      assert.ok(holds[0].i > sentAt, 'held after the mail went out');
+      const event = JSON.parse(String(holds[0].init?.body)) as { summary: string; status: string; start: { dateTime: string } };
+      assert.equal(event.summary, 'Held for Ana Rider');
+      assert.equal(event.status, 'tentative');
+      assert.equal(event.start.dateTime, '2026-12-17T21:00:00.000Z');
+    });
+
+    test('a calendar that\'s down never stops or repeats the send', async () => {
+      const { http, calls } = fakeGoogle({ messages: inbox, calendarDown: true });
+      const store = await connectedStore(http);
+      await store.saveItem(queued(`Hi Ana, ${WED_9} works.`));
+      const result = await runTick({ store, channels: { gmail: gmailChannel({ ...gmailDeps(store, client, http), now: () => T0 + 6 * 60_000 }) }, drafter, now: T0 + 6 * 60_000 });
+      assert.deepEqual(result.errors, []);
+      assert.equal(result.sent, 1);
+      assert.equal(calls.filter((c) => c.url.endsWith('/messages/send')).length, 1);
+      assert.equal((await store.items(OWNER)).find((i) => i.id === `${OWNER}:gmail:earlier`)?.status, 'sent');
+    });
   });
 
   test('when Google signs Jack out, Gmail is marked for a reconnect and he stops trying', async () => {

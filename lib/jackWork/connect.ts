@@ -1,3 +1,4 @@
+import { CALENDAR_SCOPES, hasCalendarScopes } from './calendar.ts';
 import { starterConfig } from './config.ts';
 import { GMAIL_SCOPES, GOOGLE_REVOKE_URL, GOOGLE_TOKEN_URL, googleAuthUrl, hasGmailScopes, type GmailAccount, type GmailDeps } from './gmail.ts';
 import { openToken, sealToken, signState, verifyState } from './secrets.ts';
@@ -20,12 +21,16 @@ export function googleClient(origin: string, env: Record<string, string | undefi
   return { clientId, clientSecret, redirectUri: `${origin}${CALLBACK_PATH}` };
 }
 
-/** Where the owner's Gmail stands, for the portal's card. off = Gmail connecting isn't open yet. */
-export type GmailStatus = 'off' | 'todo' | 'connected' | 'expired';
+/**
+ * Where the owner's Google sign-in stands, for the portal's card. off = Gmail connecting isn't open yet.
+ * no-calendar = Gmail works but the calendar wasn't given (unticked, or connected before it was asked for).
+ */
+export type GmailStatus = 'off' | 'todo' | 'connected' | 'no-calendar' | 'expired';
 
 export async function gmailStatus(store: JackStore, ownerId: string, open: boolean): Promise<GmailStatus> {
   if (!open) return 'off';
   const connection = await store.connection(ownerId, 'gmail');
+  if (connection?.status === 'connected' && !hasCalendarScopes(connection.scopes)) return 'no-calendar';
   return connection?.status ?? 'todo';
 }
 
@@ -53,6 +58,7 @@ export async function finishGmail(store: JackStore, client: GoogleClient, query:
   });
   const token = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; scope?: string };
   if (!res.ok || !token.access_token) return 'error';
+  const granted = (token.scope ?? '').split(' ');
   if (!hasGmailScopes(token.scope ?? '')) {
     await revoke(token.access_token, http);
     return 'missing';
@@ -64,7 +70,7 @@ export async function finishGmail(store: JackStore, client: GoogleClient, query:
   if (!profile.ok || !emailAddress) return 'error';
 
   const account: GmailAccount = { refreshToken: token.refresh_token, email: emailAddress.toLowerCase(), since: now };
-  await store.saveConnection({ ownerId, account: 'gmail', status: 'connected', tokenCipher: sealToken(JSON.stringify(account)), scopes: GMAIL_SCOPES });
+  await store.saveConnection({ ownerId, account: 'gmail', status: 'connected', tokenCipher: sealToken(JSON.stringify(account)), scopes: [...GMAIL_SCOPES, ...CALENDAR_SCOPES.filter((s) => granted.includes(s))] });
   const owner = await store.owner(ownerId);
   if (owner && !owner.live.includes('gmail')) await store.saveOwner({ ...owner, live: [...owner.live, 'gmail'] });
   return 'connected';
@@ -88,6 +94,10 @@ export function gmailDeps(store: JackStore, client: GoogleClient, http?: typeof 
     async account(ownerId) {
       const connection = await store.connection(ownerId, 'gmail');
       return connection?.status === 'connected' && connection.tokenCipher ? readAccount(connection.tokenCipher) : null;
+    },
+    async calendar(ownerId) {
+      const connection = await store.connection(ownerId, 'gmail');
+      return connection?.status === 'connected' && hasCalendarScopes(connection.scopes);
     },
     async signedOut(ownerId) {
       const connection = await store.connection(ownerId, 'gmail');

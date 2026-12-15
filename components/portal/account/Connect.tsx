@@ -44,8 +44,18 @@ const manualSteps = (id: AccountId): string[] | undefined => ({
   ],
 } as Partial<Record<AccountId, string[]>>)[id];
 
-/** A real owner's account they connect themself on the company's own sign-in page (Gmail, so far). */
-type SelfConnect = { status: Exclude<GmailStatus, 'off'>; busy: boolean; onConnect: () => void };
+/**
+ * A real owner's account they connect themself on the company's own sign-in page (Google, so far).
+ * missing = signed in, but this account's boxes weren't ticked; calendarMissing = the same, seen from the Gmail card.
+ */
+type SelfConnect = { status: 'todo' | 'connected' | 'expired' | 'missing'; calendarMissing?: boolean; busy: boolean; onConnect: () => void };
+
+// Gmail and Google Calendar share one Google sign-in; the calendar can be missing from an older one.
+function googleCard(id: AccountId, gmail: Exclude<GmailStatus, 'off'>): SelfConnect['status'] | null {
+  if (id === 'gmail') return gmail === 'no-calendar' ? 'connected' : gmail;
+  if (id === 'google-calendar') return gmail === 'no-calendar' ? 'missing' : gmail;
+  return null;
+}
 
 export function Connect() {
   const { state, update, logHistory } = usePortal();
@@ -73,9 +83,12 @@ export function Connect() {
   useEffect(() => {
     if (!gmail || gmail === 'expired') return;
     const info = accountInfo('gmail');
+    const calendar = accountInfo('google-calendar');
     update((s) => {
-      const next = syncSignedIn(s, 'gmail', gmail === 'connected', info.scopes, nowIso());
-      return next === s ? s : tickChecklist(next, isConnectTask(info));
+      const withGmail = syncSignedIn(s, 'gmail', gmail === 'connected' || gmail === 'no-calendar', info.scopes, nowIso());
+      const marked = withGmail === s ? s : tickChecklist(withGmail, isConnectTask(info));
+      const withCalendar = syncSignedIn(marked, 'google-calendar', gmail === 'connected', calendar.scopes, nowIso());
+      return withCalendar === marked ? marked : tickChecklist(withCalendar, isConnectTask(calendar));
     });
   }, [gmail, update]);
 
@@ -87,8 +100,10 @@ export function Connect() {
       toast(tx('Couldn’t reach Google. Try again.', 'No pudimos conectar con Google. Inténtalo otra vez.'));
     }
   };
-  const selfConnect = (id: AccountId): SelfConnect | undefined =>
-    !runs && id === 'gmail' && gmail ? { status: gmail, busy: googleBusy, onConnect: startGoogle } : undefined;
+  const selfConnect = (id: AccountId): SelfConnect | undefined => {
+    const status = !runs && gmail ? googleCard(id, gmail) : null;
+    return status ? { status, calendarMissing: id === 'gmail' && gmail === 'no-calendar', busy: googleBusy, onConnect: startGoogle } : undefined;
+  };
 
   const total = state.connections.length;
   const connected = state.connections.filter((c) => c.status === 'connected').length;
@@ -245,6 +260,8 @@ function AccountCard({ connection: stored, index, onConnect, onManualDone, onDis
           <span className="p-badge p-badge--green"><Icon name="check" size={12} stroke={2.6} />{tx('Connected', 'Conectada')}</span>
         ) : self?.status === 'expired' ? (
           <span className="p-badge">{tx('Signed out', 'Sesión cerrada')}</span>
+        ) : self?.status === 'missing' ? (
+          <span className="p-badge">{tx('Needs a reconnect', 'Falta reconectar')}</span>
         ) : connection.status === 'revoked' ? (
           <span className="p-badge p-badge--quiet">{tx('Off', 'Apagada')}</span>
         ) : onAsk && connection.requestedAt ? (
@@ -261,9 +278,17 @@ function AccountCard({ connection: stored, index, onConnect, onManualDone, onDis
               <li key={scope}><Icon name="check" size={15} stroke={2.2} />{scopeText(scope)}</li>
             ))}
           </ul>
+          {self?.calendarMissing && (
+            <div className={styles.cardFoot}>
+              <span className="p-small">{tx('Jack can’t see your calendar yet, so he can’t offer open times. Reconnect and tick the calendar boxes.', 'Jack aún no ve tu calendario, así que no puede ofrecer horarios libres. Reconecta y marca las casillas del calendario.')}</span>
+              <Button small onClick={self.onConnect} disabled={self.busy}>{tx('Reconnect', 'Reconectar')}</Button>
+            </div>
+          )}
           <div className={styles.cardFoot}>
             <span className="p-small">{connection.at ? tx(`Since ${shortDate(connection.at)}`, `Desde el ${shortDate(connection.at)}`) : tx('Connected', 'Conectada')}</span>
-            <button type="button" className={styles.disconnect} onClick={() => { haptic(); onDisconnect(info); }}>{tx('Disconnect', 'Desconectar')}</button>
+            {self && info.id === 'google-calendar'
+              ? <span className="p-small">{tx('Goes with your Gmail sign-in', 'Va con tu sesión de Gmail')}</span>
+              : <button type="button" className={styles.disconnect} onClick={() => { haptic(); onDisconnect(info); }}>{tx('Disconnect', 'Desconectar')}</button>}
           </div>
         </>
       ) : self ? (
@@ -271,9 +296,11 @@ function AccountCard({ connection: stored, index, onConnect, onManualDone, onDis
           <span className="p-small">
             {self.status === 'expired'
               ? tx('Google signed Jack out. Reconnect so he can keep reading.', 'Google cerró la sesión de Jack. Reconecta para que siga leyendo.')
-              : tx('Sign in on Google’s page. Nothing sends without your OK.', 'Entras en la página de Google. Nada se envía sin tu OK.')}
+              : self.status === 'missing'
+                ? tx('Gmail is connected, the calendar isn’t. Reconnect and tick the calendar boxes; Gmail keeps working.', 'Gmail está conectado, el calendario no. Reconecta y marca las casillas del calendario; Gmail sigue funcionando.')
+                : tx('Sign in on Google’s page. Nothing sends without your OK.', 'Entras en la página de Google. Nada se envía sin tu OK.')}
           </span>
-          <Button small onClick={self.onConnect} disabled={self.busy}>{self.status === 'expired' ? tx('Reconnect', 'Reconectar') : tx('Connect', 'Conectar')}</Button>
+          <Button small onClick={self.onConnect} disabled={self.busy}>{self.status === 'todo' ? tx('Connect', 'Conectar') : tx('Reconnect', 'Reconectar')}</Button>
         </div>
       ) : onAsk ? (
         <div className={styles.cardFoot}>

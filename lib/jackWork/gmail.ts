@@ -1,3 +1,4 @@
+import { CALENDAR_SCOPES, calendarApi, holdOffered, offerTimes } from './calendar.ts';
 import type { Channel, Inbound, InboundKind, JackItem, Owner } from './types.ts';
 
 // Gmail through Google's REST API with plain fetch: two endpoints and a token refresh don't need Google's SDK.
@@ -19,7 +20,7 @@ export function googleAuthUrl(opts: { clientId: string; redirectUri: string; sta
     client_id: opts.clientId,
     redirect_uri: opts.redirectUri,
     response_type: 'code',
-    scope: GMAIL_SCOPES.join(' '),
+    scope: [...GMAIL_SCOPES, ...CALENDAR_SCOPES].join(' '),
     // Offline + consent every time, or Google skips the refresh token on a reconnect.
     access_type: 'offline',
     prompt: 'consent',
@@ -162,6 +163,8 @@ export interface GmailDeps {
   account(ownerId: string): Promise<GmailAccount | null>;
   /** Called once when Google refuses the refresh token, so the portal can ask for a reconnect. */
   signedOut(ownerId: string): Promise<void>;
+  /** True when the same Google sign-in also gave the calendar scopes. */
+  calendar?(ownerId: string): Promise<boolean>;
   clientId: string;
   clientSecret: string;
   fetch?: typeof fetch;
@@ -219,6 +222,16 @@ export function gmailChannel(deps: GmailDeps): Channel {
     return found.messages?.length ? 'customer' : 'lead';
   }
 
+  const calendarFor = async (ownerId: string) =>
+    (await deps.calendar?.(ownerId)) ? calendarApi(async () => (await session(ownerId)).token, http) : null;
+
+  // A calendar that can't be read just means a reply without times; the mail still gets drafted.
+  async function openTimes(owner: Owner): Promise<string[]> {
+    const calendar = await calendarFor(owner.ownerId);
+    if (!calendar) return [];
+    return offerTimes(calendar, { now: now(), timeZone: owner.config.quietHours.timeZone, language: owner.config.language }).catch(() => []);
+  }
+
   return {
     id: 'gmail',
     async fetchNew(owner: Owner, isSeen) {
@@ -236,7 +249,9 @@ export function gmailChannel(deps: GmailDeps): Channel {
           ? { ...inbound, kind: await kindOf(owner.ownerId, inbound.from) }
           : { id, channel: 'gmail', from: '', fromName: '', subject: '', body: '', at: Number(message.internalDate) || 0, kind: 'other' });
       }
-      return out;
+      if (!out.some((m) => m.kind !== 'other')) return out;
+      const times = await openTimes(owner);
+      return times.length ? out.map((m) => (m.kind === 'other' ? m : { ...m, openTimes: times })) : out;
     },
     async send(owner: Owner, item: JackItem) {
       const { email } = await session(owner.ownerId);
@@ -255,6 +270,15 @@ export function gmailChannel(deps: GmailDeps): Channel {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(threadId ? { raw, threadId } : { raw }),
       });
+
+      // Mail is out, so a failed hold must not throw: the tick would put the reply back and send it twice.
+      const calendar = await calendarFor(owner.ownerId).catch(() => null);
+      if (calendar) {
+        await holdOffered(calendar, {
+          body: item.body, draftedAt: item.createdAt, now: now(), who: item.toName,
+          timeZone: owner.config.quietHours.timeZone, language: owner.config.language,
+        }).catch(() => {});
+      }
     },
   };
 }

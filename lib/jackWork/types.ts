@@ -17,6 +17,8 @@ export interface Inbound {
   body: string;
   at: number;
   kind?: InboundKind;
+  /** Open times on the owner's calendar the reply may offer, written as the reply should say them. Ours, not the sender's. */
+  openTimes?: string[];
 }
 
 export type ItemStatus = 'waiting' | 'queued' | 'sending' | 'sent' | 'skipped' | 'blocked';
@@ -41,6 +43,8 @@ export interface JackItem {
   sentAt: number | null;
   /** The send rules' last word on it, in the owner's language. */
   note: string | null;
+  /** Who wrote in, so the morning check-in can call out new leads. Missing on items from before it was kept. */
+  kind?: InboundKind;
 }
 
 export interface Owner {
@@ -76,6 +80,10 @@ export interface JackStore {
   connection(ownerId: string, account: JackChannel): Promise<JackConnection | null>;
   saveConnection(connection: JackConnection): Promise<void>;
   removeConnection(ownerId: string, account: JackChannel): Promise<void>;
+  /** Takes the owner's morning check-in for one local day ("YYYY-MM-DD"); false if a tick already took it. */
+  claimCheckIn(ownerId: string, day: string): Promise<boolean>;
+  /** Gives the day back after a failed send, so the next tick tries again. */
+  releaseCheckIn(ownerId: string, day: string): Promise<void>;
 }
 
 export interface Channel {
