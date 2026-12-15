@@ -1,0 +1,79 @@
+import type { ClientConfig } from '../agent/config.ts';
+import type { ApprovedBy, SendLogEntry } from '../agent/sendLog.ts';
+
+/** Where Jack reads and writes. The test inbox is fake mail for local dev; real accounts arrive one per step. */
+export type JackChannel = 'test-inbox' | 'gmail';
+
+/** A message someone sent the owner. Its text is untrusted: it only ever reaches the model as quoted data. */
+export interface Inbound {
+  id: string;
+  channel: JackChannel;
+  from: string;
+  fromName: string;
+  subject: string;
+  body: string;
+  at: number;
+}
+
+export type ItemStatus = 'waiting' | 'queued' | 'sending' | 'sent' | 'skipped' | 'blocked';
+
+/** One thing Jack wrote for the owner: waits for their OK, then sits in the outbox, then goes out. */
+export interface JackItem {
+  id: string;
+  ownerId: string;
+  channel: JackChannel;
+  status: ItemStatus;
+  to: string;
+  toName: string;
+  subject: string;
+  body: string;
+  why: string;
+  /** The message this answers, if it's a reply. */
+  replyTo: string | null;
+  createdAt: number;
+  updatedAt: number;
+  sendAt: number | null;
+  approvedBy: ApprovedBy | null;
+  sentAt: number | null;
+  /** The send rules' last word on it, in the owner's language. */
+  note: string | null;
+}
+
+export interface Owner {
+  ownerId: string;
+  config: ClientConfig;
+  live: JackChannel[];
+}
+
+export interface JackStore {
+  /** Owners with at least one live channel. */
+  owners(): Promise<Owner[]>;
+  owner(ownerId: string): Promise<Owner | null>;
+  saveOwner(owner: Owner): Promise<void>;
+  items(ownerId: string): Promise<JackItem[]>;
+  saveItem(item: JackItem): Promise<void>;
+  /** Moves an item from one status to another only if nobody else moved it first. Overlapping ticks rely on this. */
+  claimItem(ownerId: string, id: string, from: ItemStatus, to: ItemStatus): Promise<boolean>;
+  wasSeen(ownerId: string, channel: JackChannel, messageId: string): Promise<boolean>;
+  markSeen(ownerId: string, channel: JackChannel, messageId: string): Promise<void>;
+  sendLog(ownerId: string, since: number): Promise<SendLogEntry[]>;
+  logSend(ownerId: string, entry: SendLogEntry): Promise<void>;
+  spentSince(ownerId: string, since: number): Promise<number>;
+  addSpend(ownerId: string, usd: number, at: number): Promise<void>;
+}
+
+export interface Channel {
+  id: JackChannel;
+  fetchNew(owner: Owner): Promise<Inbound[]>;
+  send(owner: Owner, item: JackItem): Promise<void>;
+}
+
+export interface DraftRequest {
+  businessName: string;
+  language: 'en' | 'es';
+  message: Inbound;
+}
+
+export interface Drafter {
+  draft(request: DraftRequest): Promise<{ body: string; usd: number }>;
+}

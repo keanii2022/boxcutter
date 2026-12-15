@@ -1,11 +1,14 @@
-// Who sees what in the portal. Jack has no live backend yet: his chat, lead search, voice quotes, sign-ins
-// and sends are scripted, so they only show on the sample business. A real owner sees their setup, the free
-// tools, and only what Keani has actually done for them. When Jack goes live, `jackRuns` is the switch.
+// Who sees what in the portal. Jack's chat, lead search, voice quotes and sign-ins are still scripted, so they
+// only show on the sample business. A real owner sees their setup, the free tools, what Keani has actually
+// done for them, and Jack's real work in each account that is live for them (lib/jackWork).
 // Pure, so node:test can load it.
 import { isPlanApproved } from './admin.ts';
 import type { Connection, PortalState } from './types';
 
 export const jackRuns = (state: PortalState): boolean => Boolean(state.demo);
+
+/** A real owner's Needs you shows once Jack works in at least one of their accounts. */
+export const jackWorksFor = (state: PortalState, live: readonly string[]): boolean => !state.demo && live.length > 0;
 
 /** Approved real owners pick the accounts Keani connects with them on the setup call. */
 export const canPickAccounts = (state: PortalState): boolean => isPlanApproved(state);

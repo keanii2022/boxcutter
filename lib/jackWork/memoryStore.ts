@@ -1,0 +1,42 @@
+import type { SendLogEntry } from '../agent/sendLog.ts';
+import type { Inbound, JackChannel, JackItem, JackStore, Owner } from './types.ts';
+
+/** Everything the in-memory store holds. Plain JSON, so the dev store can keep it in a file. */
+export interface MemoryData {
+  owners: Record<string, Owner>;
+  items: Record<string, JackItem>;
+  seen: Record<string, true>;
+  log: Record<string, SendLogEntry[]>;
+  spend: Record<string, { usd: number; at: number }[]>;
+  /** The fake test inbox: mail waiting to be read, and what Jack "sent". */
+  testMail: Record<string, { inbox: Inbound[]; sent: { to: string; subject: string; body: string; at: number }[] }>;
+}
+
+export const emptyData = (): MemoryData => ({ owners: {}, items: {}, seen: {}, log: {}, spend: {}, testMail: {} });
+
+const seenKey = (ownerId: string, channel: JackChannel, id: string) => `${ownerId}|${channel}|${id}`;
+const copy = <T>(value: T): T => structuredClone(value);
+
+export function memoryStore(data: MemoryData = emptyData()): JackStore {
+  return {
+    async owners() { return Object.values(data.owners).filter((o) => o.live.length > 0).map(copy); },
+    async owner(ownerId) { return data.owners[ownerId] ? copy(data.owners[ownerId]) : null; },
+    async saveOwner(owner) { data.owners[owner.ownerId] = copy(owner); },
+    async items(ownerId) {
+      return Object.values(data.items).filter((i) => i.ownerId === ownerId).sort((a, b) => b.createdAt - a.createdAt).map(copy);
+    },
+    async saveItem(item) { data.items[item.id] = copy(item); },
+    async claimItem(ownerId, id, from, to) {
+      const item = data.items[id];
+      if (!item || item.ownerId !== ownerId || item.status !== from) return false;
+      item.status = to;
+      return true;
+    },
+    async wasSeen(ownerId, channel, id) { return Boolean(data.seen[seenKey(ownerId, channel, id)]); },
+    async markSeen(ownerId, channel, id) { data.seen[seenKey(ownerId, channel, id)] = true; },
+    async sendLog(ownerId, since) { return (data.log[ownerId] ?? []).filter((e) => e.sentAt >= since).map(copy); },
+    async logSend(ownerId, entry) { (data.log[ownerId] ??= []).push(copy(entry)); },
+    async spentSince(ownerId, since) { return (data.spend[ownerId] ?? []).filter((s) => s.at >= since).reduce((sum, s) => sum + s.usd, 0); },
+    async addSpend(ownerId, usd, at) { (data.spend[ownerId] ??= []).push({ usd, at }); },
+  };
+}

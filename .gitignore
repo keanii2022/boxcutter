@@ -79,3 +79,6 @@ clients/*/private/
 # Old takes and test screenshots: kept locally, not in the public repo
 /prototype/alley/lab/
 /prototype/alley/shots/
+
+# Jack's local dev store (lib/jackWork/devStore.ts)
+/.jack-dev/

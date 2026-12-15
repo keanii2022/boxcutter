@@ -67,6 +67,8 @@
   font-size: 15px; line-height: 1.5; color: var(--p-text);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden;
   user-select: text;
+  /* Keeps the paragraph breaks a real reply has. */
+  white-space: pre-line;
 }
 .body[data-expanded="true"] { display: block; -webkit-line-clamp: unset; line-clamp: none; }
 .more { justify-self: start; min-height: 32px; font-size: 14px; font-weight: 600; color: var(--p-orange-soft); }

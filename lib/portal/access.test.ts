@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canOpen, jackRuns, keaniSetConnected, markTicketHandled, requestConnection, withoutFakeConnections } from './access.ts';
+import { canOpen, jackRuns, jackWorksFor, keaniSetConnected, markTicketHandled, requestConnection, withoutFakeConnections } from './access.ts';
 import type { Connection, PortalState } from './types.ts';
 
 const AT = '2026-12-14T09:00:00.000Z';
@@ -39,6 +39,12 @@ describe('who opens what', () => {
     assert.equal(jackRuns(free), false);
     assert.equal(jackRuns(approved), false);
     assert.equal(jackRuns(sample), true);
+  });
+
+  test("a real owner's Needs you turns on with their first live account, never on the sample", () => {
+    assert.equal(jackWorksFor(approved, []), false);
+    assert.equal(jackWorksFor(approved, ['gmail']), true);
+    assert.equal(jackWorksFor(sample, ['gmail']), false);
   });
 });
 

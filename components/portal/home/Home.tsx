@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { usePortal } from '@/lib/portal/store';
 import { tr, useLang } from '@/lib/portal/lang';
 import { isPlanApproved } from '@/lib/portal/admin';
-import { jackRuns } from '@/lib/portal/access';
+import { jackRuns, jackWorksFor } from '@/lib/portal/access';
+import { useJackWork } from '@/lib/portal/jackWork';
 import { Icon } from '../Icon';
 import { Button, Row, Section, useToast } from '../ui';
+import { LiveNeedsYou } from './LiveNeedsYou';
 import { NeedsYou } from './NeedsYou';
 import { PauseCard } from './PauseCard';
 import { Timeline } from './Timeline';
@@ -24,6 +26,7 @@ export function Home() {
   const { state, setPaused } = usePortal();
   const toast = useToast();
   const { tx } = useLang();
+  const work = useJackWork(!state.demo);
   const now = new Date();
   const today = now.toDateString();
 
@@ -48,20 +51,34 @@ export function Home() {
   if (!jackRuns(state)) {
     const approved = isPlanApproved(state);
     const picked = state.connections.length;
+    const liveWaiting = work.items.filter((i) => i.status === 'waiting').length;
     const asked = state.connections.filter((c) => c.requestedAt || c.status === 'connected').length;
     return (
       <main className={`p-screen ${styles.home}`}>
         <header className={`p-page-header ${styles.rise}`} style={rise(0)}>
           <h1 className="p-title">{greeting(now.getHours())}{name ? `, ${name}` : ''}</h1>
-          <p className="p-body-2">{approved ? tx('Keani approved your plan.', 'Keani aprobó tu plan.') : tx('Keani is setting you up.', 'Keani te está preparando.')}</p>
+          <p className="p-body-2">
+            {jackWorksFor(state, work.live)
+              ? liveWaiting === 0 ? tx('Nothing needs you right now.', 'Nada te necesita ahora mismo.') : tx(`${plural(liveWaiting, 'thing needs', 'things need')} you.`, `${plural(liveWaiting, 'cosa te necesita', 'cosas te necesitan')}.`)
+              : approved ? tx('Keani approved your plan.', 'Keani aprobó tu plan.') : tx('Keani is setting you up.', 'Keani te está preparando.')}
+          </p>
         </header>
         <p className={`${styles.sample} ${styles.rise}`} style={rise(1)} role="note">
-          {approved
+          {jackWorksFor(state, work.live)
+            ? tx('Jack is working in your email. Anything he writes waits here for your OK.', 'Jack está trabajando en tu correo. Todo lo que escribe espera aquí tu OK.')
+            : approved
             ? tx('Next, Keani connects your accounts with you on a setup call. Jack starts after that.', 'Ahora Keani conecta tus cuentas contigo en una llamada. Jack empieza después.')
             : state.onboarding.done
               ? tx('Your plan is with Keani, who’ll reach out within a day. The free tools are yours to use meanwhile.', 'Keani tiene tu plan y te contacta en menos de un día. Mientras, las herramientas gratis son tuyas.')
               : tx('A few quick questions tell Keani what you need Jack for.', 'Unas preguntas rápidas le dicen a Keani para qué necesitas a Jack.')}
         </p>
+        {jackWorksFor(state, work.live) && (
+          <div className={styles.rise} style={rise(2)}>
+            <Section title={tx('Needs you', 'Te necesita')}>
+              <LiveNeedsYou items={work.items} act={work.act} />
+            </Section>
+          </div>
+        )}
         <div className={`p-list ${styles.rise}`} style={rise(2)}>
           {!state.onboarding.done && <Row title={tx('Answer the setup questions', 'Responde las preguntas')} chevron href="/portal/welcome" />}
           {approved && (

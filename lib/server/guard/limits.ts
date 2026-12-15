@@ -30,10 +30,9 @@ export const CAPS: Record<PaidFeature, Caps> = {
  */
 export const EMERGENCY_DAILY_USD = 40;
 
-// Sonnet 5.5 list prices in dollars per million tokens. PLACEHOLDERS: these must match
-// https://www.anthropic.com/pricing before the numbers in paid_usage can be trusted.
-export const INPUT_USD_PER_MTOK = 3;
-export const OUTPUT_USD_PER_MTOK = 15;
+// Sonnet 5.5 list prices in dollars per million tokens (checked 2026-12-14 against Anthropic's model table).
+export const INPUT_USD_PER_MTOK = 2;
+export const OUTPUT_USD_PER_MTOK = 10;
 // Prompt caching: writes cost more than plain input, reads far less.
 export const CACHE_WRITE_USD_PER_MTOK = INPUT_USD_PER_MTOK * 1.25;
 export const CACHE_READ_USD_PER_MTOK = INPUT_USD_PER_MTOK * 0.1;
