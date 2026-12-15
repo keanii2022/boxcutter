@@ -232,7 +232,8 @@ export function signupEmail(kind: SignupEmailKind, lang: EmailLang, firstName: s
     ? 'Te llega esto porque creaste una cuenta en boxcuttersf.com.'
     : 'You’re getting this because you made an account at boxcuttersf.com.';
   const stop = es ? 'Dejar de recibir estos correos' : 'Stop these emails';
-  const where = 'BoxCutter · San Francisco, CA';
+  // Marketing mail needs a real postal address. It lives in a Vercel setting, not this public repo.
+  const where = `BoxCutter · ${process.env.MAILING_ADDRESS?.trim() || 'San Francisco, CA'}`;
   const buttonFirst = kind === 'welcome';
 
   const listText = copy.list
