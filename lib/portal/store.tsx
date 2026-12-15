@@ -1,12 +1,14 @@
 'use client';
 
-// One small store for the whole portal, kept in localStorage until real accounts exist.
+// One small store for the whole portal, kept in localStorage. A signed-in owner's copy also syncs to
+// Supabase (lib/portal/cloud.ts), so localStorage is the offline cache; the sample business stays local.
 // Screens read with usePortal() and change things with update(); helpers below cover the common moves
 // so every screen logs history and activity the same way.
 import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { DEMO_EMAIL, demoState, signedOutState } from './seed';
 import { both, useLang, type Txt } from './lang';
 import { demoDesk } from './desk';
+import { connectCloud, type Cloud } from './cloud';
 import type { Activity, HistoryEvent, PortalState } from './types';
 
 const STORAGE_KEY = 'bc-portal-v1';
@@ -24,6 +26,8 @@ interface PortalApi {
   logActivity: (kind: Activity['kind'], text: Txt) => void;
   setPaused: (paused: boolean) => void;
   resetDemo: () => void;
+  /** Saves to and pulls from the server now (if signed in) and returns the up-to-date state. */
+  syncNow: () => Promise<PortalState>;
 }
 
 const PortalContext = createContext<PortalApi | null>(null);
@@ -48,6 +52,8 @@ interface Store {
   getSnapshot: () => PortalState;
   commit: (change: (s: PortalState) => PortalState) => void;
   seed: () => PortalState;
+  /** Only the portal's own key syncs; the public /tools save never leaves the browser. */
+  cloud: Cloud | null;
 }
 
 // One store per storage key, module-level so every screen under a provider shares one copy, and the portal
@@ -59,14 +65,20 @@ function storeFor(key: string, seed: () => PortalState): Store {
   let current: PortalState | null = null;
   const listeners = new Set<() => void>();
   const getSnapshot = () => (current ??= load(key, seed));
+  const replace = (next: PortalState) => {
+    current = next;
+    try { localStorage.setItem(key, JSON.stringify(current)); } catch {}
+    listeners.forEach((listener) => listener());
+  };
+  const cloud = key === STORAGE_KEY ? connectCloud({ getSnapshot, replace }) : null;
   store = {
     seed,
     getSnapshot,
+    cloud,
     subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
     commit: (change) => {
-      current = change(getSnapshot());
-      try { localStorage.setItem(key, JSON.stringify(current)); } catch {}
-      listeners.forEach((listener) => listener());
+      replace(change(getSnapshot()));
+      cloud?.changed();
     },
   };
   stores.set(key, store);
@@ -80,10 +92,12 @@ export function PortalProvider({ children, storageKey = STORAGE_KEY, seed = sign
   storageKey?: string;
   seed?: () => PortalState;
 }) {
-  const { subscribe, getSnapshot, commit } = storeFor(storageKey, seed);
+  const { subscribe, getSnapshot, commit, cloud } = storeFor(storageKey, seed);
   const state = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const { lang } = useLang();
   const seededLang = useRef(lang);
+
+  useEffect(() => cloud?.start(), [cloud]);
 
   // The sample business is written in both languages: switching language reseeds it so every customer
   // message and draft reads in the new one. A real owner's own data stays as they wrote it.
@@ -108,8 +122,12 @@ export function PortalProvider({ children, storageKey = STORAGE_KEY, seed = sign
           history: [{ id: newId(), at: nowIso(), who: 'you', text: paused ? both('Paused Jack', 'Pausó a Jack') : both('Resumed Jack', 'Reanudó a Jack') }, ...s.history],
         })),
       resetDemo: () => commit((s) => ({ ...demoState(), planRequest: s.planRequest })),
+      syncNow: async () => {
+        await cloud?.syncNow();
+        return getSnapshot();
+      },
     };
-  }, [state, commit]);
+  }, [state, commit, cloud, getSnapshot]);
 
   // A blank first frame instead of a flash of demo data the visitor's saved state would replace.
   if (!api) return <div className="p-boot" aria-hidden="true" />;

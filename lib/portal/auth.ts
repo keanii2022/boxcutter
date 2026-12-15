@@ -12,12 +12,14 @@ const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT
 export const realSignIn = Boolean(url && key);
 
 let client: SupabaseClient | null = null;
-export function auth() {
+/** The one browser client: sign-in and the saved portal (lib/portal/cloud.ts) share its session. */
+export function supabase() {
   if (!realSignIn) throw new Error('Supabase keys are not set');
   // The browser client finishes Google's return on its own: it trades the ?code= in the URL for a session.
   client ??= createBrowserClient(url!, key!);
-  return client.auth;
+  return client;
 }
+export const auth = () => supabase().auth;
 
 export function signedInAs(user: User) {
   const meta = user.user_metadata ?? {};

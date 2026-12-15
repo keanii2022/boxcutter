@@ -21,7 +21,7 @@ import styles from './Account.module.css';
 type OpenSheet = 'morning' | 'billing' | 'notifications' | null;
 
 export function Account() {
-  const { state, update, resetDemo } = usePortal();
+  const { state, update, resetDemo, syncNow } = usePortal();
   const toast = useToast();
   const router = useRouter();
   const { lang, setLang, tx } = useLang();
@@ -104,7 +104,12 @@ export function Account() {
             {confirmReset ? tx('Tap again to wipe the demo', 'Toca otra vez para borrar la demo') : tx('Reset demo', 'Reiniciar demo')}
           </Button>
         )}
-        <Button variant="ghost" block icon="logout" onClick={() => { if (realSignIn) void auth().signOut(); update((s) => ({ ...s, signedOut: true })); router.push('/portal/sign-in'); }}>
+        <Button variant="ghost" block icon="logout" onClick={async () => {
+          // Last changes go up first: signed out, this phone can't save them anymore.
+          if (realSignIn) { await syncNow(); void auth().signOut(); }
+          update((s) => ({ ...s, signedOut: true }));
+          router.push('/portal/sign-in');
+        }}>
           {tx('Sign out', 'Cerrar sesión')}
         </Button>
       </div>

@@ -35,7 +35,7 @@ function GMark() {
 export function SignIn() {
   const router = useRouter();
   const toast = useToast();
-  const { state, update } = usePortal();
+  const { state, update, syncNow } = usePortal();
   const { tx, txt } = useLang();
   const [installed] = useState(inApp);
   // The sample business opens from a ?demo link in any browser; everyone else signs in inside the app.
@@ -88,20 +88,22 @@ export function SignIn() {
 
   // A returning owner picks up where they were; anyone new starts the welcome steps.
   // The sign-in is the same either way, so there is no separate "sign up".
-  const enter = (signedInEmail: string, firstName = '') => {
+  const enter = async (signedInEmail: string, firstName = '') => {
     if (realSignIn) void startSignupEmails();
     const same = state.user?.email.toLowerCase() === signedInEmail.toLowerCase();
     if (same) {
       update((s) => ({ ...s, signedOut: false }));
-      router.push(state.onboarding.done ? '/portal' : '/portal/welcome');
-      return;
+    } else {
+      // Keep an invite link's gift through sign-in.
+      update((s) => {
+        const fresh = freshClient(signedInEmail);
+        return carryToolsInto({ ...fresh, user: { ...fresh.user!, firstName }, invite: s.invite });
+      });
     }
-    // Keep an invite link's gift through sign-in.
-    update((s) => {
-      const fresh = freshClient(signedInEmail);
-      return carryToolsInto({ ...fresh, user: { ...fresh.user!, firstName }, invite: s.invite });
-    });
-    router.push('/portal/welcome');
+    // On a new phone or a cleared browser their saved portal comes down from the server before choosing
+    // between home and the welcome steps.
+    const synced = await syncNow();
+    router.push(synced.onboarding.done ? '/portal' : '/portal/welcome');
   };
 
   // Coming back from Google: the client has already traded the code in the URL for a session.
@@ -123,7 +125,7 @@ export function SignIn() {
       },
       onSession: (session) => {
         const who = signedInAs(session.user);
-        enter(who.email, who.firstName);
+        void enter(who.email, who.firstName);
       },
       onFail: () => {
         setGoogleBusy(false);
