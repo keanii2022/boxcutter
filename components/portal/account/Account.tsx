@@ -15,6 +15,7 @@ import { freeUntil, longDate } from './dates';
 import { levels } from '@/lib/portal/levels';
 import { DEMO_EMAIL } from '@/lib/portal/seed';
 import { auth, realSignIn } from '@/lib/portal/auth';
+import { isPortalAdmin } from '@/lib/portal/adminCloud';
 import { useLang } from '@/lib/portal/lang';
 import styles from './Account.module.css';
 
@@ -35,6 +36,14 @@ export function Account() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [sounds, setSounds] = useState(true);
   const [music, setMusic] = useState(true);
+  // The home-screen app has no address bar, so Keani reaches the admin view from here.
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    if (isDemo) return;
+    let live = true;
+    isPortalAdmin().then((yes) => live && setAdmin(yes), () => {});
+    return () => { live = false; };
+  }, [isDemo]);
   useEffect(() => {
     // Saved on this phone only, so read after mount; the server renders the defaults.
     const id = window.requestAnimationFrame(() => { setSounds(soundOn()); setMusic(ambientOn()); });
@@ -69,6 +78,7 @@ export function Account() {
 
       <Section title={tx('Settings', 'Ajustes')}>
         <div className="p-list">
+          {admin && <Row icon="shield" title={tx('Keani’s view: clients', 'Vista de Keani: clientes')} href="/portal/admin" />}
           <Row icon="shield" title={tx('What Jack can do', 'Lo que Jack puede hacer')} sub={`${tx('Level', 'Nivel')} ${state.level} · ${levels()[state.level - 1].name}`} href="/portal/permissions" />
           <Row icon="plug" title={tx('Connected accounts', 'Cuentas conectadas')} href="/portal/connect" end={state.connections.length ? tx(`${connected} of ${state.connections.length}`, `${connected} de ${state.connections.length}`) : tx('None yet', 'Ninguna aún')} />
           <Row icon="sun" title={tx('Morning check-in', 'Resumen de la mañana')} onClick={() => setSheet('morning')} end={morningLabel(state.onboarding.morningAt)} chevron />

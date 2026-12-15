@@ -7,7 +7,7 @@ import { createSyncQueue, syncOnce, type Remote, type SyncMeta } from './sync';
 import type { PortalState } from './types';
 
 const META_KEY = 'bc-portal-sync-v1';
-const TABLE = 'portal_state';
+export const TABLE = 'portal_state';
 const SAVE_AFTER_MS = 1500;
 const RETRY_AFTER_MS = 20_000;
 
@@ -19,7 +19,7 @@ class MissingTable extends Error {}
 const fail = (error: { code?: string; message: string }) =>
   MISSING_TABLE.has(error.code ?? '') ? new MissingTable(error.message) : new Error(error.message);
 
-const remote: Remote = {
+export const remote: Remote = {
   async pull(userId) {
     const { data, error } = await supabase().from(TABLE).select('state, rev').eq('user_id', userId).maybeSingle();
     if (error) throw fail(error);

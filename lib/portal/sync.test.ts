@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canSync, createSyncQueue, forServer, merge3, mergeFirst, mergeStates, same, syncOnce, type Remote, type Row, type SyncDeps, type SyncMeta } from './sync.ts';
+import { canSync, changeRemote, createSyncQueue, forServer, merge3, mergeFirst, mergeStates, same, syncOnce, type Remote, type Row, type SyncDeps, type SyncMeta } from './sync.ts';
 import type { Draft, HistoryEvent, PortalState } from './types.ts';
 
 const EMAIL = 'owner@plumbing.example';
@@ -317,6 +317,52 @@ describe('sync engine', () => {
     assert.equal(a.state.level, 2);
     assert.equal(a.meta?.userId, UID);
     assert.equal(a.meta?.rev, 1);
+  });
+});
+
+describe('Keani’s admin view saving to a client', () => {
+  const approve = (s: PortalState): PortalState => ({ ...s, planApprovedAt: '2026-12-14T10:00:00.000Z', history: [event('approved'), ...s.history] });
+
+  test('a change lands on the server and the owner’s phone picks it up, keeping its own edits', async () => {
+    const server = new FakeServer();
+    const ana = phone(server, owner());
+    await ana.sync();
+    ana.edit((s) => ({ ...s, paused: true }));
+
+    const row = await changeRemote(server, UID, approve);
+    assert.equal(row.state.planApprovedAt, '2026-12-14T10:00:00.000Z');
+    assert.equal(row.rev, 2);
+
+    await ana.sync();
+    assert.equal(ana.state.planApprovedAt, '2026-12-14T10:00:00.000Z');
+    assert.deepEqual(ana.state.history.map((e) => e.id), ['approved']);
+    assert.equal(ana.state.paused, true);
+    assert.equal(server.rows.get(UID)?.state.paused, true);
+  });
+
+  test('the owner saving at the same moment: the change is made again on their newer copy', async () => {
+    const server = new FakeServer();
+    server.write(owner());
+    server.beforeNextPush = () => server.write(owner({ drafts: [draft('d1')] }));
+    const row = await changeRemote(server, UID, approve);
+    assert.equal(row.state.planApprovedAt, '2026-12-14T10:00:00.000Z');
+    assert.deepEqual(row.state.drafts.map((d) => d.id), ['d1']);
+    assert.equal(server.pushes, 2);
+  });
+
+  test('nothing changed: nothing is sent', async () => {
+    const server = new FakeServer();
+    server.write(owner());
+    await changeRemote(server, UID, (s) => s);
+    assert.equal(server.pushes, 0);
+  });
+
+  test('no saved portal, or one from a newer version: stops without writing', async () => {
+    const server = new FakeServer();
+    await assert.rejects(changeRemote(server, UID, approve));
+    server.rows.set(UID, { state: { ...owner(), version: 2 } as unknown as PortalState, rev: 1 });
+    await assert.rejects(changeRemote(server, UID, approve));
+    assert.equal(server.pushes, 0);
   });
 });
 

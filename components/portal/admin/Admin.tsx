@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../Icon';
 import { Button, PageHeader, Row, Section, useToast } from '../ui';
-import { newId, nowIso, usePortal } from '@/lib/portal/store';
+import { newId, nowIso, PortalScope, usePortal } from '@/lib/portal/store';
+import { isPortalAdmin, listClientPortals, saveClientPortal, type ClientPortal } from '@/lib/portal/adminCloud';
 import { localeOf, useLang } from '@/lib/portal/lang';
 import { accountInfo, taskInfo } from '@/lib/portal/catalog';
 import { accountStatuses, approvePlan, awaitsPlanReview, canOpenAdmin, isPlanApproved } from '@/lib/portal/admin';
-import type { HistoryEvent } from '@/lib/portal/types';
+import type { HistoryEvent, PortalState } from '@/lib/portal/types';
 import { AdminTasks } from './AdminTasks';
 import { AdminRequests } from './AdminRequests';
 import s from './Admin.module.css';
@@ -18,22 +19,107 @@ const dateLabel = (iso: string) =>
   new Date(iso).toLocaleDateString(localeOf(), { month: 'short', day: 'numeric' }) + ', ' +
   new Date(iso).toLocaleTimeString(localeOf(), { hour: 'numeric', minute: '2-digit' });
 
-/** Keani's view of the client on this phone. Not linked from any client screen. */
+/**
+ * Keani's view of a client. Signed in as an admin (Supabase portal_admins), it lists every real owner and
+ * saves to their portal on the server. The sample business, or `?admin` locally, shows this phone's own data.
+ * Not linked from any client screen.
+ */
 export function Admin() {
   const { state } = usePortal();
   const router = useRouter();
   // The portal renders only in the browser (the store has no server copy), so location is there on first render.
-  const [allowed] = useState(() =>
+  const [thisPhone] = useState(() =>
     canOpenAdmin({ demo: Boolean(state.demo), production: process.env.NODE_ENV === 'production', adminParam: new URLSearchParams(location.search).has('admin') }),
   );
+  const [admin, setAdmin] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!allowed) router.replace('/portal');
-  }, [allowed, router]);
-  if (!allowed) return <div className="p-boot" aria-hidden="true" />;
-  return <AdminView />;
+    if (thisPhone) return;
+    let live = true;
+    isPortalAdmin().then((yes) => live && setAdmin(yes), () => live && setAdmin(false));
+    return () => { live = false; };
+  }, [thisPhone]);
+  useEffect(() => {
+    if (admin === false) router.replace('/portal');
+  }, [admin, router]);
+  if (thisPhone) return <AdminView />;
+  if (admin) return <Clients />;
+  return <div className="p-boot" aria-hidden="true" />;
 }
 
-function AdminView() {
+const clientName = (st: PortalState) => st.user?.business || st.user?.firstName || st.user?.email || '';
+
+function Clients() {
+  const { tx } = useLang();
+  const toast = useToast();
+  const [clients, setClients] = useState<ClientPortal[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    listClientPortals().then((list) => { setClients(list); setFailed(false); }, () => setFailed(true));
+  }, []);
+  useEffect(load, [load]);
+
+  const put = useCallback((userId: string, change: (client: ClientPortal) => Partial<ClientPortal>) =>
+    setClients((list) => list?.map((c) => (c.userId === userId ? { ...c, ...change(c) } : c)) ?? list), []);
+
+  // Shows the change at once, then saves it on the server against the newest copy of their portal.
+  const update = useCallback((change: (st: PortalState) => PortalState) => {
+    if (!openId) return;
+    put(openId, (c) => ({ state: change(c.state) }));
+    saveClientPortal(openId, change).then(
+      (row) => put(openId, () => row),
+      () => {
+        toast(tx('Didn’t save. Check the connection and try again.', 'No se guardó. Revisa la conexión e inténtalo otra vez.'));
+        load();
+      },
+    );
+  }, [openId, put, toast, tx, load]);
+
+  const open = clients?.find((c) => c.userId === openId);
+  if (open) {
+    return (
+      <PortalScope state={open.state} update={update}>
+        <AdminView onBack={() => { setOpenId(null); load(); }} />
+      </PortalScope>
+    );
+  }
+
+  return (
+    <main className="p-screen">
+      <Link href="/portal" className="p-back">
+        <Icon name="arrowLeft" size={18} />{tx('Your home', 'Tu inicio')}
+      </Link>
+      <PageHeader eyebrow={tx('Keani’s view', 'Vista de Keani')} title={tx('Clients', 'Clientes')} />
+      {failed ? (
+        <p className={s.quiet}>{tx('Couldn’t load clients. Check the connection.', 'No se pudieron cargar los clientes. Revisa la conexión.')}</p>
+      ) : !clients ? (
+        <p className={s.quiet}>{tx('Loading…', 'Cargando…')}</p>
+      ) : clients.length === 0 ? (
+        <p className={s.quiet}>{tx('No one has signed up yet.', 'Todavía no se ha registrado nadie.')}</p>
+      ) : (
+        <div className="p-list">
+          {clients.map((c) => (
+            <Row
+              key={c.userId}
+              title={clientName(c.state) || tx('No name yet', 'Sin nombre todavía')}
+              sub={c.state.user?.email}
+              chevron
+              onClick={() => setOpenId(c.userId)}
+              end={
+                awaitsPlanReview(c.state) ? <span className="p-badge">{tx('Needs review', 'Por revisar')}</span>
+                  : !c.state.onboarding.done ? <span className="p-badge p-badge--quiet">{tx('Setting up', 'Configurando')}</span>
+                  : <span className="p-badge p-badge--green">{tx('Approved', 'Aprobado')}</span>
+              }
+            />
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}
+
+function AdminView({ onBack }: { onBack?: () => void }) {
   const { state } = usePortal();
   const { tx } = useLang();
   const user = state.user;
@@ -42,9 +128,15 @@ function AdminView() {
 
   return (
     <main className="p-screen">
-      <Link href="/portal" className="p-back">
-        <Icon name="arrowLeft" size={18} />{tx('Their home', 'Su inicio')}
-      </Link>
+      {onBack ? (
+        <button type="button" className="p-back" onClick={onBack}>
+          <Icon name="arrowLeft" size={18} />{tx('All clients', 'Todos los clientes')}
+        </button>
+      ) : (
+        <Link href="/portal" className="p-back">
+          <Icon name="arrowLeft" size={18} />{tx('Their home', 'Su inicio')}
+        </Link>
+      )}
       <PageHeader
         eyebrow={tx('Keani’s view', 'Vista de Keani')}
         title={user?.business || user?.firstName || tx('No client yet', 'Todavía no hay cliente')}

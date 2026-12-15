@@ -225,6 +225,23 @@ export async function syncOnce(deps: SyncDeps): Promise<SyncOutcome> {
 }
 
 /** Runs syncs one at a time; asking while one runs queues exactly one more. */
+/**
+ * Keani's admin view changes a client's saved portal on the server: pull, change, save on that rev, and
+ * after a lost race pull and change again. The client's phone merges it in on its next sync.
+ */
+export async function changeRemote(remote: Remote, userId: string, change: (state: PortalState) => PortalState): Promise<Row> {
+  for (let tries = 0; tries < MAX_TRIES; tries++) {
+    const row = await remote.pull(userId);
+    if (!row) throw new Error('This owner has no saved portal');
+    if (row.state?.version !== 1) throw new Error('Saved by a newer portal');
+    const next = change(row.state);
+    if (same(next, row.state)) return row;
+    const pushed = await remote.push(userId, next, row.rev);
+    if (pushed.ok) return { state: next, rev: pushed.rev };
+  }
+  throw new Error('Kept losing the race to the owner’s phone');
+}
+
 export function createSyncQueue(run: () => Promise<SyncOutcome>) {
   let running: Promise<SyncOutcome> | null = null;
   let queued: Promise<SyncOutcome> | null = null;

@@ -87,6 +87,30 @@ function storeFor(key: string, seed: () => PortalState): Store {
 // The server has no saved state, so it renders the blank boot frame and the browser fills it in.
 const getServerSnapshot = () => null;
 
+function apiFor(state: PortalState, commit: PortalApi['update'], syncNow: PortalApi['syncNow']): PortalApi {
+  return {
+    state,
+    update: commit,
+    logHistory: (who, text) => commit((s) => ({ ...s, history: [{ id: newId(), at: nowIso(), who, text }, ...s.history] })),
+    logActivity: (kind, text) => commit((s) => ({ ...s, activity: [{ id: newId(), at: nowIso(), kind, text }, ...s.activity] })),
+    setPaused: (paused) =>
+      commit((s) => ({
+        ...s,
+        paused,
+        activity: [{ id: newId(), at: nowIso(), kind: 'paused', text: paused ? both('You paused Jack. Nothing goes out until you resume.', 'Pausaste a Jack. No sale nada hasta que lo reanudes.') : both('You resumed Jack.', 'Reanudaste a Jack.') }, ...s.activity],
+        history: [{ id: newId(), at: nowIso(), who: 'you', text: paused ? both('Paused Jack', 'Pausó a Jack') : both('Resumed Jack', 'Reanudó a Jack') }, ...s.history],
+      })),
+    resetDemo: () => commit((s) => ({ ...demoState(), planRequest: s.planRequest })),
+    syncNow,
+  };
+}
+
+/** Another owner's saved portal under the usual screens (Keani's admin view); `update` decides where changes go. */
+export function PortalScope({ state, update, children }: { state: PortalState; update: PortalApi['update']; children: ReactNode }) {
+  const api = useMemo(() => apiFor(state, update, async () => state), [state, update]);
+  return <PortalContext.Provider value={api}>{children}</PortalContext.Provider>;
+}
+
 export function PortalProvider({ children, storageKey = STORAGE_KEY, seed = signedOutState }: {
   children: ReactNode;
   storageKey?: string;
@@ -109,24 +133,10 @@ export function PortalProvider({ children, storageKey = STORAGE_KEY, seed = sign
 
   const api = useMemo<PortalApi | null>(() => {
     if (!state) return null;
-    return {
-      state,
-      update: commit,
-      logHistory: (who, text) => commit((s) => ({ ...s, history: [{ id: newId(), at: nowIso(), who, text }, ...s.history] })),
-      logActivity: (kind, text) => commit((s) => ({ ...s, activity: [{ id: newId(), at: nowIso(), kind, text }, ...s.activity] })),
-      setPaused: (paused) =>
-        commit((s) => ({
-          ...s,
-          paused,
-          activity: [{ id: newId(), at: nowIso(), kind: 'paused', text: paused ? both('You paused Jack. Nothing goes out until you resume.', 'Pausaste a Jack. No sale nada hasta que lo reanudes.') : both('You resumed Jack.', 'Reanudaste a Jack.') }, ...s.activity],
-          history: [{ id: newId(), at: nowIso(), who: 'you', text: paused ? both('Paused Jack', 'Pausó a Jack') : both('Resumed Jack', 'Reanudó a Jack') }, ...s.history],
-        })),
-      resetDemo: () => commit((s) => ({ ...demoState(), planRequest: s.planRequest })),
-      syncNow: async () => {
-        await cloud?.syncNow();
-        return getSnapshot();
-      },
-    };
+    return apiFor(state, commit, async () => {
+      await cloud?.syncNow();
+      return getSnapshot();
+    });
   }, [state, commit, cloud, getSnapshot]);
 
   // A blank first frame instead of a flash of demo data the visitor's saved state would replace.
