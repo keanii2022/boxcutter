@@ -5,13 +5,13 @@ export const DRAFT_MAX_TOKENS = 1000;
 
 export function draftSystem(request: DraftRequest) {
   const language = request.language === 'es' ? 'Spanish' : 'the same language the customer wrote in (English if unsure)';
-  const times = request.message.openTimes ?? [];
-  // The times are matched word for word at send time to hold them on the calendar, so they must be copied exactly.
-  const offer = times.length
+  const slots = request.message.openSlots ?? [];
+  // The times are looked for in the sent reply to hold them on the calendar, so copying them as written keeps that reliable.
+  const offer = slots.length
     ? [
       'These times are open on the owner\'s calendar:',
-      ...times.map((t) => `- ${t}`),
-      'If the customer wants to book, visit or meet, offer them, copied exactly as written, and ask which one works. Offer no other times. If they are not asking about a time, leave these out.',
+      ...slots.map((s) => (request.language === 'es' ? `- ${s.labels.es}` : `- ${s.labels.en} (in Spanish: ${s.labels.es})`)),
+      'If the customer wants to book, visit or meet, offer them, copied exactly as written in the language of your reply, and ask which one works. Offer no other times. If they are not asking about a time, leave these out.',
     ]
     : [];
   return [

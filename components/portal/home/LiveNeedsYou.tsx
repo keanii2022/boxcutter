@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { JackItem } from '@/lib/jackWork/types';
+import type { JackItem, SlotHold } from '@/lib/jackWork/types';
 import type { JackWorkAction, JackWorkResult } from '@/lib/portal/jackWork';
 import type { Draft } from '@/lib/portal/types';
 import { useLang } from '@/lib/portal/lang';
@@ -68,6 +68,13 @@ export function LiveNeedsYou({ items, act }: { items: JackItem[]; act: (action: 
     toast(result.item.note ?? tx('Approved. Goes out in 5 minutes.', 'Aprobado. Sale en 5 minutos.'), { label: tx('Cancel', 'Cancelar'), run: () => { void cancel(result.item); } });
   };
 
+  const holdNote = ({ outcome, labels: { en, es } }: SlotHold) =>
+    outcome === 'held'
+      ? tx(`Held ${en} on your calendar.`, `Aparté ${es} en tu calendario.`)
+      : outcome === 'taken'
+        ? tx(`${en} got booked before I could hold it.`, `${es} ya estaba ocupado cuando fui a apartarlo.`)
+        : tx(`Couldn’t hold ${en}. Add it yourself.`, `No pude apartar ${es}. Agrégalo tú.`);
+
   const closeEdit = useCallback(() => setEditing(null), []);
   const saveEdit = async () => {
     if (!editing) return;
@@ -115,7 +122,7 @@ export function LiveNeedsYou({ items, act }: { items: JackItem[]; act: (action: 
               key={item.id}
               icon={item.status === 'sent' ? 'send' : 'alert'}
               title={item.status === 'sent' ? tx(`Sent to ${item.toName}`, `Enviado a ${item.toName}`) : tx(`Stopped: to ${item.toName}`, `Detenido: para ${item.toName}`)}
-              sub={item.status === 'sent' ? clock(item.sentAt) : item.note ?? ''}
+              sub={item.status === 'sent' ? [clock(item.sentAt), ...(item.holds ?? []).map(holdNote)].join(' · ') : item.note ?? ''}
             />
           ))}
         </div>

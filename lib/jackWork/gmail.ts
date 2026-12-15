@@ -1,5 +1,5 @@
-import { CALENDAR_SCOPES, calendarApi, holdOffered, offerTimes } from './calendar.ts';
-import type { Channel, Inbound, InboundKind, JackItem, Owner } from './types.ts';
+import { CALENDAR_SCOPES, calendarApi, candidateSlots, holdOffered, offerTimes } from './calendar.ts';
+import type { Channel, Inbound, InboundKind, JackItem, OfferedSlot, Owner, SlotHold } from './types.ts';
 
 // Gmail through Google's REST API with plain fetch: two endpoints and a token refresh don't need Google's SDK.
 
@@ -304,10 +304,17 @@ export function gmailChannel(deps: GmailDeps): Channel {
     (await deps.calendar?.(ownerId)) ? calendarApi(async () => (await session(ownerId)).token, http) : null;
 
   // A calendar that can't be read just means a reply without times; the mail still gets drafted.
-  async function openTimes(owner: Owner): Promise<string[]> {
+  async function openSlots(owner: Owner): Promise<OfferedSlot[]> {
     const calendar = await calendarFor(owner.ownerId);
     if (!calendar) return [];
-    return offerTimes(calendar, { now: now(), timeZone: owner.config.quietHours.timeZone, language: owner.config.language }).catch(() => []);
+    return offerTimes(calendar, { now: now(), timeZone: owner.config.quietHours.timeZone }).catch(() => []);
+  }
+
+  async function holdTimes(owner: Owner, item: JackItem): Promise<SlotHold[]> {
+    const timeZone = owner.config.quietHours.timeZone;
+    const calendar = await calendarFor(owner.ownerId).catch(() => null);
+    const slots = item.offered ?? (calendar ? candidateSlots(item.createdAt, timeZone) : []);
+    return holdOffered(calendar, { slots, body: item.body, now: now(), timeZone, language: owner.config.language, who: item.toName });
   }
 
   return {
@@ -328,8 +335,8 @@ export function gmailChannel(deps: GmailDeps): Channel {
           : { id, channel: 'gmail', from: '', fromName: '', subject: '', body: '', at: Number(message.internalDate) || 0, kind: 'other' });
       }
       if (!out.some((m) => m.kind !== 'other')) return out;
-      const times = await openTimes(owner);
-      return times.length ? out.map((m) => (m.kind === 'other' ? m : { ...m, openTimes: times })) : out;
+      const slots = await openSlots(owner);
+      return slots.length ? out.map((m) => (m.kind === 'other' ? m : { ...m, openSlots: slots })) : out;
     },
     async send(owner: Owner, item: JackItem) {
       const { email } = await session(owner.ownerId);
@@ -350,13 +357,7 @@ export function gmailChannel(deps: GmailDeps): Channel {
       });
 
       // Mail is out, so a failed hold must not throw: the tick would put the reply back and send it twice.
-      const calendar = await calendarFor(owner.ownerId).catch(() => null);
-      if (calendar) {
-        await holdOffered(calendar, {
-          body: item.body, draftedAt: item.createdAt, now: now(), who: item.toName,
-          timeZone: owner.config.quietHours.timeZone, language: owner.config.language,
-        }).catch(() => {});
-      }
+      return { holds: await holdTimes(owner, item).catch(() => []) };
     },
   };
 }

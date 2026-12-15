@@ -1,5 +1,7 @@
 // Google Calendar through its REST API with plain fetch, on the same Google sign-in as Gmail.
 
+import type { OfferedSlot, SlotHold } from './types.ts';
+
 const CALENDAR = 'https://www.googleapis.com/calendar/v3';
 
 /** See when the owner is busy (not what the events are), and add holds to calendars they own. */
@@ -103,26 +105,81 @@ export function openSlots(opts: SlotOptions & { busy: Span[]; count?: number }):
   return picks;
 }
 
-/** How a time reads in the reply. Built by hand, not by Intl's full format, so the text is stable to match later. */
-export function slotLabel(start: number, timeZone: string, language: 'en' | 'es') {
+type Language = 'en' | 'es';
+
+function labelParts(start: number, timeZone: string, language: Language) {
   const locale = language === 'es' ? 'es' : 'en-US';
   const name = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone, ...opts }).format(start);
   const w = wallClock(start, timeZone);
   const hour = w.hour % 12 || 12;
-  const time = `${hour}:${String(w.minute).padStart(2, '0')}`;
+  const clock = `${hour}:${String(w.minute).padStart(2, '0')}`;
   return language === 'es'
-    ? `${name({ weekday: 'long' })} ${w.day} de ${name({ month: 'long' })} ${hour === 1 ? 'a la' : 'a las'} ${time} ${w.hour < 12 ? 'a.m.' : 'p.m.'}`
-    : `${name({ weekday: 'long' })}, ${name({ month: 'long' })} ${w.day} at ${time} ${w.hour < 12 ? 'AM' : 'PM'}`;
+    ? { weekday: name({ weekday: 'long' }), date: `${w.day} de ${name({ month: 'long' })}`, time: `${clock} ${w.hour < 12 ? 'a.m.' : 'p.m.'}`, at: hour === 1 ? 'a la' : 'a las' }
+    : { weekday: name({ weekday: 'long' }), date: `${name({ month: 'long' })} ${w.day}`, time: `${clock} ${w.hour < 12 ? 'AM' : 'PM'}`, at: 'at' };
 }
 
-const normalize = (text: string) => text.toLowerCase().replace(/\s+/g, ' ');
+/** How a time reads in the reply. Built by hand, not by Intl's full format, so the text is stable to match later. */
+export function slotLabel(start: number, timeZone: string, language: Language) {
+  const p = labelParts(start, timeZone, language);
+  return language === 'es' ? `${p.weekday} ${p.date} ${p.at} ${p.time}` : `${p.weekday}, ${p.date} ${p.at} ${p.time}`;
+}
 
-/** The times a reply drafted at `draftedAt` offered and still offers, after any edits the owner made. */
-export function offeredIn(body: string, opts: SlotOptions & { draftedAt: number; language: 'en' | 'es' }): Span[] {
-  const text = normalize(body);
-  return workingSlots(opts.draftedAt, opts.timeZone, opts.hours ?? WORKING_HOURS, opts.slotMinutes ?? SLOT_MINUTES)
-    .filter((s) => s.start > opts.now && text.includes(normalize(slotLabel(s.start, opts.timeZone, opts.language))))
-    .map((s) => ({ start: s.start, end: s.end }));
+export const toOffered = (span: Span, timeZone: string): OfferedSlot => ({
+  start: span.start,
+  end: span.end,
+  labels: { en: slotLabel(span.start, timeZone, 'en'), es: slotLabel(span.start, timeZone, 'es') },
+});
+
+/**
+ * Text cut down to what says a time: no accents, case, punctuation, ":00", "at"/"a las", or space before am/pm.
+ * So "Wed, Dec 16 at 9 AM" style rewording and "a las 9:00 a.m." vs "9am" still compare equal. Padded with
+ * spaces so a match can't start or end inside a number.
+ */
+function plain(text: string) {
+  const cut = text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/\b([ap])\.\s?m\./g, '$1m')
+    .replace(/:00\b/g, '')
+    .replace(/[^a-z0-9:]+/g, ' ')
+    .replace(/\b(at|a las|a la|el)\b/g, ' ')
+    .replace(/(\d) (am|pm)\b/g, '$1$2')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return ` ${cut} `;
+}
+
+/** Every way a slot can be written that still pins it down: with or without the weekday, or weekday only when that's unambiguous. */
+function wordings(slot: OfferedSlot, weekdayIsUnique: boolean): string[] {
+  const out = [plain(slot.labels.en), plain(slot.labels.es)];
+  for (const language of ['en', 'es'] as const) {
+    const p = partsFromLabel(slot.labels[language], language);
+    if (!p) continue;
+    out.push(plain(`${p.date} ${p.time}`));
+    if (weekdayIsUnique) out.push(plain(`${p.weekday} ${p.time}`));
+  }
+  return out;
+}
+
+// Stored slots carry only their labels, so the weekday/date/time split is read back out of them.
+function partsFromLabel(label: string, language: Language) {
+  const m = language === 'es'
+    ? label.match(/^(\S+) (\d+ de \S+) a las? (.+)$/)
+    : label.match(/^([^,]+), (.+) at (.+)$/);
+  return m ? { weekday: m[1], date: m[2], time: m[3] } : null;
+}
+
+/** The offered slots the sent body still mentions, in either language. A slot the owner deleted while editing drops out. */
+export function stillOffered(body: string, slots: OfferedSlot[]): OfferedSlot[] {
+  const text = plain(body);
+  const weekdays = slots.map((s) => plain(s.labels.en).split(' ')[1]);
+  return slots.filter((slot, i) => {
+    const unique = weekdays.filter((w) => w === weekdays[i]).length === 1;
+    return wordings(slot, unique).some((w) => text.includes(w));
+  });
+}
+
+/** Items drafted before offered times were kept: every slot the draft could have offered, to look for in the body. */
+export function candidateSlots(draftedAt: number, timeZone: string, hours: WorkingHours = WORKING_HOURS, slotMinutes = SLOT_MINUTES): OfferedSlot[] {
+  return workingSlots(draftedAt, timeZone, hours, slotMinutes).map((s) => toOffered(s, timeZone));
 }
 
 // ---- The API ----
@@ -169,27 +226,46 @@ export function calendarApi(token: () => Promise<string>, http: typeof fetch = f
   };
 }
 
-/** Real open times on the owner's calendar, written the way the reply should say them. */
-export async function offerTimes(api: CalendarApi, opts: SlotOptions & { language: 'en' | 'es' }): Promise<string[]> {
+/** Real open times on the owner's calendar, with how each reads in English and Spanish. */
+export async function offerTimes(api: CalendarApi, opts: SlotOptions): Promise<OfferedSlot[]> {
   const hours = opts.hours ?? WORKING_HOURS;
   const all = workingSlots(opts.now, opts.timeZone, hours, opts.slotMinutes ?? SLOT_MINUTES);
   if (!all.length) return [];
   const busy = await api.busy(all[0].start, all[all.length - 1].end, opts.timeZone);
-  return openSlots({ ...opts, busy }).map((s) => slotLabel(s.start, opts.timeZone, opts.language));
+  return openSlots({ ...opts, busy }).map((s) => toOffered(s, opts.timeZone));
 }
 
 /**
- * Runs once the owner-approved reply has gone out: holds each time it offered that is still free right now.
- * A time someone else took during the outbox hold is skipped, not double-booked.
+ * Runs once the owner-approved reply has gone out: holds each offered time the body still mentions, if it's still free.
+ * A time someone else took during the outbox hold is reported, not double-booked. Never throws: the mail is
+ * already out, so every failure is reported per time instead. No api = the calendar couldn't be reached.
  */
-export async function holdOffered(api: CalendarApi, opts: SlotOptions & { body: string; draftedAt: number; language: 'en' | 'es'; who: string }): Promise<Span[]> {
-  const offered = offeredIn(opts.body, opts);
+export async function holdOffered(api: CalendarApi | null, opts: { slots: OfferedSlot[]; body: string; now: number; timeZone: string; language: Language; who: string }): Promise<SlotHold[]> {
+  const offered = stillOffered(opts.body, opts.slots).filter((s) => s.start > opts.now);
+  const failed = (slot: OfferedSlot): SlotHold => ({ ...slot, outcome: 'failed' });
   if (!offered.length) return [];
-  const busy = await api.busy(Math.min(...offered.map((s) => s.start)), Math.max(...offered.map((s) => s.end)), opts.timeZone);
-  const free = offered.filter((s) => !busy.some((b) => overlaps(s, b)));
+  if (!api) return offered.map(failed);
+  let busy: Span[];
+  try {
+    busy = await api.busy(Math.min(...offered.map((s) => s.start)), Math.max(...offered.map((s) => s.end)), opts.timeZone);
+  } catch {
+    return offered.map(failed);
+  }
   const event = opts.language === 'es'
     ? { title: `Apartado para ${opts.who}`, note: 'Se le ofreció por correo. Aún no confirma: bórralo si no lo toma.' }
     : { title: `Held for ${opts.who}`, note: "Offered by email. Not confirmed yet: delete this if they don't take it." };
-  for (const slot of free) await api.hold(slot, opts.timeZone, event);
-  return free;
+  const holds: SlotHold[] = [];
+  for (const slot of offered) {
+    if (busy.some((b) => overlaps(slot, b))) {
+      holds.push({ ...slot, outcome: 'taken' });
+      continue;
+    }
+    try {
+      await api.hold({ start: slot.start, end: slot.end }, opts.timeZone, event);
+      holds.push({ ...slot, outcome: 'held' });
+    } catch {
+      holds.push(failed(slot));
+    }
+  }
+  return holds;
 }

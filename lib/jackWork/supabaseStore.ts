@@ -2,12 +2,14 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ClientConfig } from '../agent/config';
 import type { ApprovedBy, SendLogEntry } from '../agent/sendLog';
-import type { InboundKind, ItemStatus, JackChannel, JackItem, JackStore, Owner } from './types';
+import type { InboundKind, ItemStatus, JackChannel, JackItem, JackStore, OfferedSlot, Owner, SlotHold } from './types';
 
 type ItemRow = {
   id: string; owner_id: string; channel: JackChannel; status: ItemStatus; to_address: string; to_name: string;
   subject: string; body: string; why: string; reply_to: string | null; created_at: string; updated_at: string;
   send_at: string | null; approved_by: ApprovedBy | null; sent_at: string | null; note: string | null; kind: InboundKind | null;
+  /** Missing until 20261215020000_jack_item_calendar.sql runs. */
+  calendar?: { offered?: OfferedSlot[]; holds?: SlotHold[] } | null;
 };
 
 const ms = (iso: string | null) => (iso ? Date.parse(iso) : null);
@@ -17,13 +19,19 @@ const toItem = (r: ItemRow): JackItem => ({
   id: r.id, ownerId: r.owner_id, channel: r.channel, status: r.status, to: r.to_address, toName: r.to_name,
   subject: r.subject, body: r.body, why: r.why, replyTo: r.reply_to, createdAt: ms(r.created_at)!, updatedAt: ms(r.updated_at)!,
   sendAt: ms(r.send_at), approvedBy: r.approved_by, sentAt: ms(r.sent_at), note: r.note, ...(r.kind ? { kind: r.kind } : {}),
+  ...(r.calendar?.offered ? { offered: r.calendar.offered } : {}), ...(r.calendar?.holds ? { holds: r.calendar.holds } : {}),
 });
 
+// The calendar key is only sent when there's something in it, so most saves never need the new column.
 const toRow = (i: JackItem): ItemRow => ({
   id: i.id, owner_id: i.ownerId, channel: i.channel, status: i.status, to_address: i.to, to_name: i.toName,
   subject: i.subject, body: i.body, why: i.why, reply_to: i.replyTo, created_at: iso(i.createdAt)!, updated_at: iso(i.updatedAt)!,
   send_at: iso(i.sendAt), approved_by: i.approvedBy, sent_at: iso(i.sentAt), note: i.note, kind: i.kind ?? null,
+  ...(i.offered || i.holds ? { calendar: { ...(i.offered ? { offered: i.offered } : {}), ...(i.holds ? { holds: i.holds } : {}) } } : {}),
 });
+
+// PostgREST's "column not in the schema cache": the calendar migration hasn't run yet.
+const missingCalendarColumn = (error: { message: string } | null) => Boolean(error && /'calendar' column/.test(error.message));
 
 const toOwner = (r: { owner_id: string; config: ClientConfig; live: JackChannel[] }): Owner => ({ ownerId: r.owner_id, config: r.config, live: r.live ?? [] });
 
@@ -51,7 +59,15 @@ export function supabaseStore(db: SupabaseClient): JackStore {
       return (rows ?? []).map(toItem);
     },
     async saveItem(item) {
-      must(await db.from('jack_items').upsert(toRow(item)));
+      const row = toRow(item);
+      const result = await db.from('jack_items').upsert(row);
+      if (row.calendar && missingCalendarColumn(result.error)) {
+        // Saved without the calendar data rather than not at all; sends fall back to reading times from the body.
+        delete row.calendar;
+        must(await db.from('jack_items').upsert(row));
+        return;
+      }
+      must(result);
     },
     async claimItem(ownerId, id, from, to) {
       const rows = must(await db.from('jack_items').update({ status: to, updated_at: new Date().toISOString() })

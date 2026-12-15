@@ -17,8 +17,27 @@ export interface Inbound {
   body: string;
   at: number;
   kind?: InboundKind;
-  /** Open times on the owner's calendar the reply may offer, written as the reply should say them. Ours, not the sender's. */
-  openTimes?: string[];
+  /** Open times on the owner's calendar the reply may offer. Ours, not the sender's. */
+  openSlots?: OfferedSlot[];
+}
+
+/** One open time Jack offered in a draft, kept as data so it can be found again in whatever language the reply went out in. */
+export interface OfferedSlot {
+  start: number;
+  end: number;
+  labels: { en: string; es: string };
+}
+
+/** held = on the owner's calendar; taken = something else got there first; failed = the calendar couldn't be reached. */
+export type HoldOutcome = 'held' | 'taken' | 'failed';
+
+export interface SlotHold extends OfferedSlot {
+  outcome: HoldOutcome;
+}
+
+/** What a channel reports after the mail is out. */
+export interface SendReport {
+  holds: SlotHold[];
 }
 
 export type ItemStatus = 'waiting' | 'queued' | 'sending' | 'sent' | 'skipped' | 'blocked';
@@ -45,6 +64,10 @@ export interface JackItem {
   note: string | null;
   /** Who wrote in, so the morning check-in can call out new leads. Missing on items from before it was kept. */
   kind?: InboundKind;
+  /** Open times the draft offered. Missing when it offered none, or on items from before they were kept. */
+  offered?: OfferedSlot[];
+  /** How holding each offered time went once the reply was sent. */
+  holds?: SlotHold[];
 }
 
 export interface Owner {
@@ -90,7 +113,8 @@ export interface Channel {
   id: JackChannel;
   /** isSeen lets a channel skip the work of loading mail Jack already handled. */
   fetchNew(owner: Owner, isSeen: (messageId: string) => Promise<boolean>): Promise<Inbound[]>;
-  send(owner: Owner, item: JackItem): Promise<void>;
+  /** Must not throw once the mail is out: the tick would put it back and send it twice. */
+  send(owner: Owner, item: JackItem): Promise<SendReport | void>;
 }
 
 export interface DraftRequest {

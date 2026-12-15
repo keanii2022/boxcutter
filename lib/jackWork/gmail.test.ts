@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { starterConfig } from './config.ts';
 import { disconnectGmail, finishGmail, gmailDeps, gmailStatus, startGmail, type GoogleClient } from './connect.ts';
-import { CALENDAR_SCOPES } from './calendar.ts';
+import { CALENDAR_SCOPES, toOffered } from './calendar.ts';
 import { GMAIL_SCOPES, SignedOut, gmailChannel, gmailHeaders, googleAuthUrl, newText, parseAddress, parseAddressList, replyRaw, toInbound, toMailHeader, type GmailMessage } from './gmail.ts';
 import { emptyData, memoryStore } from './memoryStore.ts';
 import { openToken, sealToken, signState, verifyState } from './secrets.ts';
@@ -256,9 +256,11 @@ describe('Jack on Gmail', () => {
       const { http, calls } = fakeGoogle({ messages: inbox, busy: [{ start: '2026-12-16T17:00:00Z', end: '2026-12-16T18:00:00Z' }] });
       const store = await connectedStore(http);
       const offered: string[][] = [];
-      const listening: Drafter = { async draft({ message }) { offered.push(message.openTimes ?? []); return { body: 'ok', usd: 0 }; } };
+      const listening: Drafter = { async draft({ message }) { offered.push((message.openSlots ?? []).map((s) => s.labels.en)); return { body: 'ok', usd: 0 }; } };
       await runTick({ store, channels: { gmail: gmailChannel({ ...gmailDeps(store, client, http), now: () => T0 }) }, drafter: listening, now: T0 });
       assert.deepEqual(offered[0], ['Wednesday, December 16 at 10:00 AM', THU_1, 'Friday, December 18 at 9:00 AM']);
+      const kept = (await store.items(OWNER))[0].offered!;
+      assert.deepEqual(kept.map((s) => [s.labels.en, s.labels.es]).at(1), [THU_1, 'jueves 17 de diciembre a la 1:00 p.m.'], 'the draft keeps the times as data, in both languages');
       const freeBusy = JSON.parse(String(calendarCalls(calls)[0].init?.body)) as { timeZone: string; items: { id: string }[] };
       assert.equal(freeBusy.timeZone, 'America/Los_Angeles');
       assert.ok(!calls.some((c) => c.url.endsWith('/events')));
@@ -267,11 +269,12 @@ describe('Jack on Gmail', () => {
     test('an owner connected before the calendar still gets drafts, just without times', async () => {
       const { http, calls } = fakeGoogle({ messages: inbox, scope: GMAIL_SCOPES.join(' ') });
       const store = await connectedStore(http);
-      const offered: (string[] | undefined)[] = [];
-      const listening: Drafter = { async draft({ message }) { offered.push(message.openTimes); return { body: 'ok', usd: 0 }; } };
+      const offered: unknown[] = [];
+      const listening: Drafter = { async draft({ message }) { offered.push(message.openSlots); return { body: 'ok', usd: 0 }; } };
       const result = await runTick({ store, channels: { gmail: gmailChannel({ ...gmailDeps(store, client, http), now: () => T0 }) }, drafter: listening, now: T0 });
       assert.equal(result.drafted, 2);
       assert.deepEqual(offered, [undefined, undefined]);
+      assert.ok((await store.items(OWNER)).every((i) => i.offered === undefined));
       assert.deepEqual(calendarCalls(calls), []);
     });
 
@@ -289,17 +292,34 @@ describe('Jack on Gmail', () => {
       assert.equal(event.summary, 'Held for Ana Rider');
       assert.equal(event.status, 'tentative');
       assert.equal(event.start.dateTime, '2026-12-17T21:00:00.000Z');
+      const sent = (await store.items(OWNER)).find((i) => i.id === `${OWNER}:gmail:earlier`)!;
+      assert.deepEqual(sent.holds?.map((h) => [h.labels.en, h.outcome]), [[WED_9, 'taken'], [THU_1, 'held']]);
     });
 
-    test('a calendar that\'s down never stops or repeats the send', async () => {
+    test('kept times are held when the reply went out in Spanish and reworded, and a deleted one is not', async () => {
+      const { http, calls } = fakeGoogle({ messages: inbox });
+      const store = await connectedStore(http);
+      const offered = [Date.parse('2026-12-16T17:00:00Z'), Date.parse('2026-12-17T21:00:00Z')].map((start) => toOffered({ start, end: start + 60 * 60_000 }, 'America/Los_Angeles'));
+      await store.saveItem({ ...queued('Hola Ana, ¿le queda el jueves 17 de diciembre a la 1 p.m.?'), offered });
+      await runTick({ store, channels: { gmail: gmailChannel({ ...gmailDeps(store, client, http), now: () => T0 + 6 * 60_000 }) }, drafter, now: T0 + 6 * 60_000 });
+      const events = calls.filter((c) => c.url.endsWith('/calendars/primary/events'));
+      assert.deepEqual(events.map((c) => (JSON.parse(String(c.init?.body)) as { start: { dateTime: string } }).start.dateTime), ['2026-12-17T21:00:00.000Z']);
+      assert.deepEqual((await store.items(OWNER)).find((i) => i.id === `${OWNER}:gmail:earlier`)!.holds?.map((h) => h.outcome), ['held']);
+    });
+
+    test('a calendar that\'s down never stops or repeats the send, and the owner is told', async () => {
       const { http, calls } = fakeGoogle({ messages: inbox, calendarDown: true });
       const store = await connectedStore(http);
       await store.saveItem(queued(`Hi Ana, ${WED_9} works.`));
-      const result = await runTick({ store, channels: { gmail: gmailChannel({ ...gmailDeps(store, client, http), now: () => T0 + 6 * 60_000 }) }, drafter, now: T0 + 6 * 60_000 });
+      const gmail = gmailChannel({ ...gmailDeps(store, client, http), now: () => T0 + 6 * 60_000 });
+      const result = await runTick({ store, channels: { gmail }, drafter, now: T0 + 6 * 60_000 });
       assert.deepEqual(result.errors, []);
       assert.equal(result.sent, 1);
-      assert.equal(calls.filter((c) => c.url.endsWith('/messages/send')).length, 1);
-      assert.equal((await store.items(OWNER)).find((i) => i.id === `${OWNER}:gmail:earlier`)?.status, 'sent');
+      await runTick({ store, channels: { gmail }, drafter, now: T0 + 20 * 60_000 });
+      assert.equal(calls.filter((c) => c.url.endsWith('/messages/send')).length, 1, 'sent once, across two ticks');
+      const sent = (await store.items(OWNER)).find((i) => i.id === `${OWNER}:gmail:earlier`)!;
+      assert.equal(sent.status, 'sent');
+      assert.deepEqual(sent.holds?.map((h) => [h.labels.en, h.outcome]), [[WED_9, 'failed']]);
     });
   });
 

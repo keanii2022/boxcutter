@@ -1,7 +1,7 @@
 import { onDoNotContact } from '../agent/contacts.ts';
 import { runCheckIn, type CheckInDeps } from './checkIn.ts';
 import { DRAFT_MONTH_CAP_USD, monthStart } from './config.ts';
-import type { Channel, Drafter, Inbound, JackChannel, JackItem, JackStore, Owner } from './types.ts';
+import type { Channel, Drafter, Inbound, JackChannel, JackItem, JackStore, Owner, SlotHold } from './types.ts';
 
 export interface TickResult {
   drafted: number;
@@ -77,6 +77,7 @@ async function draftNew(deps: TickDeps, owner: Owner, channel: Channel, result: 
       sentAt: null,
       note: null,
       ...(message.kind ? { kind: message.kind } : {}),
+      ...(message.openSlots?.length ? { offered: message.openSlots } : {}),
     };
     await store.saveItem(item);
     await store.markSeen(owner.ownerId, channel.id, message.id);
@@ -100,14 +101,15 @@ async function sendDue(deps: TickDeps, owner: Owner, result: TickResult) {
       result.stopped++;
       continue;
     }
+    let holds: SlotHold[] = [];
     try {
-      await channel.send(owner, item);
+      holds = (await channel.send(owner, item))?.holds ?? [];
     } catch (error) {
       await store.saveItem({ ...item, status: 'queued', updatedAt: now });
       result.errors.push(`send ${owner.ownerId}/${item.id}: ${(error as Error).message}`);
       continue;
     }
-    await store.saveItem({ ...item, status: 'sent', sentAt: now, updatedAt: now });
+    await store.saveItem({ ...item, status: 'sent', sentAt: now, updatedAt: now, ...(holds.length ? { holds } : {}) });
     await store.logSend(owner.ownerId, { messageId: item.id, to: [item.to], sentAt: now, approvedBy: item.approvedBy ?? { by: 'owner' } });
     result.sent++;
   }
