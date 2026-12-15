@@ -1628,8 +1628,10 @@ const POUR = SHATTER ? {
 const BOX_TOUCHABLE_UNTIL = 0.18;
 // Small swipes only play with the box: it dips toward the pour and springs back. A swipe past
 // COMMIT (in screen heights) or a fast flick starts the pour, which then plays on its own.
-const COMMIT = 0.2;
-const FLICK_COMMIT = 900;
+// Phone testers swiped 8-10 times without the pour starting: a relaxed thumb swipe is ~150px at
+// ~600px/s, short of the old 0.2 screens and 900px/s.
+const COMMIT = 0.1;
+const FLICK_COMMIT = 450;
 const PEEK_PER_SCREEN = 0.7;
 const PEEK_MAX = 0.14;
 const POUR_SECONDS = reducedMotion ? 1.2 : SHATTER ? SHATTER_POUR_SECONDS : 3.4;
