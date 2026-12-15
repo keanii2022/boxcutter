@@ -17,12 +17,13 @@ const pageEnglish = {};
 const listeners = new Set();
 const jobs = new Set();
 let jobFrame = 0;
+// Declared before startingLang() runs: a const read before its line throws, and the try below hid that.
+const STORAGE_KEY = 'bc-lang';
 let lang = startingLang();
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ?lang= wins, then the visitor's own pick from the button, then the phone's first language
 // (Keani 2026-12-14: Spanish phones open in Spanish). Shares its key with the portal's switch.
-const STORAGE_KEY = 'bc-lang';
 function startingLang() {
   const asked = new URLSearchParams(location.search).get('lang');
   if (asked === 'es' || asked === 'en') return asked;
