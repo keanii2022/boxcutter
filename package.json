@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test 'lib/**/*.test.ts'"
+    "test": "node --test 'lib/**/*.test.ts'",
+    "check": "npm test --silent && tsc --noEmit -p . && eslint components lib app --quiet && echo ALL GOOD"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
