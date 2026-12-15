@@ -10,6 +10,7 @@ import { Bubble } from './Bubble';
 import { Composer } from './Composer';
 import { uiSfx } from '../desk/shelf/sfx';
 import { DAILY_LIMIT, jackReply, quickReplies, typingMs, type JackReply, type Pending } from './mockJack';
+import { askRealJack, realQuickReplies } from './realJack';
 import { both, localeOf, tr, useLang } from '@/lib/portal/lang';
 import styles from './Chat.module.css';
 
@@ -77,6 +78,11 @@ export function Chat() {
   const pendingRef = useRef<Pending>(null);
   const queue = useRef<string[]>([]);
   const inFlight = useRef<{ reply: JackReply; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const asking = useRef(false);
+  // The sample business has the scripted Jack; a real owner (only here with a live account, see access.ts) has the real one.
+  const real = !state.demo;
+  const realRef = useRef(real);
+  useEffect(() => { realRef.current = real; }, [real]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => { stateRef.current = state; }, [state]);
@@ -105,8 +111,20 @@ export function Chat() {
   // One reply at a time, in order, each after its own typing pause.
   const pump = useCallback(() => {
     const next = () => {
-      if (inFlight.current || queue.current.length === 0) return;
+      if (inFlight.current || asking.current || queue.current.length === 0) return;
       const input = queue.current.shift()!;
+      if (realRef.current) {
+        asking.current = true;
+        setTyping(true);
+        askRealJack(input, stateRef.current.chat, stateRef.current).then((reply) => {
+          asking.current = false;
+          uiSfx.received();
+          deliverRef.current({ text: reply, pending: null });
+          setTyping(queue.current.length > 0);
+          if (queue.current.length > 0) setTimeout(next, 250);
+        });
+        return;
+      }
       const reply = jackReply(input, stateRef.current, pendingRef.current);
       setTyping(true);
       const timer = setTimeout(() => {
@@ -210,7 +228,7 @@ export function Chat() {
   };
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  const chips = quickReplies(state, pending);
+  const chips = real ? realQuickReplies(tx) : quickReplies(state, pending);
 
   return (
     <main
@@ -231,7 +249,9 @@ export function Chat() {
       <div ref={scrollerRef} className={styles.scroller} data-chat-scroller onScroll={onScroll} role="log" aria-live="polite" aria-label={tx('Conversation with Jack', 'Conversación con Jack')}>
         <div className={styles.thread}>
           {state.chat.length === 0 && (
-            <p className={styles.empty}>{tx(`Ask me anything about ${state.user?.business ?? 'your business'}. I’m here all day.`, `Pregúntame lo que quieras sobre ${state.user?.business ?? 'tu negocio'}. Estoy aquí todo el día.`)}</p>
+            <p className={styles.empty}>{real
+              ? tx('Ask me what needs you, who wrote in, or to draft a reply. Nothing goes out without your OK.', 'Pregúntame qué te toca, quién escribió, o pídeme un borrador. No sale nada sin tu OK.')
+              : tx(`Ask me anything about ${state.user?.business ?? 'your business'}. I’m here all day.`, `Pregúntame lo que quieras sobre ${state.user?.business ?? 'tu negocio'}. Estoy aquí todo el día.`)}</p>
           )}
           {layout(state.chat).map(({ message, separator, first, last }) => (
             <div key={message.id} className={styles.item} data-first={first || undefined}>

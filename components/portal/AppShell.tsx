@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { usePortal } from '@/lib/portal/store';
-import { jackRuns } from '@/lib/portal/access';
+import { jackChats, jackRuns } from '@/lib/portal/access';
 import { useLang } from '@/lib/portal/lang';
 import { Icon } from './Icon';
 import { haptic } from './ui';
@@ -30,7 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Nothing he can read yet means nothing to work on, so the pill shouldn't claim he's working.
   const runs = jackRuns(state);
-  const tabs = runs ? TABS : TABS.filter((tab) => tab.href !== '/portal/chat');
+  const tabs = jackChats(state) ? TABS : TABS.filter((tab) => tab.href !== '/portal/chat');
   const settingUp = !state.paused && !state.connections.some((c) => c.status === 'connected');
 
   const activeTab = (href: string) =>

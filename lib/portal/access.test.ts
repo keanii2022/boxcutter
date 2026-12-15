@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canOpen, jackRuns, jackWorksFor, keaniSetConnected, markTicketHandled, requestConnection, syncSignedIn, withoutFakeConnections } from './access.ts';
+import { canOpen, jackChats, jackRuns, jackWorksFor, keaniSetConnected, markTicketHandled, requestConnection, syncSignedIn, withoutFakeConnections } from './access.ts';
 import type { Connection, PortalState } from './types.ts';
 
 const AT = '2026-12-14T09:00:00.000Z';
@@ -18,11 +18,24 @@ describe('who opens what', () => {
   });
 
   test('nobody real opens Jack’s scripted screens, approved or not', () => {
-    for (const path of ['/portal/chat', '/portal/sweep', '/portal/permissions', '/portal/desk/leads', '/portal/desk/quotes', '/portal/desk/regulars', '/portal/desk/reviews', '/portal/desk/posts', '/portal/desk/money']) {
+    for (const path of ['/portal/sweep', '/portal/permissions', '/portal/desk/leads', '/portal/desk/quotes', '/portal/desk/regulars', '/portal/desk/reviews', '/portal/desk/posts', '/portal/desk/money']) {
       assert.equal(canOpen(path, free), false, path);
       assert.equal(canOpen(path, approved), false, path);
       assert.equal(canOpen(path, sample), true, path);
     }
+  });
+
+  test('Jack’s chat opens for the sample, or a real owner once a live wire is connected', () => {
+    const gmail = owner({ planApprovedAt: AT, connections: [{ account: 'gmail', status: 'connected', scopes: [], signedIn: true }] as Connection[] });
+    const notLiveYet = owner({ planApprovedAt: AT, connections: [{ account: 'square', status: 'connected', scopes: [], byKeani: true }] as Connection[] });
+    const asked = owner({ planApprovedAt: AT, connections: [{ account: 'gmail', status: 'todo', scopes: [] }] as Connection[] });
+    assert.equal(canOpen('/portal/chat', sample), true);
+    assert.equal(canOpen('/portal/chat', gmail), true);
+    assert.equal(canOpen('/portal/chat', free), false);
+    assert.equal(canOpen('/portal/chat', notLiveYet), false);
+    assert.equal(canOpen('/portal/chat', asked), false);
+    assert.equal(jackChats(gmail), true);
+    assert.equal(jackRuns(gmail), false);
   });
 
   test('the free quote maker is not mistaken for Jack’s quotes', () => {

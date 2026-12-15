@@ -1,4 +1,4 @@
-// Who sees what in the portal. Jack's chat, lead search, voice quotes and sign-ins are still scripted, so they
+// Who sees what in the portal. Lead search, voice quotes and sign-ins are still scripted, so they
 // only show on the sample business. A real owner sees their setup, the free tools, what Keani has actually
 // done for them, and Jack's real work in each account that is live for them (lib/jackWork).
 // Pure, so node:test can load it.
@@ -13,11 +13,19 @@ export const jackWorksFor = (state: PortalState, live: readonly string[]): boole
 /** Approved real owners pick the accounts Keani connects with them on the setup call. */
 export const canPickAccounts = (state: PortalState): boolean => isPlanApproved(state);
 
+// Accounts Jack really works in (lib/jackWork). Each joins here as its wire goes live.
+const LIVE_WIRES: readonly Connection['account'][] = ['gmail'];
+
+/** Jack's chat: the sample's scripted one, or a real owner's once one of their accounts has a live wire. */
+export const jackChats = (state: PortalState): boolean =>
+  jackRuns(state) || state.connections.some((c) => c.status === 'connected' && LIVE_WIRES.includes(c.account));
+
 // Jack's own screens: scripted, so sample only.
-const JACK_ONLY = [/^\/portal\/chat/, /^\/portal\/sweep/, /^\/portal\/permissions/, /^\/portal\/desk\/(leads|quotes|regulars|reviews|posts|money)(\/|$)/];
+const JACK_ONLY = [/^\/portal\/sweep/, /^\/portal\/permissions/, /^\/portal\/desk\/(leads|quotes|regulars|reviews|posts|money)(\/|$)/];
 const APPROVED_ONLY = [/^\/portal\/connect(\/|$)/];
 
 export function canOpen(path: string, state: PortalState): boolean {
+  if (/^\/portal\/chat/.test(path)) return jackChats(state);
   if (JACK_ONLY.some((re) => re.test(path))) return jackRuns(state);
   if (APPROVED_ONLY.some((re) => re.test(path))) return canPickAccounts(state);
   return true;
