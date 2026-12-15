@@ -11,8 +11,9 @@ import { useRouter } from 'next/navigation';
 import { createRef, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { useLang } from '@/lib/portal/lang';
 import { usePortal } from '@/lib/portal/store';
-import { jackRuns } from '@/lib/portal/access';
+import { jackRuns, jackSweeps } from '@/lib/portal/access';
 import { isPlanApproved } from '@/lib/portal/admin';
+import { Icon } from '@/components/portal/Icon';
 import { haptic } from '@/components/portal/ui';
 import { SHELF_TOOLS, shelfBadges, type ToolId } from './tools';
 import { tileBacks } from './backs';
@@ -44,11 +45,11 @@ function canUse3d() {
 
 export function DeskShelf() {
   const { state } = usePortal();
-  return jackRuns(state) ? <JackDesk /> : <OwnDesk approved={isPlanApproved(state)} />;
+  return jackRuns(state) ? <JackDesk /> : <OwnDesk approved={isPlanApproved(state)} sweeps={jackSweeps(state)} kept={state.desk.customers.filter((c) => c.kept === true).length} />;
 }
 
-// A real owner's desk until Jack runs for them: the free tools, and one plain line on where Jack stands.
-function OwnDesk({ approved }: { approved: boolean }) {
+// A real owner's desk: the free tools, Jack's real work once a wire is live for them, and one plain line on where Jack stands.
+function OwnDesk({ approved, sweeps, kept }: { approved: boolean; sweeps: boolean; kept: number }) {
   const { tx } = useLang();
   return (
     <main className={`p-screen ${styles.desk}`}>
@@ -60,9 +61,31 @@ function OwnDesk({ approved }: { approved: boolean }) {
       </div>
       <FreeTools />
       <h2 className={styles.section}>{tx('Jack', 'Jack')}</h2>
+      {sweeps && (
+        <>
+          <Link href="/portal/sweep" className={styles.freeTool} onClick={() => haptic()}>
+            <span className={styles.freeIcon} aria-hidden="true"><Icon name="inbox" size={22} /></span>
+            <span className={styles.freeMain}>
+              <span className={styles.freeName}>{tx('Read my Gmail', 'Leer mi Gmail')}</span>
+              <span className={styles.freeLine}>{tx('Jack finds the people you work with. Read-only, you pick who he keeps.', 'Jack encuentra a la gente con la que trabajas. Solo lectura, tú eliges a quién guarda.')}</span>
+            </span>
+          </Link>
+          <Link href="/portal/desk/regulars" className={styles.freeTool} onClick={() => haptic()}>
+            <span className={styles.freeIcon} aria-hidden="true"><Icon name="users" size={22} /></span>
+            <span className={styles.freeMain}>
+              <span className={styles.freeName}>{tx('Your people', 'Tu gente')}</span>
+              <span className={styles.freeLine}>{kept > 0
+                ? tx(`${kept} ${kept === 1 ? 'person' : 'people'} you kept from your mail.`, `${kept} ${kept === 1 ? 'persona que guardaste' : 'personas que guardaste'} de tu correo.`)
+                : tx('Nobody kept yet. Read your Gmail first.', 'Todavía no guardas a nadie. Primero lee tu Gmail.')}</span>
+            </span>
+          </Link>
+        </>
+      )}
       <div className={`p-card ${styles.jackSoon}`}>
         <p className="p-body-2">
-          {approved
+          {sweeps
+            ? tx('More of Jack’s tools turn on here as each of your accounts goes live.', 'Más herramientas de Jack se activan aquí a medida que cada una de tus cuentas queda lista.')
+            : approved
             ? tx('Jack’s tools (leads, quotes, regulars, reviews, posts) turn on here once Keani has connected your accounts with you.', 'Las herramientas de Jack (clientes nuevos, cotizaciones, clientes fijos, reseñas, publicaciones) se activan aquí cuando Keani conecte tus cuentas contigo.')
             : tx('Jack answers your messages, follows up on quotes and brings back regulars. He’s set up with you by Keani, not with a button.', 'Jack contesta tus mensajes, da seguimiento a cotizaciones y trae de vuelta a clientes fijos. Keani lo prepara contigo, no con un botón.')}
         </p>

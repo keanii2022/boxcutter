@@ -13,6 +13,7 @@ import { firstName, preparedText, rhythms, statusLine, textIdPrefix, waitingThis
 import { CountUp } from './CountUp';
 import { Ring } from './Ring';
 import { RegularSheet } from './RegularSheet';
+import { RealRegulars } from './RealRegulars';
 import { both, useLang } from '@/lib/portal/lang';
 import s from './regulars.module.css';
 
@@ -22,7 +23,13 @@ const wholeDollars = (n: number) => money(Math.round(n));
 
 interface Sent { draftId: string; activityId: string }
 
+/** The sample business keeps its scripted Regulars; a real owner sees the people their Gmail sweep kept. */
 export function Regulars() {
+  const { state } = usePortal();
+  return state.demo ? <SampleRegulars /> : <RealRegulars />;
+}
+
+function SampleRegulars() {
   const { state, update } = usePortal();
   const toast = useToast();
   const { tx } = useLang();

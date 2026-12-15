@@ -121,6 +121,31 @@
 .emptyBtn { margin-top: 14px; min-height: 56px; font-size: 17px; }
 .emptyFine { font-size: 13px; color: var(--p-text-3); }
 
+/* ---------- A real owner's people (no scripted rhythms) ---------- */
+.peopleIntro { color: var(--p-text-2); margin: -6px 0 0; }
+.people { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.person {
+  display: flex; align-items: center; gap: 4px; min-height: 64px; padding-right: 4px;
+  border-radius: var(--p-radius); background: var(--p-surface); border: 1px solid var(--p-hairline);
+}
+.personMain {
+  flex: 1; min-width: 0; display: grid; gap: 2px; padding: 12px 6px 12px 16px;
+  transition: transform var(--p-fast) var(--p-spring);
+}
+a.personMain:active { transform: scale(0.98); }
+.personName { font-weight: 600; }
+.personLine { font-size: 13px; color: var(--p-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.personDate { font: 600 12px/1.4 var(--p-mono); color: var(--p-text-3); }
+.personRemove {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--p-text-3);
+  transition: background var(--p-fast), color var(--p-fast);
+}
+.personRemove:active { background: var(--p-surface-press); color: var(--p-text); }
+.again {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 24px;
+  font-weight: 600; color: var(--p-orange-soft);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .screen { animation: fade 200ms ease both; }
   .ring[data-overdue="true"] { animation: none; box-shadow: 0 0 0 3px rgba(255, 154, 60, 0.3); }

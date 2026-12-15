@@ -18,7 +18,7 @@ describe('who opens what', () => {
   });
 
   test('nobody real opens Jack’s scripted screens, approved or not', () => {
-    for (const path of ['/portal/permissions', '/portal/desk/leads', '/portal/desk/quotes', '/portal/desk/regulars', '/portal/desk/reviews', '/portal/desk/posts', '/portal/desk/money']) {
+    for (const path of ['/portal/permissions', '/portal/desk/leads', '/portal/desk/quotes', '/portal/desk/reviews', '/portal/desk/posts', '/portal/desk/money']) {
       assert.equal(canOpen(path, free), false, path);
       assert.equal(canOpen(path, approved), false, path);
       assert.equal(canOpen(path, sample), true, path);
@@ -46,6 +46,15 @@ describe('who opens what', () => {
     assert.equal(canOpen('/portal/sweep', gmail), true);
     assert.equal(jackSweeps(gmail), true);
     for (const state of [free, approved, square, asked]) assert.equal(canOpen('/portal/sweep', state), false);
+  });
+
+  test('regulars: the sample’s scripted screen, or a real owner’s kept people once Gmail is connected', () => {
+    const gmail = owner({ planApprovedAt: AT, connections: [{ account: 'gmail', status: 'connected', scopes: [], signedIn: true }] as Connection[] });
+    const square = owner({ planApprovedAt: AT, connections: [{ account: 'square', status: 'connected', scopes: [], byKeani: true }] as Connection[] });
+    const asked = owner({ planApprovedAt: AT, connections: [{ account: 'gmail', status: 'todo', scopes: [] }] as Connection[] });
+    assert.equal(canOpen('/portal/desk/regulars', sample), true);
+    assert.equal(canOpen('/portal/desk/regulars', gmail), true);
+    for (const state of [free, approved, square, asked]) assert.equal(canOpen('/portal/desk/regulars', state), false);
   });
 
   test('the free quote maker is not mistaken for Jack’s quotes', () => {
