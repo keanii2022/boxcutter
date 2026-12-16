@@ -1,5 +1,6 @@
 import { approve, cancelSend, edit, skip } from '@/lib/jackWork/actions';
 import { gmailStatus, googleClient } from '@/lib/jackWork/connect';
+import { readJsonBody, tooLarge } from '@/lib/jackWork/requestBody';
 import { ownerFrom, withJack } from '@/lib/jackWork/server';
 import type { JackItem } from '@/lib/jackWork/types';
 
@@ -25,10 +26,15 @@ export async function GET(request: Request) {
 
 type Body = { action?: string; id?: string; body?: string };
 
+// Room for a 10,000-character edit even if every character is multi-byte.
+const ITEMS_BODY_MAX_BYTES = 48_000;
+
 export async function POST(request: Request) {
   const ownerId = await ownerFrom(request);
   if (!ownerId) return Response.json({ error: 'signin' }, { status: 401 });
-  const input = (await request.json().catch(() => null)) as Body | null;
+  const body = await readJsonBody(request, ITEMS_BODY_MAX_BYTES);
+  if (!body) return tooLarge();
+  const input = body.json as Body | null;
   if (!input?.id || typeof input.id !== 'string') return Response.json({ error: 'bad request' }, { status: 400 });
   const id = input.id;
   const text = typeof input.body === 'string' ? input.body.slice(0, 10_000) : undefined;

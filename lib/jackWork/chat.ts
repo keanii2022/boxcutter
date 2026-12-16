@@ -1,6 +1,7 @@
 // Jack's chat for a real owner: answers from their own items and quotes, and can put a draft in Needs you.
 // It never sends: a draft waits for the owner's OK like every other card (actions.ts → outbox).
 import { edit } from './actions.ts';
+import { isPlainAddress } from './address.ts';
 import { DRAFT_MONTH_CAP_USD, monthStart } from './config.ts';
 import type { ItemStatus, JackChannel, JackItem, JackStore } from './types.ts';
 
@@ -58,6 +59,8 @@ export interface ChatResult {
 }
 
 export const CHAT_LIMITS = { question: 1000, turn: 1000, history: 12, quotes: 40, items: 40, draft: 4000 } as const;
+/** Booked against the month's cap while the model answers, then corrected to the real cost. */
+export const CHAT_ESTIMATE_USD = 0.05;
 const ITEM_WINDOW_MS = 30 * 24 * 60 * 60_000;
 
 const pick = (lang: ChatLang, en: string, es: string) => (lang === 'es' ? es : en);
@@ -135,14 +138,14 @@ async function placeDraft(req: ChatRequest, live: JackChannel[], items: JackItem
   } else if (quoteRef) {
     const quote = req.quotes[Number(quoteRef[1]) - 1];
     const channel = live[0];
-    if (!quote?.email || !channel) return null;
+    if (!quote?.email || !isPlainAddress(quote.email) || !channel) return null;
     target = { channel, to: quote.email, toName: quote.customer || quote.email, subject: quoteSubject(quote, req.lang), replyTo: null };
   }
   if (!target || !live.includes(target.channel)) return null;
 
   const item: JackItem = {
     ...target,
-    id: `${ownerId}:chat:${now}`,
+    id: `${ownerId}:chat:${now}:${crypto.randomUUID()}`,
     ownerId,
     status: 'waiting',
     body,
@@ -170,7 +173,9 @@ export async function jackChat(req: ChatRequest): Promise<ChatResult> {
   if (!model) {
     return say("I can't answer questions here yet. Your cards in Needs you still work as usual.", 'Todavía no puedo contestar preguntas aquí. Tus tarjetas en Te necesita siguen funcionando igual.');
   }
-  if ((await store.spentSince(ownerId, monthStart(now))) >= (req.monthCapUsd ?? DRAFT_MONTH_CAP_USD)) {
+  // Booked before the model call, so chats fired together can't all slip under the cap.
+  const reservation = await store.reserveSpend(ownerId, CHAT_ESTIMATE_USD, now, monthStart(now), req.monthCapUsd ?? DRAFT_MONTH_CAP_USD);
+  if (!reservation) {
     return say("I'm out of time for questions this month. Your cards in Needs you still work as usual.", 'Este mes ya no me queda tiempo para preguntas. Tus tarjetas en Te necesita siguen funcionando igual.');
   }
 
@@ -185,9 +190,10 @@ export async function jackChat(req: ChatRequest): Promise<ChatResult> {
       question: req.question.slice(0, CHAT_LIMITS.question),
     });
   } catch {
+    await store.settleSpend(ownerId, reservation, 0);
     return say("I couldn't get to that just now. Try me again in a minute.", 'No pude con eso ahora mismo. Inténtalo de nuevo en un minuto.');
   }
-  await store.addSpend(ownerId, answer.usd, now);
+  await store.settleSpend(ownerId, reservation, answer.usd);
 
   const lines = answer.text.trim() ? [answer.text.trim()] : [];
   let item: JackItem | null = null;

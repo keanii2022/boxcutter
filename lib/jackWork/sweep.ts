@@ -50,10 +50,13 @@ const ORDER: Record<SweepKind, number> = { quote: 0, regular: 1, customer: 2 };
  * regulars (mail on 3+ separate days). Everyone else, including strangers the owner never answered, is left out.
  */
 export function groupPeople(mail: MailHeader[], opts: { ownerEmail: string; timeZone: string }): SweepPerson[] {
-  const owner = opts.ownerEmail.toLowerCase();
+  // owner+quotes@ reaches the owner's own inbox, so plus-tags don't make a separate person.
+  const withoutTag = (address: string) => address.toLowerCase().replace(/\+[^@]*@/, '@');
+  const owner = withoutTag(opts.ownerEmail);
+  const isOwner = (address: string) => withoutTag(address) === owner;
   const people = new Map<string, { name: string; touches: Touch[] }>();
   const add = (address: string, name: string, touch: Touch) => {
-    if (!address || address === owner) return;
+    if (!address || isOwner(address)) return;
     const person = people.get(address) ?? { name: '', touches: [] };
     // The name they sign their own mail with beats the one the owner typed.
     if (name && (!person.name || !touch.sent)) person.name = name;
@@ -65,7 +68,7 @@ export function groupPeople(mail: MailHeader[], opts: { ownerEmail: string; time
     if (m.automated) continue;
     const touch: Touch = { at: m.at, sent: m.sent, threadId: m.threadId, subject: m.subject };
     if (m.sent) {
-      const others = m.to.filter((a) => a.address !== owner);
+      const others = m.to.filter((a) => !isOwner(a.address));
       if (others.length > GROUP_SEND) continue;
       for (const a of others) add(a.address, a.name, touch);
     } else {

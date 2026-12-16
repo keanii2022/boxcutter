@@ -92,6 +92,8 @@ export interface JackStore {
   saveOwner(owner: Owner): Promise<void>;
   items(ownerId: string): Promise<JackItem[]>;
   saveItem(item: JackItem): Promise<void>;
+  /** Saves a new item only if no item has that id yet; false if one does. Overlapping ticks rely on this. */
+  createItem(item: JackItem): Promise<boolean>;
   /** Moves an item from one status to another only if nobody else moved it first. Overlapping ticks rely on this. */
   claimItem(ownerId: string, id: string, from: ItemStatus, to: ItemStatus): Promise<boolean>;
   wasSeen(ownerId: string, channel: JackChannel, messageId: string): Promise<boolean>;
@@ -100,6 +102,12 @@ export interface JackStore {
   logSend(ownerId: string, entry: SendLogEntry): Promise<void>;
   spentSince(ownerId: string, since: number): Promise<number>;
   addSpend(ownerId: string, usd: number, at: number): Promise<void>;
+  /**
+   * Books `usd` ahead of a model call, only if spend since `since` is still under `capUsd`.
+   * Returns the booking to settle with the real cost, or null when the cap is reached.
+   */
+  reserveSpend(ownerId: string, usd: number, at: number, since: number, capUsd: number): Promise<string | null>;
+  settleSpend(ownerId: string, reservation: string, usd: number): Promise<void>;
   connection(ownerId: string, account: JackChannel): Promise<JackConnection | null>;
   saveConnection(connection: JackConnection): Promise<void>;
   removeConnection(ownerId: string, account: JackChannel): Promise<void>;

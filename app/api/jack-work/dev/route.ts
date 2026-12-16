@@ -3,6 +3,7 @@ import { dropInTestInbox } from '@/lib/jackWork/testInbox';
 import { runTick } from '@/lib/jackWork/tick';
 import { DEV_OWNER, devJack, drafter, withJack } from '@/lib/jackWork/server';
 import { withDevData } from '@/lib/jackWork/devStore';
+import { readJsonBody, tooLarge } from '@/lib/jackWork/requestBody';
 
 // Local dev only: drop a fake email in the test inbox, or run Jack's check with the clock pushed ahead.
 // Nothing here can reach a real person; the test inbox only writes to the dev file.
@@ -11,7 +12,9 @@ type Body = { action?: string; from?: string; fromName?: string; subject?: strin
 
 export async function POST(request: Request) {
   if (!devJack) return new Response('Not found', { status: 404 });
-  const input = ((await request.json().catch(() => null)) ?? {}) as Body;
+  const body = await readJsonBody(request, 32_000);
+  if (!body) return tooLarge();
+  const input = (body.json ?? {}) as Body;
   const now = Date.now() + Math.max(0, Number(input.plusMinutes) || 0) * 60_000;
 
   if (input.action === 'email') {

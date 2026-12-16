@@ -7,7 +7,8 @@ export interface MemoryData {
   items: Record<string, JackItem>;
   seen: Record<string, true>;
   log: Record<string, SendLogEntry[]>;
-  spend: Record<string, { usd: number; at: number }[]>;
+  /** id is only set on bookings made ahead of a model call, so they can be settled. */
+  spend: Record<string, { usd: number; at: number; id?: string }[]>;
   connections: Record<string, JackConnection>;
   /** The fake test inbox: mail waiting to be read, and what Jack "sent". */
   testMail: Record<string, { inbox: Inbound[]; sent: { to: string; subject: string; body: string; at: number }[] }>;
@@ -29,6 +30,11 @@ export function memoryStore(data: MemoryData = emptyData()): JackStore {
       return Object.values(data.items).filter((i) => i.ownerId === ownerId).sort((a, b) => b.createdAt - a.createdAt).map(copy);
     },
     async saveItem(item) { data.items[item.id] = copy(item); },
+    async createItem(item) {
+      if (data.items[item.id]) return false;
+      data.items[item.id] = copy(item);
+      return true;
+    },
     async claimItem(ownerId, id, from, to) {
       const item = data.items[id];
       if (!item || item.ownerId !== ownerId || item.status !== from) return false;
@@ -41,6 +47,18 @@ export function memoryStore(data: MemoryData = emptyData()): JackStore {
     async logSend(ownerId, entry) { (data.log[ownerId] ??= []).push(copy(entry)); },
     async spentSince(ownerId, since) { return (data.spend[ownerId] ?? []).filter((s) => s.at >= since).reduce((sum, s) => sum + s.usd, 0); },
     async addSpend(ownerId, usd, at) { (data.spend[ownerId] ??= []).push({ usd, at }); },
+    // No await between the check and the push, so overlapping callers can't both pass the cap.
+    async reserveSpend(ownerId, usd, at, since, capUsd) {
+      const spend = (data.spend[ownerId] ??= []);
+      if (spend.filter((s) => s.at >= since).reduce((sum, s) => sum + s.usd, 0) >= capUsd) return null;
+      const id = crypto.randomUUID();
+      spend.push({ usd, at, id });
+      return id;
+    },
+    async settleSpend(ownerId, reservation, usd) {
+      const entry = data.spend[ownerId]?.find((s) => s.id === reservation);
+      if (entry) entry.usd = usd;
+    },
     async connection(ownerId, account) { const c = data.connections[`${ownerId}|${account}`]; return c ? copy(c) : null; },
     async saveConnection(connection) { data.connections[`${connection.ownerId}|${connection.account}`] = copy(connection); },
     async removeConnection(ownerId, account) { delete data.connections[`${ownerId}|${account}`]; },

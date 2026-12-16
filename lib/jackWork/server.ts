@@ -1,14 +1,15 @@
 import 'server-only';
 import { store as serviceStore } from '@/lib/server/guard/store';
 import { claudeDrafter } from './claudeDrafter';
+import { isDevJack } from './config';
 import { gmailDeps, googleClient } from './connect';
 import { gmailChannel } from './gmail';
 import { withDevData } from './devStore';
 import { supabaseStore } from './supabaseStore';
 import type { Channel, Drafter, JackChannel, JackStore } from './types';
 
-/** Local dev runs Jack on a file and a fake inbox; production on Supabase and owners' real accounts. */
-export const devJack = process.env.NODE_ENV !== 'production';
+/** Local dev runs Jack on a file and a fake inbox; everywhere else on Supabase and owners' real accounts. */
+export const devJack = isDevJack(process.env.NODE_ENV);
 export const DEV_OWNER = 'dev-owner';
 
 type Channels = Partial<Record<JackChannel, Channel>>;

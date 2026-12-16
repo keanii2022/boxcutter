@@ -2,6 +2,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { costUsd } from '@/lib/server/guard/limits';
 import { jackChat, type ChatLang, type ChatModel, type ChatQuote, type ChatTurn } from '@/lib/jackWork/chat';
 import { DRAFT_MAX_TOKENS, DRAFT_MODEL } from '@/lib/jackWork/prompt';
+import { isPlainAddress } from '@/lib/jackWork/address';
+import { readJsonBody, tooLarge } from '@/lib/jackWork/requestBody';
 import { ownerFrom, withJack } from '@/lib/jackWork/server';
 
 const DRAFT_TOOL = {
@@ -49,6 +51,9 @@ function claudeChat(): ChatModel | null {
 
 const str = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '');
 
+// Question, 12 turns and 40 quotes fit in well under this.
+const CHAT_BODY_MAX_BYTES = 64_000;
+
 // The API needs turns to alternate starting with the owner, so stray leading or doubled turns are merged away.
 function readHistory(raw: unknown): ChatTurn[] {
   const turns: ChatTurn[] = [];
@@ -65,13 +70,19 @@ function readHistory(raw: unknown): ChatTurn[] {
   return turns;
 }
 
-const STATUSES = new Set<ChatQuote['status']>(['saved', 'sent', 'accepted', 'lost']);
+// The chat can draft to a quote's email, so anything but one plain address is dropped.
+function plainEmail(value: unknown) {
+  const email = str(value, 254).trim();
+  return isPlainAddress(email) ? email : '';
+}
+
+const STATUSES =new Set<ChatQuote['status']>(['saved', 'sent', 'accepted', 'lost']);
 
 function readQuotes(raw: unknown): ChatQuote[] {
   return (Array.isArray(raw) ? raw.slice(0, 40) : []).map((q) => ({
     number: str(q?.number, 20),
     customer: str(q?.customer, 80),
-    email: str(q?.email, 120),
+    email: plainEmail(q?.email),
     total: str(q?.total, 30),
     status: STATUSES.has(q?.status) ? q.status : 'saved',
     createdAt: str(q?.createdAt, 10),
@@ -82,7 +93,9 @@ function readQuotes(raw: unknown): ChatQuote[] {
 export async function POST(request: Request) {
   const ownerId = await ownerFrom(request);
   if (!ownerId) return Response.json({ error: 'signin' }, { status: 401 });
-  const input = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = await readJsonBody(request, CHAT_BODY_MAX_BYTES);
+  if (!body) return tooLarge();
+  const input = body.json as Record<string, unknown> | null;
   const question = str(input?.question, 1000).trim();
   if (!question) return Response.json({ error: 'bad request' }, { status: 400 });
   const lang: ChatLang = input?.lang === 'es' ? 'es' : 'en';

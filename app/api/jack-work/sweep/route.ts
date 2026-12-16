@@ -1,5 +1,6 @@
 import { gmailDeps, googleClient } from '@/lib/jackWork/connect';
 import { SignedOut, gmailHeaders } from '@/lib/jackWork/gmail';
+import { readJsonBody, tooLarge } from '@/lib/jackWork/requestBody';
 import { ownerFrom, withJack } from '@/lib/jackWork/server';
 import { SWEEP_MAX_MESSAGES, groupPeople, sweepSince, type SweepResult } from '@/lib/jackWork/sweep';
 
@@ -10,6 +11,8 @@ export const maxDuration = 60;
 export async function POST(request: Request) {
   const ownerId = await ownerFrom(request);
   if (!ownerId) return Response.json({ ok: false, reason: 'error' } satisfies SweepResult, { status: 401 });
+  // The sweep takes no input; this only refuses a big upload.
+  if (!(await readJsonBody(request, 1_000))) return tooLarge();
   const google = googleClient('');
   if (!google) return Response.json({ ok: false, reason: 'off' } satisfies SweepResult);
   const now = Date.now();

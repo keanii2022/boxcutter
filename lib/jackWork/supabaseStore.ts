@@ -69,6 +69,17 @@ export function supabaseStore(db: SupabaseClient): JackStore {
       }
       must(result);
     },
+    async createItem(item) {
+      // "on conflict do nothing" returns no row when the id is already taken.
+      const insert = (row: ItemRow) => db.from('jack_items').upsert(row, { onConflict: 'id', ignoreDuplicates: true }).select('id');
+      const row = toRow(item);
+      let result = await insert(row);
+      if (row.calendar && missingCalendarColumn(result.error)) {
+        delete row.calendar;
+        result = await insert(row);
+      }
+      return (must(result) ?? []).length > 0;
+    },
     async claimItem(ownerId, id, from, to) {
       const rows = must(await db.from('jack_items').update({ status: to, updated_at: new Date().toISOString() })
         .eq('owner_id', ownerId).eq('id', id).eq('status', from).select('id'));
@@ -94,6 +105,19 @@ export function supabaseStore(db: SupabaseClient): JackStore {
     },
     async addSpend(ownerId, usd, at) {
       must(await db.from('jack_spend').insert({ owner_id: ownerId, usd, at: iso(at) }));
+    },
+    async reserveSpend(ownerId, usd, at, since, capUsd) {
+      // Book first, then count only bookings made before ours: of two racing callers the later id sees the
+      // earlier one and backs out. Not a lock (that needs a database function), but no migration is needed.
+      const booked = must(await db.from('jack_spend').insert({ owner_id: ownerId, usd, at: iso(at) }).select('id').single());
+      if (!booked) throw new Error('spend booking returned no row');
+      const rows = must(await db.from('jack_spend').select('usd').eq('owner_id', ownerId).gte('at', iso(since)).lt('id', booked.id));
+      if ((rows ?? []).reduce((sum, r) => sum + Number(r.usd), 0) < capUsd) return String(booked.id);
+      must(await db.from('jack_spend').delete().eq('id', booked.id));
+      return null;
+    },
+    async settleSpend(ownerId, reservation, usd) {
+      must(await db.from('jack_spend').update({ usd }).eq('owner_id', ownerId).eq('id', reservation));
     },
     async connection(ownerId, account) {
       const row = must(await db.from('jack_connections').select('status, token_cipher, scopes').eq('owner_id', ownerId).eq('account', account).maybeSingle());

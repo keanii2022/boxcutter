@@ -19,6 +19,12 @@ export function starterConfig(ownerId: string, businessName: string, timeZone = 
   };
 }
 
+/**
+ * Local dev runs Jack on a file and a fake inbox, with no sign-in. Only an explicit development build counts:
+ * an unset or odd NODE_ENV must never skip sign-in.
+ */
+export const isDevJack = (nodeEnv: string | undefined) => nodeEnv === 'development';
+
 /** Drafting spend per owner per calendar month (UTC), in dollars. */
 export const DRAFT_MONTH_CAP_USD = 5;
 

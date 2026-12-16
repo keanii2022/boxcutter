@@ -1,3 +1,4 @@
+import { isPlainAddress } from './address.ts';
 import { CALENDAR_SCOPES, calendarApi, candidateSlots, holdOffered, offerTimes } from './calendar.ts';
 import type { Channel, Inbound, InboundKind, JackItem, OfferedSlot, Owner, SlotHold } from './types.ts';
 
@@ -57,12 +58,24 @@ const header = (headers: Header[] | undefined, name: string) =>
 
 const fromBase64Url = (data: string) => Buffer.from(data, 'base64url').toString('utf8');
 
-/** `"Ana Rider" <ana@x.com>` → name and lower-case address. */
+const NAMED = /^(?:"((?:[^"\\]|\\.)*)"|([^"<]*?))\s*<([^<>]*)>\s*(?:\([^()]*\))?$/;
+const COMMENTED = /^(\S+)\s*\(([^()]*)\)$/;
+
+/**
+ * `"Ana Rider" <ana@x.com>`, `ana@x.com (Ana Rider)` or `ana@x.com` → name and lower-case address.
+ * Anything else falls back to the last `<plain address>` in it, or the raw text for callers to reject.
+ */
 export function parseAddress(value: string): { name: string; address: string } {
-  const angle = value.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>/);
-  const address = (angle ? angle[2] : value).trim().toLowerCase();
-  const name = (angle ? angle[1] : '').trim();
-  return { name, address };
+  const text = value.trim();
+  const named = text.match(NAMED);
+  if (named) {
+    const name = named[1] !== undefined ? named[1].replace(/\\(.)/g, '$1') : named[2];
+    return { name: name.trim(), address: named[3].trim().toLowerCase() };
+  }
+  const commented = text.match(COMMENTED);
+  if (commented) return { name: commented[2].trim(), address: commented[1].toLowerCase() };
+  const bracketed = [...text.matchAll(/<([^<>]*)>/g)].map((m) => m[1].trim()).filter(isPlainAddress).at(-1);
+  return bracketed ? { name: '', address: bracketed.toLowerCase() } : { name: '', address: text.toLowerCase() };
 }
 
 function findPart(part: Part | undefined, mime: string): Part | undefined {
@@ -132,27 +145,30 @@ export interface MailHeader {
 
 const SWEEP_HEADERS = ['From', 'To', 'Cc', 'Reply-To', 'Subject', 'List-Unsubscribe', 'List-Id', 'Precedence', 'Auto-Submitted'];
 
-/** `Ana <ana@x.com>, "Park, Leo" <leo@x.com>` → each address; commas inside quotes don't split. */
+/** `Ana <ana@x.com>, "Park, Leo" <leo@x.com>` → each address; commas inside quotes or comments don't split. */
 export function parseAddressList(value: string): Address[] {
-  return (value.match(/("[^"]*"|<[^>]*>|[^,])+/g) ?? [])
+  return (value.match(/("(?:[^"\\]|\\.)*"|<[^>]*>|\([^)]*\)|[^,])+/g) ?? [])
     .map(parseAddress)
-    .filter((a) => a.address.includes('@'));
+    .filter((a) => isPlainAddress(a.address));
 }
+
+/** Reply-To may list several people; Jack only ever answers the first, and never a malformed one. */
+const firstReplyTo = (headers: Header[] | undefined): Address | null => parseAddressList(header(headers, 'Reply-To'))[0] ?? null;
 
 export function toMailHeader(message: GmailMessage): MailHeader {
   const headers = message.payload?.headers;
   const from = parseAddress(header(headers, 'From'));
-  const replyTo = header(headers, 'Reply-To') ? parseAddress(header(headers, 'Reply-To')) : null;
+  const replyTo = firstReplyTo(headers);
   return {
     id: message.id,
     threadId: message.threadId,
     at: Number(message.internalDate) || 0,
     sent: (message.labelIds ?? []).includes('SENT'),
     from,
-    replyTo: replyTo?.address.includes('@') ? replyTo : null,
+    replyTo,
     to: [...parseAddressList(header(headers, 'To')), ...parseAddressList(header(headers, 'Cc'))].filter((a) => !isNoReplyAddress(a.address)),
     subject: header(headers, 'Subject'),
-    automated: isAutomated(headers, (replyTo?.address.includes('@') ? replyTo : from).address),
+    automated: isAutomated(headers, (replyTo ?? from).address),
   };
 }
 
@@ -165,9 +181,8 @@ export function toInbound(message: GmailMessage, ownerEmail: string): Omit<Inbou
   if (!labels.includes('INBOX') || labels.includes('SENT') || labels.includes('DRAFT') || labels.includes('SPAM')) return null;
   const headers = message.payload?.headers;
   const from = parseAddress(header(headers, 'From'));
-  const replyTo = header(headers, 'Reply-To') ? parseAddress(header(headers, 'Reply-To')) : null;
-  const to = replyTo?.address ? replyTo : from;
-  if (!to.address.includes('@') || to.address === ownerEmail.toLowerCase()) return null;
+  const to = firstReplyTo(headers) ?? from;
+  if (!isPlainAddress(to.address) || to.address === ownerEmail.toLowerCase()) return null;
   if (isAutomated(headers, to.address)) return null;
   return {
     id: message.id,
@@ -183,15 +198,21 @@ export function toInbound(message: GmailMessage, ownerEmail: string): Omit<Inbou
 // ---- Writing a reply ----
 
 const encodeWord = (text: string) => (/^[\x20-\x7e]*$/.test(text) ? text : `=?UTF-8?B?${Buffer.from(text, 'utf8').toString('base64')}?=`);
-// A header value can't carry a line break, or it could add headers of its own.
-const oneLine = (text: string) => text.replace(/[\r\n]+/g, ' ').trim();
+// A header value can't carry a line break (or any control character), or it could add headers of its own.
+// eslint-disable-next-line no-control-regex
+const oneLine = (text: string) => text.replace(/[\x00-\x1f\x7f]+/g, ' ').trim();
 
-/** The reply as Gmail's `raw`: an RFC 2822 message, base64url. */
+/**
+ * The reply as Gmail's `raw`: an RFC 2822 message, base64url. Callers check `to` with isPlainAddress first;
+ * anything else is left out of the header, so Gmail refuses the mail rather than sending it somewhere else.
+ */
 export function replyRaw(opts: { fromName: string; fromEmail: string; to: string; toName: string; subject: string; body: string; inReplyTo?: string; references?: string }) {
-  const name = (text: string) => encodeWord(oneLine(text).replace(/"/g, "'"));
+  const mailbox = (address: string) => (isPlainAddress(address) ? address : '');
+  // A backslash would escape the closing quote of the display name.
+  const name = (text: string) => encodeWord(oneLine(text).replace(/"/g, "'").replace(/\\/g, ''));
   const lines = [
-    `From: "${name(opts.fromName)}" <${oneLine(opts.fromEmail)}>`,
-    `To: ${opts.toName ? `"${name(opts.toName)}" ` : ''}<${oneLine(opts.to)}>`,
+    `From: "${name(opts.fromName)}" <${mailbox(opts.fromEmail)}>`,
+    `To: ${opts.toName ? `"${name(opts.toName)}" ` : ''}<${mailbox(opts.to)}>`,
     `Subject: ${encodeWord(oneLine(opts.subject))}`,
     ...(opts.inReplyTo ? [`In-Reply-To: ${oneLine(opts.inReplyTo)}`, `References: ${oneLine([opts.references, opts.inReplyTo].filter(Boolean).join(' '))}`] : []),
     'MIME-Version: 1.0',
@@ -339,6 +360,7 @@ export function gmailChannel(deps: GmailDeps): Channel {
       return slots.length ? out.map((m) => (m.kind === 'other' ? m : { ...m, openSlots: slots })) : out;
     },
     async send(owner: Owner, item: JackItem) {
+      if (!isPlainAddress(item.to)) throw new Error('Not a single plain email address');
       const { email } = await session(owner.ownerId);
       let threadId: string | undefined;
       let inReplyTo: string | undefined;

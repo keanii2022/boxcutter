@@ -1,4 +1,5 @@
 import { onDoNotContact } from '../agent/contacts.ts';
+import { isPlainAddress } from './address.ts';
 import { runCheckIn, type CheckInDeps } from './checkIn.ts';
 import { DRAFT_MONTH_CAP_USD, monthStart } from './config.ts';
 import type { Channel, Drafter, Inbound, JackChannel, JackItem, JackStore, Owner, SlotHold } from './types.ts';
@@ -79,39 +80,80 @@ async function draftNew(deps: TickDeps, owner: Owner, channel: Channel, result: 
       ...(message.kind ? { kind: message.kind } : {}),
       ...(message.openSlots?.length ? { offered: message.openSlots } : {}),
     };
-    await store.saveItem(item);
+    // Create-only: an overlapping tick may have drafted this while the model was writing, and the owner may
+    // already have approved or sent it. Overwriting would put it back in Needs you to be sent again.
+    if (await store.createItem(item)) result.drafted++;
     await store.markSeen(owner.ownerId, channel.id, message.id);
-    result.drafted++;
   }
 }
 
-async function sendDue(deps: TickDeps, owner: Owner, result: TickResult) {
+/** How long an item may sit in `sending` before Jack admits he can't tell whether it went out. */
+export const SENDING_STUCK_MS = 15 * 60_000;
+
+// Stuck in `sending` means a run died around the send. Gmail may already have it, so it is never resent:
+// the owner is told to check instead.
+async function flagStuckSends(deps: TickDeps, owner: Owner, items: JackItem[], result: TickResult) {
   const { store, now } = deps;
+  for (const item of items) {
+    if (item.status !== 'sending' || Math.max(item.sendAt ?? 0, item.updatedAt) + SENDING_STUCK_MS > now) continue;
+    try {
+      if (!(await store.claimItem(owner.ownerId, item.id, 'sending', 'blocked'))) continue;
+      await store.saveItem({
+        ...item,
+        status: 'blocked',
+        note: say(owner, "Check your Sent folder: I'm not sure this went out.", 'Revisa tu carpeta de Enviados: no estoy seguro de que haya salido.'),
+        updatedAt: now,
+      });
+      result.stopped++;
+    } catch (error) {
+      result.errors.push(`stuck ${owner.ownerId}/${item.id}: ${(error as Error).message}`);
+    }
+  }
+}
+
+async function sendOne(deps: TickDeps, owner: Owner, channel: Channel, item: JackItem, result: TickResult) {
+  const { store, now } = deps;
+  if (!(await store.claimItem(owner.ownerId, item.id, 'queued', 'sending'))) return;
+
+  // Someone can ask to stop during the hold, so the list is checked again right before sending.
+  if (onDoNotContact([item.to], owner.config.doNotContact, []).length > 0) {
+    await store.saveItem({ ...item, status: 'blocked', note: say(owner, 'They asked not to be contacted, so I stopped it.', 'Pidieron que no les escribieran, así que lo detuve.'), updatedAt: now });
+    result.stopped++;
+    return;
+  }
+  if (!isPlainAddress(item.to)) {
+    await store.saveItem({ ...item, status: 'blocked', note: say(owner, "That isn't one email address, so I stopped it.", 'Eso no es una sola dirección de correo, así que lo detuve.'), updatedAt: now });
+    result.stopped++;
+    return;
+  }
+  let holds: SlotHold[] = [];
+  try {
+    holds = (await channel.send(owner, item))?.holds ?? [];
+  } catch (error) {
+    await store.saveItem({ ...item, status: 'queued', updatedAt: now });
+    result.errors.push(`send ${owner.ownerId}/${item.id}: ${(error as Error).message}`);
+    return;
+  }
+  // The mail is out. If these saves fail the item stays in `sending`, and flagStuckSends tells the owner later.
+  await store.saveItem({ ...item, status: 'sent', sentAt: now, updatedAt: now, ...(holds.length ? { holds } : {}) });
+  result.sent++;
+  await store.logSend(owner.ownerId, { messageId: item.id, to: [item.to], sentAt: now, approvedBy: item.approvedBy ?? { by: 'owner' } });
+}
+
+async function sendDue(deps: TickDeps, owner: Owner, result: TickResult) {
+  const items = await deps.store.items(owner.ownerId);
+  await flagStuckSends(deps, owner, items, result);
   // A paused Jack holds the outbox; approved mail goes out after the owner resumes.
   if (owner.config.paused) return;
-  const due = (await store.items(owner.ownerId)).filter((i) => i.status === 'queued' && (i.sendAt ?? Infinity) <= now);
+  const due = items.filter((i) => i.status === 'queued' && (i.sendAt ?? Infinity) <= deps.now);
   for (const item of due) {
     const channel = deps.channels[item.channel];
     if (!channel || !owner.live.includes(item.channel)) continue;
-    if (!(await store.claimItem(owner.ownerId, item.id, 'queued', 'sending'))) continue;
-
-    // Someone can ask to stop during the hold, so the list is checked again right before sending.
-    if (onDoNotContact([item.to], owner.config.doNotContact, []).length > 0) {
-      await store.saveItem({ ...item, status: 'blocked', note: say(owner, 'They asked not to be contacted, so I stopped it.', 'Pidieron que no les escribieran, así que lo detuve.'), updatedAt: now });
-      result.stopped++;
-      continue;
-    }
-    let holds: SlotHold[] = [];
     try {
-      holds = (await channel.send(owner, item))?.holds ?? [];
+      await sendOne(deps, owner, channel, item, result);
     } catch (error) {
-      await store.saveItem({ ...item, status: 'queued', updatedAt: now });
       result.errors.push(`send ${owner.ownerId}/${item.id}: ${(error as Error).message}`);
-      continue;
     }
-    await store.saveItem({ ...item, status: 'sent', sentAt: now, updatedAt: now, ...(holds.length ? { holds } : {}) });
-    await store.logSend(owner.ownerId, { messageId: item.id, to: [item.to], sentAt: now, approvedBy: item.approvedBy ?? { by: 'owner' } });
-    result.sent++;
   }
 }
 
@@ -128,7 +170,11 @@ export async function runTick(deps: TickDeps): Promise<TickResult> {
         result.errors.push(`read ${owner.ownerId}/${id}: ${(error as Error).message}`);
       }
     }
-    await sendDue(deps, owner, result);
+    try {
+      await sendDue(deps, owner, result);
+    } catch (error) {
+      result.errors.push(`outbox ${owner.ownerId}: ${(error as Error).message}`);
+    }
     if (!deps.checkIn) continue;
     try {
       if ((await runCheckIn(deps.store, deps.checkIn, owner, deps.now)) === 'sent') result.checkIns++;
