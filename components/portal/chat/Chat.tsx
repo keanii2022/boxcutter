@@ -88,6 +88,9 @@ export function Chat() {
   useEffect(() => { stateRef.current = state; }, [state]);
 
   const left = Math.max(0, DAILY_LIMIT - sentToday(state.chat));
+  // `left` is a render behind a fast double-send; this counts each send the moment it happens.
+  const sendsLeft = useRef(left);
+  useEffect(() => { sendsLeft.current = left; }, [left]);
   // The composer can unmount while focused (daily limit hit), and unmounting never fires blur.
   const hideTabs = focused && coarse && left > 0;
 
@@ -154,7 +157,8 @@ export function Chat() {
   }, []);
 
   const say = (text: string) => {
-    if (left <= 0) return;
+    if (sendsLeft.current <= 0) return;
+    sendsLeft.current -= 1;
     uiSfx.sent();
     update((s) => ({ ...s, chat: [...s.chat, { id: newId(), from: 'you', text, at: nowIso() }] }));
     queue.current.push(text);

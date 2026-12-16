@@ -9,6 +9,7 @@ import { haptic } from '@/components/portal/ui';
 import { SWEEP_DAYS, keepPeople, notYetKept, toCustomer, type SweepPerson, type SweepResult } from '@/lib/jackWork/sweep';
 import { runGmailSweep } from '@/lib/portal/jackWork';
 import { both, useLang } from '@/lib/portal/lang';
+import { beforeKeep, undoKeep, type KeepUndo } from '@/lib/portal/people';
 import { nowIso, usePortal } from '@/lib/portal/store';
 import type { IconName } from '@/lib/portal/types';
 import { Deck } from './Deck';
@@ -38,20 +39,21 @@ export function RealSweep() {
   }, []);
 
   // Keeps are saved as they're swiped, so closing mid-deck loses nothing the owner already kept.
-  const saved = useRef(new Set<string>());
+  const saved = useRef(new Map<string, KeepUndo>());
   const decide = (id: string, keep: boolean) => {
     setDecided((d) => ({ ...d, [id]: keep }));
     const person = dealt.find((p) => p.id === id);
     if (!keep || !person) return;
-    if (!state.desk.customers.some((c) => c.email?.toLowerCase() === person.email)) saved.current.add(id);
+    saved.current.set(id, beforeKeep(state.desk.customers, person));
     update((st) => ({ ...st, desk: { ...st.desk, customers: keepPeople(st.desk.customers, [person]) } }));
   };
   const keepRest = () => dealt.filter((p) => !(p.id in decided)).forEach((p) => decide(p.id, true));
-  // Undoing a keep takes back a person this sweep added; someone already on the desk stays, with Gmail on their card.
   const undo = (id: string) => {
     setDecided((d) => { const next = { ...d }; delete next[id]; return next; });
-    if (!saved.current.delete(id)) return;
-    update((st) => ({ ...st, desk: { ...st.desk, customers: st.desk.customers.filter((c) => c.id !== id) } }));
+    const keep = saved.current.get(id);
+    if (!keep) return;
+    saved.current.delete(id);
+    update((st) => ({ ...st, desk: { ...st.desk, customers: undoKeep(st.desk.customers, keep) } }));
   };
 
   const start = async () => {

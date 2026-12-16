@@ -5,20 +5,43 @@
 // from "unas" ("unas pocas" means "a few").
 const plain = (text) => text.toLowerCase().normalize('NFD').replace(/[̀-̂̄-ͯ]/g, '').normalize('NFC');
 
+// [trade, strong words, weak words]. Weak words also come up outside the trade (a carpenter's nails,
+// someone's hair), so they only count when no strong word names a trade.
 const TRADES = [
-  ['homeServices', /\b(clean\w*|limpi\w*|maids?|janitor\w*|housekeep\w*|plumb\w*|plomer\w*|hvac|heating|air condition\w*|a\/c|aire acondicionado|calefaccion|electric\w*|handym[ae]n|contractors?|contratistas?|roof\w*|techador\w*|landscap\w*|jardiner\w*|pest control|plagas|painters?|pintor\w*|carpet\w*)\b/],
-  ['beauty', /\b(salons?|barber\w*|peluquer\w*|estetica|estilistas?|stylists?|hair\w*|nails?|uñas|(hago|pongo|salon de) unas|manicur\w*|pedicur\w*|lash\w*|pestañas|brows?|cejas|spa|wax\w*|depila\w*|makeup|maquilla\w*|beauty|belleza)\b/],
-  ['food', /\b(restaurants?|restaurante\w*|cafes?|cafeteria|coffee ?(shop|cart|truck|house)|taqueria|tacos?|pizz\w*|bakery|bakeries|panaderia|pasteleria|food ?trucks?|lonchera|catering|banquetes?|diner|bar|bistro|deli|comida|fonda|pupuseria|food|brewery|cerveceria|boba)\b/],
+  ['homeServices', /\b(clean\w*|limpi\w*|maids?|janitor\w*|housekeep\w*|plumb\w*|plomer\w*|hvac|heating|air condition\w*|a\/c|aire acondicionado|calefaccion|electric\w*|handym[ae]n|contractors?|contratistas?|roof\w*|techador\w*|techos?|landscap\w*|jardiner\w*|pest control|plagas|painters?|pintor\w*|carpet\w*|carpent\w*|carpinter\w*)\b/g, null],
+  ['beauty', /\b(salons?|barber\w*|peluquer\w*|estetica|estilistas?|stylists?|(hago|pongo|salon de) unas|manicur\w*|pedicur\w*|lash\w*|pestañas|cejas|spa|depila\w*|makeup|maquilla\w*|beauty|belleza)\b/g, /\b(hair\w*|nails?|uñas|brows?|wax\w*)\b/g],
+  ['food', /\b(restaurants?|restaurante\w*|cafes?|cafeteria|coffee ?(shop|cart|truck|house)|taqueria|tacos?|pizz\w*|bakery|bakeries|panaderia|pasteleria|food ?trucks?|lonchera|catering|banquetes?|diner|bar(?! (exam|association|admission|license))|bistro|deli|comida|fonda|pupuseria|food|brewery|cerveceria|boba)\b/g, null],
 ];
+
+// "My wife runs a salon but I do roofing": each clause is judged on its own.
+const CLAUSE_BREAK = /[,.;:!?¿¡]+|\b(?:but|and|though|although|while|pero|y|aunque|mientras)\b/;
+// A clause about someone else's business, not the visitor's.
+const SOMEONE_ELSE = /\b(my|mi|our|nuestr[oa]) (wife|husband|partner|girlfriend|boyfriend|mom|mother|dad|father|sister|brother|son|daughter|friend|cousin|aunt|uncle|neighbou?r|boss|esposa|esposo|mujer|marido|pareja|novi[ao]|mama|madre|papa|padre|herman[ao]|hij[ao]|amig[ao]|prim[ao]|tia|tio|vecin[ao]|jef[ae])\b/;
+// "I'm not a salon", "no soy un salón": a trade word up to two words after a negation. "no-shows" is not one.
+const NEGATED = /\b(not|isn'?t|aren'?t|never|no|ni|nunca)\s+(\S+\s+){0,2}$/;
 
 // "I run a small photography business", "tengo un negocio de fotografía": a business, just not one of the three.
 const OTHER_BUSINESS = /\b(i (run|own|have|manage|started)|we (run|own|have)|my|our|tengo|mi|nuestr[oa]|somos|soy dueñ[oa] de) (an? |una? |la |el |small |little |pequeñ[oa] )?([\w'-]+ ){0,3}(business|shop|company|store|studio|practice|firm|office|agency|gym|clinic|negocio|empresa|tienda|taller|despacho|consultorio|estudio|agencia|clinica|gimnasio)\b/;
 
+const mentions = (clause, words) =>
+  [...clause.matchAll(words)].some((m) => !NEGATED.test(clause.slice(0, m.index)));
+
+// One trade named: that trade. Two or more: unclear, so the other-trade reply. None: null.
+function pickTrade(clauses) {
+  for (const strength of [1, 2]) {
+    const named = TRADES.filter((t) => t[strength] && clauses.some((clause) => mentions(clause, t[strength])));
+    if (named.length === 1) return named[0][0];
+    if (named.length > 1) return 'other';
+  }
+  return null;
+}
+
 // 'homeServices' | 'beauty' | 'food' | 'other' | null (no business named).
 export function detectTrade(text) {
   const words = plain(text);
-  const trade = TRADES.find(([, test]) => test.test(words));
-  if (trade) return trade[0];
+  const clauses = words.split(CLAUSE_BREAK);
+  const trade = pickTrade(clauses.filter((c) => !SOMEONE_ELSE.test(c))) ?? pickTrade(clauses.filter((c) => SOMEONE_ELSE.test(c)));
+  if (trade) return trade;
   return OTHER_BUSINESS.test(words) ? 'other' : null;
 }
 

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePortal } from '@/lib/portal/store';
 import { tr, useLang } from '@/lib/portal/lang';
 import { isPlanApproved } from '@/lib/portal/admin';
-import { jackRuns, jackWorksFor } from '@/lib/portal/access';
+import { canOpen, jackRuns, jackWorksFor } from '@/lib/portal/access';
 import { useJackWork } from '@/lib/portal/jackWork';
 import { Icon } from '../Icon';
 import { Button, Row, Section, useToast } from '../ui';
@@ -53,6 +53,7 @@ export function Home() {
     const picked = state.connections.length;
     const liveWaiting = work.items.filter((i) => i.status === 'waiting').length;
     const asked = state.connections.filter((c) => c.requestedAt || c.status === 'connected').length;
+    const kept = state.desk.customers.filter((c) => c.kept === true).length;
     return (
       <main className={`p-screen ${styles.home}`}>
         <header className={`p-page-header ${styles.rise}`} style={rise(0)}>
@@ -81,6 +82,15 @@ export function Home() {
         )}
         <div className={`p-list ${styles.rise}`} style={rise(2)}>
           {!state.onboarding.done && <Row title={tx('Answer the setup questions', 'Responde las preguntas')} chevron href="/portal/welcome" />}
+          {canOpen('/portal/desk/regulars', state) && (
+            <Row
+              icon="users"
+              title={tx('Your people', 'Tu gente')}
+              sub={kept > 0 ? tx(`${plural(kept, 'person', 'people')} kept from your Gmail`, `${plural(kept, 'persona guardada', 'personas guardadas')} de tu Gmail`) : tx('Sort who’s in your Gmail', 'Ordena quién está en tu Gmail')}
+              chevron
+              href="/portal/desk/regulars"
+            />
+          )}
           {approved && (
             <Row
               icon="plug"

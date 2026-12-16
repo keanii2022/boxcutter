@@ -4,6 +4,7 @@
 // The sample business keeps its scripted chat in mockJack.ts.
 import type { ChatQuote } from '@/lib/jackWork/chat';
 import { auth, realSignIn } from '@/lib/portal/auth';
+import { chatReplyLine } from '@/lib/portal/chatReply';
 import { getLang } from '@/lib/portal/lang';
 import { formatMoney, totalsOf } from '@/lib/portal/tools/quote';
 import type { ChatMessage, PortalState } from '@/lib/portal/types';
@@ -41,6 +42,8 @@ async function authHeaders(): Promise<HeadersInit> {
 /** Jack's answer, always a line to show: a failed request becomes an honest one, never a silent drop. */
 export async function askRealJack(question: string, earlier: ChatMessage[], state: PortalState): Promise<string> {
   const lang = getLang();
+  let status: number | null = null;
+  let body: unknown = null;
   try {
     const res = await fetch('/api/jack-work/chat', {
       method: 'POST',
@@ -52,10 +55,10 @@ export async function askRealJack(question: string, earlier: ChatMessage[], stat
         quotes: quotesOf(state),
       }),
     });
-    const body = (await res.json()) as { reply?: string };
-    if (res.ok && body.reply) return body.reply;
+    status = res.status;
+    body = await res.json();
   } catch {
-    // Offline or the server hiccuped: falls through to the honest line.
+    // Offline, or the server answered with something that isn't JSON: falls through to the honest line.
   }
-  return lang === 'es' ? 'No pude llegar a tu cuenta ahora mismo. Inténtalo de nuevo en un minuto.' : "I couldn't reach your account just now. Try me again in a minute.";
+  return chatReplyLine(status, body, lang === 'es' ? 'es' : 'en');
 }

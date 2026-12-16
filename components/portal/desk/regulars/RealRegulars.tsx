@@ -3,10 +3,11 @@
 // A real owner's people: who they kept from the Gmail sweep, in three plain groups. Tapping someone opens
 // the owner's own mail app; nothing here sends, and there is no scripted win-back.
 import Link from 'next/link';
+import { useRef } from 'react';
 import { Icon } from '@/components/portal/Icon';
 import { haptic, useToast } from '@/components/portal/ui';
 import { localeOf, useLang } from '@/lib/portal/lang';
-import { PEOPLE_GROUPS, groupKept, removePerson, restorePerson, type PeopleGroup } from '@/lib/portal/people';
+import { PEOPLE_GROUPS, groupKept, lastMailAt, mailtoHref, removePerson, restorePerson, type PeopleGroup, type Removed } from '@/lib/portal/people';
 import { usePortal } from '@/lib/portal/store';
 import type { Customer } from '@/lib/portal/types';
 import s from './regulars.module.css';
@@ -25,16 +26,18 @@ export function RealRegulars() {
   };
 
   const lastEmail = (c: Customer) =>
-    c.mailSeen && tx('Last email', 'Último correo') + ' ' + new Date(c.mailSeen.lastAt).toLocaleDateString(localeOf(lang), { month: 'short', day: 'numeric' });
+    lastMailAt(c) > 0 && tx('Last email', 'Último correo') + ' ' + new Date(lastMailAt(c)).toLocaleDateString(localeOf(lang), { month: 'short', day: 'numeric' });
 
+  const removals = useRef<Removed[]>([]);
   const remove = (c: Customer) => {
     haptic(12);
     const { removed } = removePerson(state.desk.customers, c.id);
     if (!removed) return;
+    removals.current.push(removed);
     update((st) => ({ ...st, desk: { ...st.desk, customers: removePerson(st.desk.customers, c.id).customers } }));
     toast(tx(`Removed ${c.name}.`, `Quitaste a ${c.name}.`), {
       label: tx('Undo', 'Deshacer'),
-      run: () => update((st) => ({ ...st, desk: { ...st.desk, customers: restorePerson(st.desk.customers, removed) } })),
+      run: () => update((st) => ({ ...st, desk: { ...st.desk, customers: restorePerson(st.desk.customers, removed, removals.current) } })),
     });
   };
 
@@ -79,10 +82,12 @@ export function RealRegulars() {
                 <span className={s.groupHint}>{groups[g].length}</span>
               </div>
               <ul className={s.people}>
-                {groups[g].map((c) => (
+                {groups[g].map((c) => {
+                  const href = mailtoHref(c.email);
+                  return (
                   <li key={c.id} className={s.person}>
-                    {c.email ? (
-                      <a href={`mailto:${c.email}`} className={s.personMain} onClick={() => haptic()}>
+                    {href ? (
+                      <a href={href} className={s.personMain} onClick={() => haptic()}>
                         <PersonLines person={c} last={lastEmail(c)} />
                       </a>
                     ) : (
@@ -92,7 +97,8 @@ export function RealRegulars() {
                       <Icon name="trash" size={18} />
                     </button>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </section>
           ))}

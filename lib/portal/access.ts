@@ -16,13 +16,15 @@ export const canPickAccounts = (state: PortalState): boolean => isPlanApproved(s
 // Accounts Jack really works in (lib/jackWork). Each joins here as its wire goes live.
 const LIVE_WIRES: readonly Connection['account'][] = ['gmail'];
 
+// withoutFakeConnections only runs on load and cloud replace, so the gates check the mark is real themselves.
+const reallyConnected = (state: PortalState, accounts: readonly Connection['account'][]): boolean =>
+  (state.connections ?? []).some((c) => c.status === 'connected' && Boolean(c.signedIn || c.byKeani) && accounts.includes(c.account));
+
 /** Jack's chat: the sample's scripted one, or a real owner's once one of their accounts has a live wire. */
-export const jackChats = (state: PortalState): boolean =>
-  jackRuns(state) || state.connections.some((c) => c.status === 'connected' && LIVE_WIRES.includes(c.account));
+export const jackChats = (state: PortalState): boolean => jackRuns(state) || reallyConnected(state, LIVE_WIRES);
 
 /** The inbox sweep: the sample's scripted one, or a real owner's once their Gmail is connected (the one sweep that's real). */
-export const jackSweeps = (state: PortalState): boolean =>
-  jackRuns(state) || state.connections.some((c) => c.status === 'connected' && c.account === 'gmail');
+export const jackSweeps = (state: PortalState): boolean => jackRuns(state) || reallyConnected(state, ['gmail']);
 
 // Jack's own screens: scripted, so sample only.
 const JACK_ONLY = [/^\/portal\/permissions/, /^\/portal\/desk\/(leads|quotes|reviews|posts|money)(\/|$)/];
@@ -69,14 +71,22 @@ export function keaniSetConnected(state: PortalState, account: Connection['accou
  * A mark Keani set by hand stays: he may have connected it another way.
  */
 export function syncSignedIn(state: PortalState, account: Connection['account'], connected: boolean, scopes: string[], at: string): PortalState {
-  const current = state.connections.find((c) => c.account === account);
+  const rows = state.connections.filter((c) => c.account === account);
+  const live = rows.find((c) => c.status === 'connected' && (c.signedIn || c.byKeani));
   if (connected) {
-    if (current?.status === 'connected' && (current.signedIn || current.byKeani)) return state;
-    const next: Connection = { account, status: 'connected', scopes, at, signedIn: true };
-    return { ...state, connections: current ? state.connections.map((c) => (c.account === account ? next : c)) : [...state.connections, next] };
+    if (live && rows.length === 1) return state;
+    return withOneRow(state, account, live ?? { account, status: 'connected', scopes, at, signedIn: true });
   }
-  if (!current?.signedIn) return state;
-  return { ...state, connections: state.connections.map((c) => (c.account === account ? { account, status: 'todo', scopes: [] } : c)) };
+  if (!rows.some((c) => c.signedIn)) return state;
+  const keanis = rows.find((c) => c.status === 'connected' && c.byKeani && !c.signedIn);
+  return withOneRow(state, account, keanis ?? { account, status: 'todo', scopes: [] });
+}
+
+/** Puts `next` where the account's first row was and drops any duplicate rows for it. */
+function withOneRow(state: PortalState, account: Connection['account'], next: Connection): PortalState {
+  const first = state.connections.findIndex((c) => c.account === account);
+  if (first === -1) return { ...state, connections: [...state.connections, next] };
+  return { ...state, connections: state.connections.flatMap((c, i) => (c.account !== account ? [c] : i === first ? [next] : [])) };
 }
 
 /** Keani's side: a message from the owner's Help sheet is answered. */
