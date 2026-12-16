@@ -74,7 +74,7 @@ const STATUS_WORDS: Record<ItemStatus, string> = {
   sending: 'going out now',
   sent: 'sent',
   skipped: 'skipped by the owner',
-  blocked: 'stopped by the send rules',
+  blocked: 'stopped before it went out (the card says why)',
 };
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
