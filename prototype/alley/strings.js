@@ -5,7 +5,7 @@
 import { LONG_CHAT_LINE, STARTER_LONG_LINE, BUILT_FOR } from './jack/facts.js';
 
 const GLIMPSES_EN = [
-  ['a barber', 'answers the phone mid-fade'], ['a bakery', 'takes orders overnight'], ['a realtor', 'calls leads back in minutes'],
+  ['a barber', 'writes back to new leads mid-fade'], ['a bakery', 'takes orders overnight'], ['a realtor', 'calls leads back in minutes'],
   ['a dentist', 'fills cancelled slots'], ['a contractor', 'chases unpaid invoices'], ['a solo shop', 'finds new customers by morning'],
   ['a plumber', 'books the 2am emergencies'], ['a gym', 'wins back members who stopped coming'], ['a nail salon', "confirms tomorrow's bookings"],
   ['a mechanic', "texts when the car's ready"], ['a therapist', 'handles the reschedules'], ['a wedding planner', 'tracks vendor replies'],
@@ -16,7 +16,7 @@ const GLIMPSES_EN = [
 ];
 
 const GLIMPSES_ES = [
-  ['un barbero', 'contesta el teléfono a medio corte'], ['una panadería', 'toma pedidos de madrugada'], ['un agente inmobiliario', 'devuelve cada llamada en minutos'],
+  ['un barbero', 'les contesta a los clientes nuevos a medio corte'], ['una panadería', 'toma pedidos de madrugada'], ['un agente inmobiliario', 'devuelve cada llamada en minutos'],
   ['un dentista', 'llena las citas canceladas'], ['un contratista', 'cobra las facturas pendientes'], ['un negocio de una persona', 'consigue clientes nuevos para la mañana'],
   ['un plomero', 'agenda las emergencias de las 2am'], ['un gimnasio', 'recupera a los socios que dejaron de ir'], ['un salón de uñas', 'confirma las citas de mañana'],
   ['un mecánico', 'avisa por mensaje cuando el carro está listo'], ['una terapeuta', 'maneja los cambios de cita'], ['una organizadora de bodas', 'sigue las respuestas de los proveedores'],
@@ -181,22 +181,22 @@ const es = {
   'ideas.costKicker': 'cuánto cuesta',
   'ideas.price': '$250 al mes. ', 'ideas.priceNot': 'No $2,000.',
   'ideas.priceSmall1': 'Alguien de medio tiempo cuesta $1,900–2,300 al mes',
-  'ideas.priceSmall2': '. ¿Lo quieres todos los días? Jacques cuesta $450, y 3 lugares de fundador lo tienen por $400. Instalación desde $500, en pagos, y lo pruebas antes de pagarla. No es una persona de verdad, pero trabaja como una. Yo lo armo y lo cuido.',
+  'ideas.priceSmall2': '. ¿Lo quieres todos los días? Jacques cuesta $450, y 3 lugares de fundador lo tienen por $400. Instalación desde $500, en pagos, y lo pruebas antes de pagarla. Es nuevo: empieza con tu correo, y las llamadas, las citas y las reseñas se van prendiendo conforme estén listas. No es una persona de verdad, pero trabaja como una. Yo lo armo y lo cuido.',
   'ideas.fieldLabel': 'Toca una para leer más',
-  'card.grow': 'Clientes nuevos, encontrados', 'card.grow.d': 'Investiga tu zona y arma una lista de gente que querría lo que vendes. Luego les escribe.',
-  'card.oneIn7': '1 de 7 deja mensaje', 'card.oneIn7.d': 'Solo 1 de cada 7 personas deja un mensaje de voz. Las demás cuelgan. Jacques, el plan de todos los días, contesta.',
+  'card.grow': 'Clientes nuevos, encontrados', 'card.grow.d': 'Investiga tu zona y arma una lista de gente que querría lo que vendes. Luego les escribe. Muy pronto.',
+  'card.oneIn7': '1 de 7 deja mensaje', 'card.oneIn7.d': 'Solo 1 de cada 7 personas deja un mensaje de voz. Las demás cuelgan. Jacques, el plan de todos los días, contesta. Muy pronto.',
   'card.writes': 'Te lo escribe', 'card.writes.d': 'Correos, publicaciones, seguimientos y guiones para llamar, con tu forma de hablar. Listos cuando tú digas.',
   'card.market': 'Conoce tu mercado', 'card.market.d': 'Quién es tu competencia, cuánto cobra y dónde están tus clientes. En palabras sencillas.',
-  'card.slips': 'Nada se te escapa', 'card.slips.d': 'Les da seguimiento a cotizaciones y clientes interesados, para que el trabajo no se enfríe.',
-  'card.calls': 'Cada llamada, hasta a las 9pm', 'card.calls.d': 'Jacques ($450 al mes) contesta de día y de noche, toma los datos y agenda el trabajo.',
-  'card.booked': 'Citas y recordatorios', 'card.booked.d': 'Salen los recordatorios y a los que no llegan les manda un aviso, todo con tu OK. Jacques también agenda las citas, para que nadie pierda el tiempo devolviendo llamadas.',
+  'card.slips': 'Nada se te escapa', 'card.slips.d': 'Les da seguimiento a cotizaciones y clientes interesados, para que el trabajo no se enfríe. Muy pronto.',
+  'card.calls': 'Cada llamada, hasta a las 9pm', 'card.calls.d': 'Jacques ($450 al mes) contesta de día y de noche, toma los datos y agenda el trabajo. Muy pronto.',
+  'card.booked': 'Citas y recordatorios', 'card.booked.d': 'Salen los recordatorios y a los que no llegan les manda un aviso, todo con tu OK. Jacques también agenda las citas, para que nadie pierda el tiempo devolviendo llamadas. Muy pronto.',
   'card.people': 'Libera a tu equipo', 'card.people.d': 'No reemplaza a tu gente. La libera para el trabajo que solo ellos pueden hacer.',
   'card.asks': 'Primero te pregunta', 'card.asks.d': 'Todo empieza como borrador para que tú lo apruebes. Tú decides qué puede mandar por su cuenta.',
   'card.two': 'Jack o Jacques', 'card.two.d': 'Jack trabaja unos días a la semana por $250: mensajes, cotizaciones y seguimientos. Jacques trabaja todos los días por $450 y además contesta tu teléfono. La misma calidad, distintas horas.',
-  'card.reviews': 'Reseñas, resueltas', 'card.reviews.d': 'Les pide una reseña a tus clientes contentos y mantiene al día tu perfil de Google.',
+  'card.reviews': 'Reseñas, resueltas', 'card.reviews.d': 'Les pide una reseña a tus clientes contentos y mantiene al día tu perfil de Google. Muy pronto.',
   'card.pause': 'Pausa con un toque', 'card.pause.d': 'Un toque detiene todo lo que sale. Pararlo nunca es más difícil que arrancarlo.',
   'card.spanish': 'Habla inglés y español', 'card.spanish.d': 'Habla inglés o español, según le escriba tu cliente.',
-  'card.morning': 'Resumen cada mañana', 'card.morning.d': 'Cada mañana te manda un mensaje con lo que hizo y lo que necesita de ti.',
+  'card.morning': 'Resumen cada mañana', 'card.morning.d': 'Cada mañana te manda un mensaje con lo que hizo y lo que necesita de ti. Muy pronto.',
   'card.free': '2 meses gratis', 'card.free.d': 'Si pagas el año, pagas 10 meses, no 12. Pagando cada trimestre te ahorras 10%.',
   'card.cancel': 'Cancela con 30 días', 'card.cancel.d': 'Sin contratos largos. Avisas con 30 días y listo.',
   'peek.line': 'Eso es lo básico. ¿Platicamos?', 'peek.talk': 'Habla con Jack', 'peek.again': 'tráelas de vuelta',
